@@ -12,8 +12,6 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
 import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 
-import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
-
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
 import { TipoTramiteCatalogo } from 'src/modules/arancel/tipo-tramite-catalogo/entities/tipo-tramite-catalogo.entity';
 
@@ -96,7 +94,7 @@ export class Tramite {
   })
   @JoinColumn({
     name: 'id_tipo_tramite',
-    referencedColumnName: 'id_tipo_tramite',
+    referencedColumnName: 'id',
   })
   tipo_tramite!: TipoTramiteCatalogo;
 
@@ -126,7 +124,7 @@ export class Tramite {
     },
     {
       name: 'id_tipo_tramite',
-      referencedColumnName: 'id_tipo_tramite',
+      referencedColumnName: 'tipo_tramite_id',
     },
   ])
   arancel_det!: ArancelDetalle | null;
@@ -398,10 +396,4 @@ export class Tramite {
     referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
-
-  /*
-   * Liquidaciones asociadas al trámite.
-   */
-  @OneToMany(() => Liquidacion, (liquidacion) => liquidacion.tramite)
-  liquidaciones!: Liquidacion[];
 }

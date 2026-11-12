@@ -25,6 +25,7 @@ import { mapearRespuesta } from './util/map-response-tramite.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { validarSolicitante } from './util/validacion-solicitante-tramite.util';
+import { IsNull } from 'typeorm/browser';
 
 @Injectable()
 export class TramiteService {
@@ -423,6 +424,27 @@ export class TramiteService {
       );
       throw new InternalServerErrorException(
         'Ocurrió un error al cambiar el estado del trámite',
+      );
+    }
+  }
+
+  async validarTramiteParaCotizacion(id: string): Promise<void> {
+    const tramite = await this.tramiteRepository.findOne({
+      where: {
+        id: id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      select: {
+        id: true,
+        estado: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!tramite) {
+      throw new NotFoundException(
+        'No se encontró un trámite activo para generar la cotización.',
       );
     }
   }

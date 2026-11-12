@@ -20,7 +20,6 @@ import {
   OneToMany,
   JoinColumn,
   Unique,
-  Check,
 } from 'typeorm';
 
 /**
@@ -35,7 +34,6 @@ import {
 
 @Entity({ schema: 'tramite_vut', name: 'cotizacion' })
 @Unique('cotizacion_nro_cotizacion_key', ['nro_cotizacion'])
-@Check('cotizacion_monto_cotizado_check', '"monto_cotizado" >= 0::numeric')
 export class Cotizacion {
   /*
    * Identificador único de la cotización.

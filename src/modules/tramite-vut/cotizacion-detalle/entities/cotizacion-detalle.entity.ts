@@ -19,7 +19,6 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
-  Check,
 } from 'typeorm';
 
 /**
@@ -35,8 +34,6 @@ import {
  */
 
 @Entity({ schema: 'tramite_vut', name: 'cotizacion_detalle' })
-@Check('cotizacion_detalle_cantidad_check', '"cantidad" > 0')
-@Check('cotizacion_detalle_precio_unitario_check', '"precio_unitario" >= 0')
 export class CotizacionDetalle {
   /*
    * Identificador único del detalle.
@@ -115,11 +112,10 @@ export class CotizacionDetalle {
     },
     {
       name: 'arancel_det_id',
-      referencedColumnName: 'id',
+      referencedColumnName: 'arancel_det_id',
     },
   ])
   tarifa!: Tarifa;
-
   /*
    * Descripción del concepto conservada al cotizar.
    */
@@ -157,13 +153,9 @@ export class CotizacionDetalle {
     type: 'numeric',
     precision: 14,
     scale: 2,
-    insert: false,
-    update: false,
-    nullable: true,
-    asExpression: '(cantidad::numeric * precio_unitario)',
-    generatedType: 'STORED',
+    name: 'subtotal',
   })
-  subtotal!: string | null;
+  subtotal!: string;
 
   /*
    * Estado del registro: ACTIVO o INACTIVO.

@@ -29,6 +29,7 @@ import { mapearRespuestaArancelDetalle } from './util/map-response-arancel-detal
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { ArancelGeneralService } from '../arancel-general/arancel-general.service';
 import { TipoTramiteCatalogoService } from '../tipo-tramite-catalogo/tipo-tramite-catalogo.service';
+import { IsNull } from 'typeorm/browser';
 
 @Injectable()
 export class ArancelDetalleService {
@@ -321,5 +322,20 @@ export class ArancelDetalleService {
         'El arancel detalle seleccionado se encuentra inactivo.',
       );
     }
+  }
+  async obtenerArancelDetalleActivo(id: string): Promise<ArancelDetalle> {
+    const detalle = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!detalle) {
+      throw new NotFoundException('No se encontró un arancel detalle activo.');
+    }
+
+    return detalle;
   }
 }

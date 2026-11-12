@@ -1,34 +1,38 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Patch, Param, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
 import { CotizacionDetalleService } from './cotizacion-detalle.service';
-import { CreateCotizacionDetalleDto } from './dto/create-cotizacion-detalle.dto';
-import { UpdateCotizacionDetalleDto } from './dto/update-cotizacion-detalle.dto';
 
-@Controller('cotizacion-detalle')
+const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+
+@UseGuards(AuthGuard('jwt'))
+@Controller('tramite-vut/cotizacion-detalles')
 export class CotizacionDetalleController {
-  constructor(private readonly cotizacionDetalleService: CotizacionDetalleService) {}
+  constructor(
+    private readonly cotizacionDetalleService: CotizacionDetalleService,
+  ) {}
 
-  @Post()
-  create(@Body() createCotizacionDetalleDto: CreateCotizacionDetalleDto) {
-    return this.cotizacionDetalleService.create(createCotizacionDetalleDto);
+  /**
+   * Listar detalles de una cotización.
+   */
+  @Get('cotizacion/:cotizacionId')
+  listarPorCotizacion(@Param('cotizacionId') cotizacionId: string) {
+    return this.cotizacionDetalleService.listarPorCotizacion(cotizacionId);
   }
 
-  @Get()
-  findAll() {
-    return this.cotizacionDetalleService.findAll();
-  }
-
+  /**
+   * Buscar detalle por ID.
+   */
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.cotizacionDetalleService.findOne(+id);
+  buscarPorId(@Param('id') id: string) {
+    return this.cotizacionDetalleService.buscarPorId(id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateCotizacionDetalleDto: UpdateCotizacionDetalleDto) {
-    return this.cotizacionDetalleService.update(+id, updateCotizacionDetalleDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.cotizacionDetalleService.remove(+id);
+  /**
+   * Cambiar estado de un detalle.
+   */
+  @Patch(':id/estado')
+  cambiarEstado(@Param('id') id: string) {
+    return this.cotizacionDetalleService.cambiarEstado(id, userId);
   }
 }
