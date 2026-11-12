@@ -37,6 +37,7 @@ import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detall
 import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
+import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -62,9 +63,9 @@ import { SesionModule } from './modules/seguridad/sesion/sesion.module';
     DependenciaModule,
     UsuarioModule,
     RolModule,
-    RolModule,
     PermisoModule,
     ModuloModule,
+    RolModuloPermisoModule,
     UsuarioRolModule,
     AuthModule,
     ApiTokensModule,
