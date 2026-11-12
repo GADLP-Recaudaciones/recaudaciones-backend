@@ -122,7 +122,7 @@ export class Tramite {
   @JoinColumn([
     {
       name: 'id_arancel_det',
-      referencedColumnName: 'id_arancel_det',
+      referencedColumnName: 'id',
     },
     {
       name: 'id_tipo_tramite',
@@ -150,7 +150,7 @@ export class Tramite {
   })
   @JoinColumn({
     name: 'id_solicitante_natural',
-    referencedColumnName: 'id_persona_natural',
+    referencedColumnName: 'id',
   })
   solicitante_natural!: PersonaNatural | null;
 
@@ -173,7 +173,7 @@ export class Tramite {
   })
   @JoinColumn({
     name: 'id_solicitante_juridica',
-    referencedColumnName: 'id_persona_juridica',
+    referencedColumnName: 'id',
   })
   solicitante_juridica!: PersonaJuridica | null;
 
@@ -222,12 +222,10 @@ export class Tramite {
 
   /*
    * Estado funcional del trámite.
-   * Se conserva como string, sin enum de TypeScript.
+   * Se conserva como string
    */
   @Column({
-    type: 'enum',
-    enumName: 'estado_tramite',
-    name: 'estado_tramite',
+    type: 'varchar',
     default: 'REGISTRADO',
   })
   estado_tramite!: string;
@@ -280,7 +278,7 @@ export class Tramite {
   })
   @JoinColumn({
     name: 'id_tramite_padre',
-    referencedColumnName: 'id_tramite',
+    referencedColumnName: 'id',
   })
   tramite_padre!: Tramite | null;
 
@@ -319,8 +317,9 @@ export class Tramite {
     type: 'timestamptz',
     name: '_updated_at',
     default: () => 'clock_timestamp()',
+    nullable: true,
   })
-  updatedAt!: Date;
+  updatedAt!: Date | null;
 
   /*
    * Fecha y hora de eliminación lógica.
@@ -352,7 +351,7 @@ export class Tramite {
     name: '_user_created',
     referencedColumnName: 'id',
   })
-  usuarioCreador!: Usuario;
+  usuario_creador!: Usuario;
 
   /*
    * Identificador del usuario actualizador.
@@ -375,7 +374,7 @@ export class Tramite {
     name: '_user_update',
     referencedColumnName: 'id',
   })
-  usuarioActualizador!: Usuario | null;
+  usuario_actualizador!: Usuario | null;
 
   /*
    * Identificador del usuario que realizó la baja lógica.
@@ -398,7 +397,7 @@ export class Tramite {
     name: '_user_delete',
     referencedColumnName: 'id',
   })
-  usuarioEliminador!: Usuario | null;
+  usuario_eliminador!: Usuario | null;
 
   /*
    * Liquidaciones asociadas al trámite.
