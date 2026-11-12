@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Ufv } from 'src/catalogo/ufv/entities/ufv.entity';
+import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { DataSource } from 'typeorm';
 
 export const AppDataSource = new DataSource({
