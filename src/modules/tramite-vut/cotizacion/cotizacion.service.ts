@@ -8,7 +8,16 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  FindOptionsWhere,
+  IsNull,
+  LessThan,
+  Like,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 
 import { Cotizacion } from './entities/cotizacion.entity';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
@@ -139,41 +148,34 @@ export class CotizacionService {
     const montoCotizado = convertirAImporte(montoTotalCentavos);
 
     try {
-      const cotizacionGuardada = await this.dataSource.transaction(
-        'SERIALIZABLE',
-        async (manager) => {
-          const repository = manager.getRepository(Cotizacion);
+      await this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+        const repository = manager.getRepository(Cotizacion);
 
-          const cotizacion = repository.create({
-            id_tramite: dto.tramite_id,
-            tramite: {
-              id: dto.tramite_id,
-            } as import('src/modules/tramite/tramite/entities/tramite.entity').Tramite,
-            nro_cotizacion: generarNumeroCotizacion(ahora),
-            fecha_cotizacion: ahora,
-            monto_cotizado: montoCotizado,
-            valida_hasta: dto.valida_hasta ?? null,
-            estado: 'ACTIVO',
-            _user_created: idUsuario,
-            usuarioCreador: { id: idUsuario } as Usuario,
-          });
+        const cotizacion = repository.create({
+          id_tramite: dto.tramite_id,
+          tramite: {
+            id: dto.tramite_id,
+          },
+          nro_cotizacion: generarNumeroCotizacion(ahora),
+          fecha_cotizacion: ahora,
+          monto_cotizado: montoCotizado,
+          valida_hasta: dto.valida_hasta ?? null,
+          estado: 'ACTIVO',
+          _user_created: idUsuario,
+          usuarioCreador: { id: idUsuario } as Usuario,
+        });
 
-          const guardada = await repository.save(cotizacion);
+        const guardada = await repository.save(cotizacion);
 
-          await this.cotizacionDetalleService.crearDetalles(
-            manager,
-            guardada.id,
-            detallesPreparados,
-            idUsuario,
-          );
+        await this.cotizacionDetalleService.crearDetalles(
+          manager,
+          guardada.id,
+          detallesPreparados,
+          idUsuario,
+        );
 
-          return guardada;
-        },
-      );
-
-      this.logger.log(
-        `Cotización registrada. ID: ${cotizacionGuardada.id}, Número: ${cotizacionGuardada.nro_cotizacion}`,
-      );
+        return guardada;
+      });
 
       return {
         message: 'Cotización registrada correctamente',
@@ -214,70 +216,111 @@ export class CotizacionService {
       search,
       startDate,
       endDate,
-      status,
+      status = 'ACTIVO',
     } = query;
 
+    // Validar paginación.
+    if (!Number.isInteger(page) || page < 1) {
+      throw new BadRequestException(
+        'El número de página debe ser mayor que cero.',
+      );
+    }
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException(
+        'El límite debe estar entre 1 y 100 registros.',
+      );
+    }
+
+    // Validar rango de fechas.
     if (startDate && endDate && startDate > endDate) {
       throw new BadRequestException(
-        'La fecha inicial no puede ser mayor que la fecha final',
+        'La fecha inicial no puede ser mayor que la fecha final.',
       );
     }
 
-    const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'cotizacion.createdAt',
-      fecha_cotizacion: 'cotizacion.fecha_cotizacion',
-      nro_cotizacion: 'cotizacion.nro_cotizacion',
-      monto_cotizado: 'cotizacion.monto_cotizado',
-    };
+    // Validar estados.
+    const estadosPermitidos = ['ACTIVO', 'INACTIVO', 'TODOS'];
 
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
+    if (!estadosPermitidos.includes(status)) {
+      throw new BadRequestException('El estado solicitado no es válido.');
+    }
 
-    if (!campoOrdenamiento) {
+    // Validar campos de ordenamiento.
+    const camposOrdenamiento = [
+      'createdAt',
+      'fecha_cotizacion',
+      'nro_cotizacion',
+      'monto_cotizado',
+    ];
+
+    if (!camposOrdenamiento.includes(sortBy)) {
       throw new BadRequestException(
-        'El campo de ordenamiento solicitado no es válido',
+        'El campo de ordenamiento solicitado no es válido.',
       );
     }
 
-    const queryBuilder = this.cotizacionRepository
-      .createQueryBuilder('cotizacion')
-      .leftJoinAndSelect('cotizacion.usuarioCreador', 'usuarioCreador')
-      .where('cotizacion.deletedAt IS NULL');
+    // Validar dirección.
+    const orden = String(sortOrder).toUpperCase();
 
-    if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('cotizacion.estado = :status', { status });
-    } else if (!status) {
-      queryBuilder.andWhere('cotizacion.estado = :status', {
-        status: 'ACTIVO',
-      });
+    if (orden !== 'ASC' && orden !== 'DESC') {
+      throw new BadRequestException('El ordenamiento debe ser ASC o DESC.');
     }
-
-    if (search) {
-      queryBuilder.andWhere('cotizacion.nro_cotizacion ILIKE :search', {
-        search: `%${search}%`,
-      });
-    }
-
-    if (startDate) {
-      queryBuilder.andWhere('cotizacion.fecha_cotizacion >= :startDate', {
-        startDate: `${startDate} 00:00:00`,
-      });
-    }
-
-    if (endDate) {
-      queryBuilder.andWhere('cotizacion.fecha_cotizacion <= :endDate', {
-        endDate: `${endDate} 23:59:59.999`,
-      });
-    }
-
-    const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      // Construcción de condiciones ORM.
+      const where: FindOptionsWhere<Cotizacion> = {
+        deletedAt: IsNull(),
+      };
 
+      // Filtro por estado.
+      if (status !== 'TODOS') {
+        where.estado = status;
+      }
+
+      // Búsqueda por número de cotización.
+      if (search?.trim()) {
+        where.nro_cotizacion = Like(`%${search.trim()}%`);
+      }
+
+      // Filtro de fecha inicial.
+      if (startDate) {
+        where.fecha_cotizacion = MoreThanOrEqual(
+          new Date(`${startDate}T00:00:00`),
+        );
+      }
+
+      // Filtro de fecha final.
+      if (endDate) {
+        const fechaFinal = new Date(`${endDate}T00:00:00`);
+
+        fechaFinal.setDate(fechaFinal.getDate() + 1);
+
+        where.fecha_cotizacion = startDate
+          ? Between(
+              new Date(`${startDate}T00:00:00`),
+              new Date(fechaFinal.getTime() - 1),
+            )
+          : LessThan(fechaFinal);
+      }
+
+      // Paginación.
+      const skip = (page - 1) * limit;
+
+      const [registros, total] = await this.cotizacionRepository.findAndCount({
+        where,
+        relations: {
+          usuarioCreador: true,
+        },
+        order: {
+          [sortBy]: orden,
+          id: 'ASC',
+        },
+        skip,
+        take: limit,
+      });
+
+      // Mapear respuesta.
       const items = registros.map((registro) =>
         mapearRespuestaCotizacion(registro),
       );
@@ -302,7 +345,7 @@ export class CotizacionService {
       );
 
       throw new InternalServerErrorException(
-        'No se pudieron listar las cotizaciones',
+        'No se pudieron listar las cotizaciones.',
       );
     }
   }
@@ -353,47 +396,93 @@ export class CotizacionService {
       limit = 10,
       sortBy = 'createdAt',
       sortOrder = 'DESC',
-      status,
+      status = 'ACTIVO',
     } = query;
 
-    const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'cotizacion.createdAt',
-      fecha_cotizacion: 'cotizacion.fecha_cotizacion',
-      nro_cotizacion: 'cotizacion.nro_cotizacion',
-      monto_cotizado: 'cotizacion.monto_cotizado',
-    };
-
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
-
-    if (!campoOrdenamiento) {
+    // Validar UUID del trámite.
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        tramiteId,
+      )
+    ) {
       throw new BadRequestException(
-        'El campo de ordenamiento solicitado no es válido',
+        'El identificador del trámite no es un UUID válido.',
       );
     }
 
-    const queryBuilder = this.cotizacionRepository
-      .createQueryBuilder('cotizacion')
-      .leftJoinAndSelect('cotizacion.usuarioCreador', 'usuarioCreador')
-      .where('cotizacion.id_tramite = :tramiteId', { tramiteId })
-      .andWhere('cotizacion.deletedAt IS NULL');
-
-    if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('cotizacion.estado = :status', { status });
-    } else if (!status) {
-      queryBuilder.andWhere('cotizacion.estado = :status', {
-        status: 'ACTIVO',
-      });
+    // Validar paginación.
+    if (!Number.isInteger(page) || page < 1) {
+      throw new BadRequestException(
+        'El número de página debe ser mayor que cero.',
+      );
     }
 
-    const skip = (page - 1) * limit;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException(
+        'El límite debe estar entre 1 y 100 registros.',
+      );
+    }
+
+    // Validar estados.
+    const estadosPermitidos = ['ACTIVO', 'INACTIVO', 'TODOS'];
+
+    if (!estadosPermitidos.includes(status)) {
+      throw new BadRequestException(
+        'El estado solicitado no es válido. Valores permitidos: ACTIVO, INACTIVO, TODOS.',
+      );
+    }
+
+    // Validar campos de ordenamiento.
+    const camposOrdenamiento = [
+      'createdAt',
+      'fecha_cotizacion',
+      'nro_cotizacion',
+      'monto_cotizado',
+    ];
+
+    if (!camposOrdenamiento.includes(sortBy)) {
+      throw new BadRequestException(
+        'El campo de ordenamiento solicitado no es válido.',
+      );
+    }
+
+    // Validar dirección de ordenamiento.
+    const orden = String(sortOrder).toUpperCase();
+
+    if (!['ASC', 'DESC'].includes(orden)) {
+      throw new BadRequestException('El ordenamiento debe ser ASC o DESC.');
+    }
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      // Construir condiciones ORM.
+      const where: FindOptionsWhere<Cotizacion> = {
+        tramite: {
+          id: tramiteId,
+        },
+        deletedAt: IsNull(),
+      };
+      // Filtro por estado.
+      if (status !== 'TODOS') {
+        where.estado = status;
+      }
 
+      // Paginación.
+      const skip = (page - 1) * limit;
+
+      const [registros, total] = await this.cotizacionRepository.findAndCount({
+        where,
+        relations: {
+          usuarioCreador: true,
+        },
+        order: {
+          [sortBy]: orden,
+          id: 'ASC',
+        },
+        skip,
+        take: limit,
+      });
+
+      // Mapear respuesta.
       const items = registros.map((registro) =>
         mapearRespuestaCotizacion(registro),
       );
@@ -412,13 +501,17 @@ export class CotizacionService {
         },
       };
     } catch (error: unknown) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       this.logger.error(
         `Error al listar cotizaciones del trámite: ${tramiteId}`,
         error instanceof Error ? error.stack : String(error),
       );
 
       throw new InternalServerErrorException(
-        'No se pudieron listar las cotizaciones del trámite',
+        'No se pudieron listar las cotizaciones del trámite.',
       );
     }
   }
