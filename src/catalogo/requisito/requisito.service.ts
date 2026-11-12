@@ -31,9 +31,9 @@ import {
 
 import { Requisito } from './entities/requisito.entity';
 import { Usuario } from 'src/seguridad/usuario/entities/usuario.entity';
-import { CreateRequisitoDto } from './dto/create-requisito.dto';
-import { UpdateRequisitoDto } from './dto/update-requisito.dto';
-import { QueryRequisitoDto } from './dto/query-requisito.dto';
+import { CreateRequisitoDto } from './dto/create-requisito-cat.dto';
+import { UpdateRequisitoDto } from './dto/update-requisito-cat.dto';
+import { QueryRequisitoDto } from './dto/query-requisito-cat.dto';
 import {
   RequisitoCreateResponse,
   RequisitoMessageResponse,
