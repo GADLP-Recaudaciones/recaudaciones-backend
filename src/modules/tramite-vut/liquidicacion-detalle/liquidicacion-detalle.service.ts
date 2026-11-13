@@ -24,6 +24,13 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { QueryLiquidacionDetalleDto } from './dto/query-liquidacion-detalle.dto';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { CreateLiquidacionDetalleDto } from './dto/create-liquidicacion-detalle.dto';
+
+import {
+  LiquidacionDetalleResponse,
+  LiquidacionDetalleMessageResponse,
+} from './interface/liquidacion-detalle-response.interface';
+import { mapearRespuesta } from './util/map-response-liquidacion-detalle.util';
+import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
 
 @Injectable()
@@ -205,7 +212,7 @@ export class LiquidacionDetalleService {
   async crear(
     dto: CreateLiquidacionDetalleDto,
     idUsuario: string,
-  ): Promise<{ message: string }> {
+  ): Promise<LiquidacionDetalleMessageResponse> {
     if (!dto.liquidacion_id) {
       throw new BadRequestException(
         'Debe especificar la liquidación a la que pertenece el detalle.',
@@ -249,7 +256,9 @@ export class LiquidacionDetalleService {
   /**
    * Listar detalles con filtros y paginación.
    */
-  async listar(query: QueryLiquidacionDetalleDto) {
+  async listar(
+    query: QueryLiquidacionDetalleDto,
+  ): Promise<PaginatedResponse<LiquidacionDetalleResponse>> {
     const { page = 1, limit = 10, status, search, sortOrder } = query;
 
     const filtrosBase: FindOptionsWhere<LiquidacionDetalle> = {
@@ -298,10 +307,12 @@ export class LiquidacionDetalleService {
       take: limit,
     });
 
+    const items = detalles.map((detalle) => mapearRespuesta(detalle));
+
     const totalPages = Math.ceil(total / limit);
 
     return {
-      items: detalles,
+      items,
       pagination: {
         total,
         page,
@@ -316,7 +327,7 @@ export class LiquidacionDetalleService {
   /**
    * Buscar detalle por ID.
    */
-  async buscarPorId(id: string): Promise<LiquidacionDetalle> {
+  async buscarPorId(id: string): Promise<LiquidacionDetalleResponse> {
     const detalle = await this.detalleRepository.findOne({
       where: {
         id,
@@ -328,6 +339,7 @@ export class LiquidacionDetalleService {
         tarifa: true,
         usuarioCreador: true,
         usuarioActualizador: true,
+        usuarioEliminador: true,
       },
     });
 
@@ -337,7 +349,7 @@ export class LiquidacionDetalleService {
       );
     }
 
-    return detalle;
+    return mapearRespuesta(detalle);
   }
 
   /**
@@ -347,7 +359,7 @@ export class LiquidacionDetalleService {
     id: string,
     dto: UpdateLiquidacionDetalleDto,
     idUsuario: string,
-  ): Promise<{ message: string }> {
+  ): Promise<LiquidacionDetalleMessageResponse> {
     try {
       await this.dataSource.transaction(async (manager) => {
         const repositorio = manager.getRepository(LiquidacionDetalle);
@@ -429,7 +441,7 @@ export class LiquidacionDetalleService {
   async cambiarEstado(
     id: string,
     idUsuario: string,
-  ): Promise<{ message: string }> {
+  ): Promise<LiquidacionDetalleMessageResponse> {
     try {
       await this.dataSource.transaction(async (manager) => {
         const repositorio = manager.getRepository(LiquidacionDetalle);
