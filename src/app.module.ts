@@ -30,7 +30,6 @@ import { TipoTramiteCatalogoModule } from './modules/arancel/tipo-tramite-catalo
 import { ArancelGeneralModule } from './modules/arancel/arancel-general/arancel-general.module';
 import { ArancelDetalleModule } from './modules/arancel/arancel-detalle/arancel-detalle.module';
 import { ArancelRangoModule } from './modules/arancel/arancel-rango/arancel-rango.module';
-import { EventoTramiteModule } from './modules/tramite-vut/evento-tramite/evento-tramite.module';
 import { EntregaTramiteModule } from './modules/tramite-vut/entrega-tramite/entrega-tramite.module';
 import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detalle/cotizacion-detalle.module';
 import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
@@ -76,7 +75,6 @@ import { SesionModule } from './modules/seguridad/sesion/sesion.module';
     ArancelGeneralModule,
     ArancelDetalleModule,
     ArancelRangoModule,
-    EventoTramiteModule,
     EntregaTramiteModule,
     CotizacionDetalleModule,
     LiquidicacionDetalleModule,
