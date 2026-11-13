@@ -85,6 +85,9 @@ export class LiquidacionDetalle {
   @ManyToOne(() => Tarifa, {
     nullable: false,
   })
+  @ManyToOne(() => Tarifa, {
+    nullable: false,
+  })
   @JoinColumn([
     {
       name: 'tarifa_id',
@@ -92,7 +95,7 @@ export class LiquidacionDetalle {
     },
     {
       name: 'arancel_det_id',
-      referencedColumnName: 'id',
+      referencedColumnName: 'arancel_det_id',
     },
   ])
   tarifa!: Tarifa;
@@ -117,13 +120,8 @@ export class LiquidacionDetalle {
     type: 'numeric',
     precision: 14,
     scale: 2,
-    insert: false,
-    update: false,
-    nullable: true,
-    asExpression: 'cantidad::numeric * precio_unitario',
-    generatedType: 'STORED',
   })
-  subtotal!: string | null;
+  subtotal!: string;
 
   @Column({ type: 'varchar', length: 70, nullable: true })
   nro_extracto!: string | null;

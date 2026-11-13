@@ -338,4 +338,33 @@ export class ArancelDetalleService {
 
     return detalle;
   }
+
+  async validarArancelTipo(
+    idArancel: string,
+    idTipoTramite: string,
+  ): Promise<void> {
+    const arancel = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: idArancel,
+      },
+    });
+
+    if (!arancel) {
+      throw new NotFoundException(
+        'No se encontró el detalle de arancel seleccionado',
+      );
+    }
+
+    if (arancel.tipo_tramite_id !== idTipoTramite) {
+      throw new BadRequestException(
+        'El arancel seleccionado no corresponde al tipo de trámite',
+      );
+    }
+
+    if (arancel.estado !== 'ACTIVO' || arancel.deletedAt !== null) {
+      throw new BadRequestException(
+        'El arancel seleccionado no se encuentra activo',
+      );
+    }
+  }
 }

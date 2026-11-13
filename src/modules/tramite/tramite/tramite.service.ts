@@ -6,34 +6,49 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+
 import { InjectRepository } from '@nestjs/typeorm';
+
 import {
+  And,
   DataSource,
+  FindOperator,
   FindOptionsWhere,
   ILike,
+  IsNull,
+  LessThan,
   LessThanOrEqual,
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
 
 import { Tramite } from './entities/tramite.entity';
+
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
 import { QueryTramiteDto } from './dto/query-tramite.dto';
+
 import { TramiteResponse } from './interface/tramite-response.interface';
-import { mapearRespuesta } from './util/map-response-tramite.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
+
+import { mapearRespuesta } from './util/map-response-tramite.util';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { validarSolicitante } from './util/validacion-solicitante-tramite.util';
-import { IsNull } from 'typeorm/browser';
+
+import { ArancelDetalleService } from 'src/modules/arancel/arancel-detalle/arancel-detalle.service';
 
 @Injectable()
 export class TramiteService {
   private readonly logger = new Logger(TramiteService.name);
 
+  private readonly maxIntentos = 3;
+
   constructor(
     @InjectRepository(Tramite)
     private readonly tramiteRepository: Repository<Tramite>,
+
+    private readonly arancelDetalleService: ArancelDetalleService,
+
     private readonly dataSource: DataSource,
   ) {}
 
@@ -43,15 +58,26 @@ export class TramiteService {
   ): Promise<TramiteResponse> {
     validarSolicitante(dto);
 
-    const maxIntentos = 3;
+    const gestion = new Date().getFullYear();
 
-    for (let intento = 1; intento <= maxIntentos; intento++) {
+    for (let intento = 1; intento <= this.maxIntentos; intento++) {
       try {
-        const tramite = await this.tramiteRepository.manager.transaction(
-          'SERIALIZABLE',
+        const tramite = await this.dataSource.transaction(
+          'READ COMMITTED',
           async (manager) => {
             const repository = manager.getRepository(Tramite);
-            const gestion = new Date().getFullYear();
+
+            await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
+              73521,
+              gestion,
+            ]);
+
+            if (dto.arancel_det_id) {
+              await this.arancelDetalleService.validarArancelTipo(
+                dto.arancel_det_id,
+                dto.tipo_tramite_id,
+              );
+            }
 
             const ultimoTramite = await repository.findOne({
               where: { gestion },
@@ -74,7 +100,8 @@ export class TramiteService {
               estado_tramite: 'REGISTRADO',
               fecha_ingreso: new Date(),
               estado: 'ACTIVO',
-              usuario_creador: { id: idUsuario },
+              arancel_det_id: dto.arancel_det_id ?? null,
+              usuario_creador_id: idUsuario,
             });
 
             return repository.save(nuevoTramite);
@@ -105,6 +132,7 @@ export class TramiteService {
 
         this.logger.error(
           `Error al crear trámite: ${(error as Error).message}`,
+          (error as Error).stack,
         );
 
         throw new InternalServerErrorException(
@@ -117,6 +145,8 @@ export class TramiteService {
       'No se pudo generar el número de trámite. Intente nuevamente',
     );
   }
+
+  // LISTAR TRÁMITES
 
   async listar(
     query: QueryTramiteDto,
@@ -138,8 +168,8 @@ export class TramiteService {
         solicitante_juridica_id,
       } = query;
 
-      const pagina = Number(page);
-      const limite = Number(limit);
+      const pagina = Math.max(1, Number(page) || 1);
+      const limite = Math.max(1, Number(limit) || 10);
       const skip = (pagina - 1) * limite;
 
       const columnasPermitidas: Record<string, keyof Tramite> = {
@@ -154,6 +184,9 @@ export class TramiteService {
       };
 
       const columnaOrden = columnasPermitidas[sortBy] ?? 'createdAt';
+
+      const orden: 'ASC' | 'DESC' =
+        sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
       const filtros: FindOptionsWhere<Tramite> = {};
 
@@ -181,25 +214,46 @@ export class TramiteService {
         filtros.solicitante_juridica_id = solicitante_juridica_id;
       }
 
-      if (startDate) {
-        filtros.fecha_ingreso = MoreThanOrEqual(new Date(startDate));
-      }
+      if (startDate || endDate) {
+        const condicionesFecha: FindOperator<Date>[] = [];
 
-      if (endDate) {
-        filtros.fecha_ingreso = LessThanOrEqual(new Date(endDate));
+        if (startDate) {
+          const fechaInicio = new Date(startDate);
+
+          if (Number.isNaN(fechaInicio.getTime())) {
+            throw new BadRequestException(
+              'La fecha inicial no tiene un formato válido',
+            );
+          }
+
+          condicionesFecha.push(MoreThanOrEqual(fechaInicio));
+        }
+
+        if (endDate) {
+          const fechaFin = new Date(endDate);
+
+          if (Number.isNaN(fechaFin.getTime())) {
+            throw new BadRequestException(
+              'La fecha final no tiene un formato válido',
+            );
+          }
+
+          if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+            fechaFin.setUTCDate(fechaFin.getUTCDate() + 1);
+            condicionesFecha.push(LessThan(fechaFin));
+          } else {
+            condicionesFecha.push(LessThanOrEqual(fechaFin));
+          }
+        }
+
+        filtros.fecha_ingreso =
+          condicionesFecha.length === 2
+            ? And(condicionesFecha[0], condicionesFecha[1])
+            : condicionesFecha[0];
       }
 
       let where: FindOptionsWhere<Tramite> | FindOptionsWhere<Tramite>[] =
         filtros;
-
-      if (startDate && endDate) {
-        filtros.fecha_ingreso = MoreThanOrEqual(new Date(startDate));
-        where = {
-          ...filtros,
-          fecha_ingreso: MoreThanOrEqual(new Date(startDate)),
-        };
-        // El límite superior se aplica en las condiciones de búsqueda.
-      }
 
       if (search?.trim()) {
         const termino = `%${search.trim()}%`;
@@ -217,10 +271,14 @@ export class TramiteService {
           usuario_creador: true,
           usuario_actualizador: true,
         },
-        order: { [columnaOrden]: sortOrder },
+        order: {
+          [columnaOrden]: orden,
+        },
         skip,
         take: limite,
       });
+
+      const totalPages = Math.ceil(total / limite);
 
       return {
         items: tramites.map(mapearRespuesta),
@@ -228,14 +286,19 @@ export class TramiteService {
           total,
           page: pagina,
           limit: limite,
-          totalPages: Math.ceil(total / limite),
-          hasNextPage: pagina < Math.ceil(total / limite),
+          totalPages,
+          hasNextPage: pagina < totalPages,
           hasPreviousPage: pagina > 1,
         },
       };
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       this.logger.error(
         `Error al listar trámites: ${(error as Error).message}`,
+        (error as Error).stack,
       );
 
       throw new InternalServerErrorException(
@@ -243,6 +306,8 @@ export class TramiteService {
       );
     }
   }
+
+  // BUSCAR POR ID
 
   async buscarPorId(id: string): Promise<TramiteResponse> {
     try {
@@ -271,6 +336,9 @@ export class TramiteService {
       );
     }
   }
+
+  // BUSCAR POR NÚMERO
+
   async buscarPorNumero(nroTramite: string): Promise<TramiteResponse> {
     try {
       const tramite = await this.tramiteRepository.findOne({
@@ -305,6 +373,8 @@ export class TramiteService {
     }
   }
 
+  // ACTUALIZAR TRÁMITE
+
   async actualizar(
     id: string,
     dto: UpdateTramiteDto,
@@ -319,13 +389,42 @@ export class TramiteService {
         throw new NotFoundException('Trámite no encontrado');
       }
 
-      const datosActualizados = {
-        ...dto,
+      const camposNoModificables = [
+        'id',
+        'nro_tramite',
+        'gestion',
+        'correlativo',
+        'createdAt',
+        'updatedAt',
+        'deletedAt',
+        'usuario_creador_id',
+        'usuario_creador',
+      ];
+
+      const datosActualizables = Object.fromEntries(
+        Object.entries(dto).filter(
+          ([campo]) => !camposNoModificables.includes(campo),
+        ),
+      ) as Partial<Tramite>;
+
+      const datosCombinados = {
+        ...tramite,
+        ...datosActualizables,
       };
 
-      validarSolicitante({ ...tramite, ...datosActualizados });
+      validarSolicitante(datosCombinados);
 
-      Object.assign(tramite, datosActualizados);
+      const arancelId = datosCombinados.arancel_det_id;
+      const tipoTramiteId = datosCombinados.tipo_tramite_id;
+
+      if (arancelId) {
+        await this.arancelDetalleService.validarArancelTipo(
+          arancelId,
+          tipoTramiteId,
+        );
+      }
+
+      Object.assign(tramite, datosActualizables);
 
       tramite.usuario_actualizador_id = idUsuario;
       tramite.updatedAt = new Date();
@@ -364,6 +463,7 @@ export class TramiteService {
 
       this.logger.error(
         `Error al actualizar trámite: ${(error as Error).message}`,
+        (error as Error).stack,
       );
 
       throw new InternalServerErrorException(
@@ -371,6 +471,8 @@ export class TramiteService {
       );
     }
   }
+
+  // CAMBIAR ESTADO
 
   async cambiarEstado(id: string, idUsuario: string): Promise<TramiteResponse> {
     try {
@@ -389,12 +491,14 @@ export class TramiteService {
       if (nuevoEstado === 'INACTIVO') {
         tramite.usuario_eliminador_id = idUsuario;
         tramite.deletedAt = new Date();
+
         tramite.usuario_actualizador_id = null;
         tramite.updatedAt = null;
       } else {
         tramite.usuario_actualizador_id = idUsuario;
         tramite.updatedAt = new Date();
-        tramite.usuario_eliminador = null;
+
+        tramite.usuario_eliminador_id = null;
         tramite.deletedAt = null;
       }
 
@@ -419,19 +523,24 @@ export class TramiteService {
       if (error instanceof NotFoundException) {
         throw error;
       }
+
       this.logger.error(
         `Error al cambiar estado del trámite: ${(error as Error).message}`,
+        (error as Error).stack,
       );
+
       throw new InternalServerErrorException(
         'Ocurrió un error al cambiar el estado del trámite',
       );
     }
   }
 
+  // VALIDAR TRÁMITE PARA COTIZACIÓN
+
   async validarTramiteParaCotizacion(id: string): Promise<void> {
     const tramite = await this.tramiteRepository.findOne({
       where: {
-        id: id,
+        id,
         estado: 'ACTIVO',
         deletedAt: IsNull(),
       },
