@@ -1,34 +1,222 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBody,
+} from '@nestjs/swagger';
+
 import { DerivacionService } from './derivacion.service';
 import { CreateDerivacionDto } from './dto/create-derivacion.dto';
-import { UpdateDerivacionDto } from './dto/update-derivacion.dto';
+import { RecibirDerivacionDto } from './dto/recibir-derivacion.dto';
+import { CambiarEstadoDerivacionDto } from './dto/cambiar-estado-derivacion.dto';
+import { QueryDerivacionDto } from './dto/query-derivacion.dto';
 
-@Controller('derivacion')
+@ApiTags('Derivaciones')
+@Controller('derivaciones')
 export class DerivacionController {
   constructor(private readonly derivacionService: DerivacionService) {}
 
+  // Temporal hasta integrar JWT.
+  private readonly userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+
+  /**
+   * Registrar una nueva derivación.
+   */
   @Post()
-  create(@Body() createDerivacionDto: CreateDerivacionDto) {
-    return this.derivacionService.create(createDerivacionDto);
+  @ApiOperation({
+    summary: 'Registrar una derivación',
+    description:
+      'Registra una derivación asociada a un trámite y una dependencia de destino.',
+  })
+  @ApiBody({ type: CreateDerivacionDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Derivación registrada correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos de entrada inválidos.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe el trámite o la dependencia indicada.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'La derivación ya existe o existe un conflicto.',
+  })
+  crear(@Body() dto: CreateDerivacionDto) {
+    return this.derivacionService.crear(dto, this.userId);
   }
 
+  /**
+   * Listar derivaciones con filtros y paginación.
+   */
   @Get()
-  findAll() {
-    return this.derivacionService.findAll();
+  @ApiOperation({
+    summary: 'Listar derivaciones',
+    description:
+      'Obtiene las derivaciones registradas aplicando filtros y paginación.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de derivaciones obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Parámetros de consulta inválidos.',
+  })
+  listar(@Query() query: QueryDerivacionDto) {
+    return this.derivacionService.listar(query);
   }
 
+  /**
+   * Buscar derivaciones asociadas a un trámite.
+   */
+  @Get('tramite/:tramiteId')
+  @ApiOperation({
+    summary: 'Buscar derivaciones por trámite',
+    description:
+      'Obtiene todas las derivaciones asociadas al identificador de un trámite.',
+  })
+  @ApiParam({
+    name: 'tramiteId',
+    description: 'Identificador UUID del trámite.',
+    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Derivaciones del trámite obtenidas correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No se encontraron derivaciones para el trámite indicado.',
+  })
+  buscarPorTramite(@Param('tramiteId') tramiteId: string) {
+    return this.derivacionService.buscarPorTramite(tramiteId);
+  }
+
+  /**
+   * Buscar una derivación por ID.
+   */
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.derivacionService.findOne(+id);
+  @ApiOperation({
+    summary: 'Buscar derivación por ID',
+    description: 'Obtiene el detalle de una derivación mediante su UUID.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la derivación.',
+    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Derivación encontrada correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe una derivación con ese ID.',
+  })
+  buscarPorId(@Param('id') id: string) {
+    return this.derivacionService.buscarPorId(id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDerivacionDto: UpdateDerivacionDto) {
-    return this.derivacionService.update(+id, updateDerivacionDto);
+  /**
+   * Recibir una derivación.
+   */
+  @Patch(':id/recibir')
+  @ApiOperation({
+    summary: 'Recibir una derivación',
+    description:
+      'Registra la recepción de una derivación, incluyendo quién la recibió y una observación.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la derivación.',
+  })
+  @ApiBody({ type: RecibirDerivacionDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Derivación recibida correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'No es posible recibir la derivación.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe la derivación indicada.',
+  })
+  recibir(@Param('id') id: string, @Body() dto: RecibirDerivacionDto) {
+    return this.derivacionService.recibir(id, dto, this.userId);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.derivacionService.remove(+id);
+  /**
+   * Cambiar estado de derivación.
+   */
+  @Patch(':id/estado-derivacion')
+  @ApiOperation({
+    summary: 'Cambiar estado de derivación',
+    description:
+      'Actualiza el estado de derivación y permite registrar una observación.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la derivación.',
+  })
+  @ApiBody({ type: CambiarEstadoDerivacionDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de derivación actualizado correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Estado o datos proporcionados inválidos.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe la derivación indicada.',
+  })
+  cambiarEstadoDerivacion(
+    @Param('id') id: string,
+    @Body() dto: CambiarEstadoDerivacionDto,
+  ) {
+    return this.derivacionService.cambiarEstadoDerivacion(id, dto, this.userId);
+  }
+
+  /**
+   * Cambiar estado general de una derivación.
+   */
+  @Patch(':id/estado')
+  @ApiOperation({
+    summary: 'Cambiar estado general de una derivación',
+    description:
+      'Activa o desactiva una derivación según las reglas del servicio.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la derivación.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de la derivación cambiado correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe la derivación indicada.',
+  })
+  cambiarEstado(@Param('id') id: string) {
+    return this.derivacionService.cambiarEstado(id, this.userId);
   }
 }

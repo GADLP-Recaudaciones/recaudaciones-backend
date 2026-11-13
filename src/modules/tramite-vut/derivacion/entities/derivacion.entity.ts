@@ -173,8 +173,7 @@ export class Derivacion {
    * Estado operativo de la derivación.
    */
   @Column({
-    type: 'enum',
-    enumName: 'estado_derivacion',
+    type: 'varchar',
     default: 'PENDIENTE',
   })
   estado_derivacion!: string;
@@ -235,8 +234,9 @@ export class Derivacion {
     type: 'timestamptz',
     name: '_updated_at',
     default: () => 'clock_timestamp()',
+    nullable: true,
   })
-  updatedAt!: Date;
+  updatedAt!: Date | null;
 
   /*
    * Fecha y hora de baja lógica.
