@@ -23,7 +23,7 @@ import { UpdateRequisitoEntregadoDto } from './dto/update-requisito-entregado.dt
 import { QueryRequisitoEntregadoDto } from './dto/query-requisito-entregado.dto';
 
 const idUsuario = '';
-@ApiTags('Trámites / Requisitos entregados')
+@ApiTags('Tramite-VUT / Requisitos entregados')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('requisitos-entregados')

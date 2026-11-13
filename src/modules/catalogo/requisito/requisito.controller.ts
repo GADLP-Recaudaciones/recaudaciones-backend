@@ -40,7 +40,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 
 // NOTA: reemplaza este id por el usuario autenticado (req.user.idUsuario)
-const idUsuario = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 /**
  * Controlador: RequisitoController
  * Descripción:

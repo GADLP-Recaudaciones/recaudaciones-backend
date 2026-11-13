@@ -35,7 +35,7 @@ import { UpdatePermisoDto } from './dto/update-permiso.dto';
 import { QueryPermisoDto } from './dto/query-permiso.dto';
 
 // Identificador temporal del usuario responsable.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Seguridad / Permiso')
 @ApiBearerAuth('JWT')
@@ -108,7 +108,7 @@ export class PermisoController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del permiso.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

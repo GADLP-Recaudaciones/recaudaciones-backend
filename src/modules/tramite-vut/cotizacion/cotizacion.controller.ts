@@ -23,9 +23,9 @@ import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { QueryCotizacionDto } from './dto/query-cotizacion.dto';
 
 // Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
-@ApiTags('Cotizaciones')
+@ApiTags('Tramite-VUT / Cotizaciones')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'))
 @Controller('tramite-vut/cotizaciones')
@@ -200,7 +200,7 @@ export class CotizacionController {
   @ApiParam({
     name: 'tramiteId',
     type: String,
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     description: 'Identificador UUID del trámite.',
   })
   @ApiQuery({
@@ -257,7 +257,7 @@ export class CotizacionController {
   @ApiParam({
     name: 'id',
     type: String,
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     description: 'Identificador UUID de la cotización.',
   })
   @ApiResponse({
@@ -280,7 +280,7 @@ export class CotizacionController {
   })
   @ApiParam({
     name: 'id',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     description: 'Identificador UUID de la cotización.',
   })
   @ApiResponse({

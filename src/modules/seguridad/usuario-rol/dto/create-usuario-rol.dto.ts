@@ -17,7 +17,7 @@ export class CreateUsuarioRolDto {
    */
   @ApiProperty({
     description: 'Identificador UUID del usuario.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     format: 'uuid',
   })
   @IsNotEmpty({ message: 'El usuario no puede estar vacío' })

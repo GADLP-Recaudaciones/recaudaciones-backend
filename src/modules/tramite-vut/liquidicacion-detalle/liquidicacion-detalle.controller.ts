@@ -23,7 +23,7 @@ import { CreateLiquidacionDetalleDto } from './dto/create-liquidicacion-detalle.
 import { LiquidacionDetalleService } from './liquidicacion-detalle.service';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
 
-@ApiTags('Liquidación - Detalles')
+@ApiTags('Tramite-VUT / Liquidación - Detalles')
 @Controller('liquidacion-detalles')
 export class LiquidacionDetalleController {
   constructor(
@@ -31,7 +31,7 @@ export class LiquidacionDetalleController {
   ) {}
 
   // Temporal: se reemplazará cuando se integre JWT.
-  private readonly userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+  private readonly userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
   /**
    * Registrar un detalle de liquidación.
@@ -143,7 +143,7 @@ export class LiquidacionDetalleController {
     type: String,
     format: 'uuid',
     description: 'Identificador UUID del detalle de liquidación.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -177,7 +177,7 @@ export class LiquidacionDetalleController {
     type: String,
     format: 'uuid',
     description: 'Identificador UUID del detalle de liquidación.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiBody({
     type: UpdateLiquidacionDetalleDto,
@@ -221,7 +221,7 @@ export class LiquidacionDetalleController {
     type: String,
     format: 'uuid',
     description: 'Identificador UUID del detalle de liquidación.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

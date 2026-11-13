@@ -22,13 +22,13 @@ import { RecibirDerivacionDto } from './dto/recibir-derivacion.dto';
 import { CambiarEstadoDerivacionDto } from './dto/cambiar-estado-derivacion.dto';
 import { QueryDerivacionDto } from './dto/query-derivacion.dto';
 
-@ApiTags('Derivaciones')
+@ApiTags('Tramite-VUT / Derivaciones')
 @Controller('derivaciones')
 export class DerivacionController {
   constructor(private readonly derivacionService: DerivacionService) {}
 
   // Temporal hasta integrar JWT.
-  private readonly userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+  private readonly userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
   /**
    * Registrar una nueva derivación.
@@ -93,7 +93,7 @@ export class DerivacionController {
   @ApiParam({
     name: 'tramiteId',
     description: 'Identificador UUID del trámite.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -118,7 +118,7 @@ export class DerivacionController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID de la derivación.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
