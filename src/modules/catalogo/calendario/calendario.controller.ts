@@ -53,7 +53,7 @@ const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
  *
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
-@ApiTags('Catálogos - Calendario')
+@ApiTags('Catálogos / Calendario')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('catalogos/calendario')

@@ -10,7 +10,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
-export class CreateRequisitoDto {
+export class CreateRequisitoDtocat {
   /**
    * Código único de identificación del requisito.
    */

@@ -21,13 +21,14 @@ import { LiquidacionService } from './liquidacion.service';
 import { CreateLiquidacionDto } from './dto/create-liquidacion.dto';
 import { QueryLiquidacionDetalleDto } from '../liquidicacion-detalle/dto/query-liquidacion-detalle.dto';
 
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+
 @ApiTags('Tramite-VUT / Liquidaciones')
 @Controller('liquidaciones')
 export class LiquidacionController {
   constructor(private readonly liquidacionService: LiquidacionService) {}
 
   // Temporal: se reemplazará cuando se integre JWT.
-  private readonly userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
   /**
    * Registrar una liquidación con sus detalles.
@@ -63,7 +64,7 @@ export class LiquidacionController {
     description: 'Error interno al registrar la liquidación.',
   })
   async crear(@Body() dto: CreateLiquidacionDto) {
-    return this.liquidacionService.crear(dto, this.userId);
+    return this.liquidacionService.crear(dto, userId);
   }
 
   /**
@@ -256,6 +257,6 @@ export class LiquidacionController {
     description: 'Error interno al anular la liquidación.',
   })
   async anular(@Param('id') id: string, @Body('motivo') motivo: string) {
-    return this.liquidacionService.anular(id, motivo, this.userId);
+    return this.liquidacionService.anular(id, motivo, userId);
   }
 }

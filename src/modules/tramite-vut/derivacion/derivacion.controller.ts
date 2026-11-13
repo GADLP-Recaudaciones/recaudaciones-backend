@@ -22,13 +22,13 @@ import { RecibirDerivacionDto } from './dto/recibir-derivacion.dto';
 import { CambiarEstadoDerivacionDto } from './dto/cambiar-estado-derivacion.dto';
 import { QueryDerivacionDto } from './dto/query-derivacion.dto';
 
+// Temporal hasta integrar JWT.
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+
 @ApiTags('Tramite-VUT / Derivaciones')
 @Controller('derivaciones')
 export class DerivacionController {
   constructor(private readonly derivacionService: DerivacionService) {}
-
-  // Temporal hasta integrar JWT.
-  private readonly userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
   /**
    * Registrar una nueva derivación.
@@ -57,7 +57,7 @@ export class DerivacionController {
     description: 'La derivación ya existe o existe un conflicto.',
   })
   crear(@Body() dto: CreateDerivacionDto) {
-    return this.derivacionService.crear(dto, this.userId);
+    return this.derivacionService.crear(dto, userId);
   }
 
   /**
@@ -159,7 +159,7 @@ export class DerivacionController {
     description: 'No existe la derivación indicada.',
   })
   recibir(@Param('id') id: string, @Body() dto: RecibirDerivacionDto) {
-    return this.derivacionService.recibir(id, dto, this.userId);
+    return this.derivacionService.recibir(id, dto, userId);
   }
 
   /**
@@ -192,7 +192,7 @@ export class DerivacionController {
     @Param('id') id: string,
     @Body() dto: CambiarEstadoDerivacionDto,
   ) {
-    return this.derivacionService.cambiarEstadoDerivacion(id, dto, this.userId);
+    return this.derivacionService.cambiarEstadoDerivacion(id, dto, userId);
   }
 
   /**
@@ -217,6 +217,6 @@ export class DerivacionController {
     description: 'No existe la derivación indicada.',
   })
   cambiarEstado(@Param('id') id: string) {
-    return this.derivacionService.cambiarEstado(id, this.userId);
+    return this.derivacionService.cambiarEstado(id, userId);
   }
 }

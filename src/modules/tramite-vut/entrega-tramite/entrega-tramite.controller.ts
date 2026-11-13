@@ -21,6 +21,7 @@ import { EntregaService } from './entrega-tramite.service';
 import { CreateEntregaDto } from './dto/create-entrega-tramite.dto';
 import { QueryEntregaDto } from './dto/query-entrega-tramite.dto';
 
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 /**
  * Controlador: EntregaController
  * Descripción:
@@ -60,9 +61,7 @@ export class EntregaController {
     description: 'Error interno al registrar la entrega.',
   })
   crear(@Body() dto: CreateEntregaDto) {
-    const idUsuario = 'UUID_USUARIO_TEMPORAL';
-
-    return this.entregaService.crear(dto, idUsuario);
+    return this.entregaService.crear(dto, userId);
   }
 
   // LISTAR ENTREGAS
@@ -185,8 +184,6 @@ export class EntregaController {
     description: 'Error interno al cambiar el estado.',
   })
   cambiarEstado(@Param('id', ParseUUIDPipe) id: string) {
-    const idUsuario = 'UUID_USUARIO_TEMPORAL';
-
-    return this.entregaService.cambiarEstado(id, idUsuario);
+    return this.entregaService.cambiarEstado(id, userId);
   }
 }

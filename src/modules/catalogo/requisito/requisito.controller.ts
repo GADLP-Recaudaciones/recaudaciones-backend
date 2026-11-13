@@ -29,8 +29,6 @@ import {
 } from '@nestjs/swagger';
 
 import { RequisitoService } from './requisito.service';
-import { CreateRequisitoDto } from './dto/create-requisito-cat.dto';
-import { UpdateRequisitoDto } from './dto/update-requisito-cat.dto';
 import { QueryRequisitoDto } from './dto/query-requisito-cat.dto';
 import {
   RequisitoCreateResponse,
@@ -38,6 +36,8 @@ import {
   RequisitoResponse,
 } from './interface/requisito-response.interface';
 import { AuthGuard } from '@nestjs/passport';
+import { CreateRequisitoDtocat } from './dto/create-requisito-cat.dto';
+import { UpdateRequisitoDtoCat } from './dto/update-requisito-cat.dto';
 
 // NOTA: reemplaza este id por el usuario autenticado (req.user.idUsuario)
 const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
@@ -49,8 +49,8 @@ const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
  *
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
-@ApiTags('Catálogo - Requisito')
-@ApiBearerAuth('jwt')
+@ApiTags('Catálogos / Requisito')
+@ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('requisito')
 export class RequisitoController {
@@ -76,7 +76,7 @@ export class RequisitoController {
     description:
       'Registra un nuevo requisito validando la unicidad del código.',
   })
-  @ApiBody({ type: CreateRequisitoDto })
+  @ApiBody({ type: CreateRequisitoDtocat })
   @ApiResponse({
     status: 201,
     description: 'Requisito registrado correctamente.',
@@ -97,7 +97,7 @@ export class RequisitoController {
     status: 500,
     description: 'No se pudo guardar el registro.',
   })
-  crear(@Body() dto: CreateRequisitoDto): Promise<RequisitoCreateResponse> {
+  crear(@Body() dto: CreateRequisitoDtocat): Promise<RequisitoCreateResponse> {
     return this.requisitoService.crear(dto, idUsuario);
   }
 
@@ -236,7 +236,7 @@ export class RequisitoController {
     description: 'Identificador UUID del requisito.',
     example: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
   })
-  @ApiBody({ type: UpdateRequisitoDto })
+  @ApiBody({ type: UpdateRequisitoDtoCat })
   @ApiResponse({
     status: 200,
     description: 'Requisito actualizado correctamente.',
@@ -255,7 +255,7 @@ export class RequisitoController {
   })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateRequisitoDto,
+    @Body() dto: UpdateRequisitoDtoCat,
   ): Promise<RequisitoMessageResponse> {
     return this.requisitoService.actualizar(id, dto, idUsuario);
   }
