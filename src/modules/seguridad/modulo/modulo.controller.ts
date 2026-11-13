@@ -35,9 +35,7 @@ import { ModuloService } from './modulo.service';
 import { CreateModuloDto } from './dto/create-modulo.dto';
 import { UpdateModuloDto } from './dto/update-modulo.dto';
 import { QueryModuloDto } from './dto/query-modulo.dto';
-
-// Identificador temporal del usuario responsable.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Seguridad / Módulo')
 @ApiBearerAuth('JWT')
@@ -69,7 +67,7 @@ export class ModuloController {
     status: 409,
     description: 'El código del módulo ya existe.',
   })
-  crear(@Body() dto: CreateModuloDto) {
+  crear(@Body() dto: CreateModuloDto, @IdUsuarioAutenticado() userId: string) {
     return this.moduloService.crear(dto, userId);
   }
 
@@ -150,7 +148,11 @@ export class ModuloController {
     status: 409,
     description: 'El módulo está inactivo o el código ya existe.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateModuloDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateModuloDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.moduloService.actualizar(id, dto, userId);
   }
 
@@ -177,7 +179,10 @@ export class ModuloController {
     status: 404,
     description: 'Módulo no encontrado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.moduloService.cambiarEstado(id, userId);
   }
 }

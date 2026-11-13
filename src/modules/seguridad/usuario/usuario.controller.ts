@@ -35,9 +35,7 @@ import { UsuarioService } from './usuario.service';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: UsuarioController
@@ -81,7 +79,7 @@ export class UsuarioController {
     status: 409,
     description: 'El username o correo electrónico ya existe.',
   })
-  crear(@Body() dto: CreateUsuarioDto) {
+  crear(@Body() dto: CreateUsuarioDto, @IdUsuarioAutenticado() userId: string) {
     return this.usuarioService.crear(dto, userId);
   }
 
@@ -197,7 +195,11 @@ export class UsuarioController {
     status: 409,
     description: 'El usuario está inactivo o existen datos duplicados.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateUsuarioDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateUsuarioDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.usuarioService.actualizar(id, dto, userId);
   }
 
@@ -223,7 +225,10 @@ export class UsuarioController {
     status: 404,
     description: 'Usuario no encontrado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.usuarioService.cambiarEstado(id, userId);
   }
 }
