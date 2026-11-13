@@ -36,9 +36,7 @@ import { UpdateUsuarioRolDto } from './dto/update-usuario-rol.dto';
 import { QueryUsuarioRolDto } from './dto/query-usuario-rol.dto';
 import { AsignarVariosUsuarioRolDto } from './dto/crear-varios-usuario-rol.dto';
 import { DesactivarVariosUsuarioRolDto } from './dto/desactivar-varios-usuario-rol.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: UsuarioRolController

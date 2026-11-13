@@ -36,8 +36,7 @@ import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
 
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: UsuarioController
