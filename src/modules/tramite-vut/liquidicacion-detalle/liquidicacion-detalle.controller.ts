@@ -22,6 +22,7 @@ import { QueryLiquidacionDetalleDto } from './dto/query-liquidacion-detalle.dto'
 import { CreateLiquidacionDetalleDto } from './dto/create-liquidicacion-detalle.dto';
 import { LiquidacionDetalleService } from './liquidicacion-detalle.service';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
+import { CreateLiquidacionDetalleIndividualDto } from './dto/create-liquidacacion-detalle-ind.dto';
 
 @ApiTags('Tramite-VUT / Liquidación - Detalles')
 @Controller('liquidacion-detalles')
@@ -68,7 +69,7 @@ export class LiquidacionDetalleController {
     status: 500,
     description: 'Error interno al registrar el detalle.',
   })
-  async crear(@Body() dto: CreateLiquidacionDetalleDto) {
+  async crear(@Body() dto: CreateLiquidacionDetalleIndividualDto) {
     return this.liquidacionDetalleService.crear(dto, this.userId);
   }
 

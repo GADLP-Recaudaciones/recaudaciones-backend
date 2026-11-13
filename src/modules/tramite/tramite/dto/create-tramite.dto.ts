@@ -8,21 +8,39 @@ import {
   Matches,
 } from 'class-validator';
 
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
 export class CreateTramiteDto {
+  @ApiProperty({
+    description: 'Identificador UUID del tipo de trámite.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
   @IsUUID('4', { message: 'El tipo de trámite debe ser un UUID válido' })
   @IsNotEmpty({ message: 'El tipo de trámite es obligatorio' })
   tipo_tramite_id!: string;
 
+  @ApiPropertyOptional({
+    description: 'Identificador UUID del arancel.',
+    example: 'a17f3dbe-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
   @IsOptional()
   @IsUUID('4', { message: 'El arancel debe ser un UUID válido' })
   arancel_det_id?: string;
 
+  @ApiPropertyOptional({
+    description: 'Identificador del solicitante persona natural.',
+    example: 'b27f3dbe-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
   @IsOptional()
   @IsUUID('4', {
     message: 'El identificador del solicitante natural debe ser un UUID válido',
   })
   solicitante_natural_id?: string;
 
+  @ApiPropertyOptional({
+    description: 'Identificador del solicitante persona jurídica.',
+    example: 'c37f3dbe-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
   @IsOptional()
   @IsUUID('4', {
     message:
@@ -30,6 +48,11 @@ export class CreateTramiteDto {
   })
   solicitante_juridica_id?: string;
 
+  @ApiPropertyOptional({
+    description: 'Carnet de identidad del solicitante.',
+    example: '6789123LP',
+    maxLength: 30,
+  })
   @IsOptional()
   @IsString({ message: 'El CI debe ser una cadena de texto' })
   @MaxLength(30, { message: 'El CI no puede superar los 30 caracteres' })
@@ -38,6 +61,12 @@ export class CreateTramiteDto {
   })
   cod_ci?: string;
 
+  @ApiProperty({
+    description: 'Nombre completo del solicitante.',
+    example: 'Juan Pérez Mamani',
+    minLength: 3,
+    maxLength: 250,
+  })
   @IsString({ message: 'El nombre del solicitante debe ser texto' })
   @IsNotEmpty({ message: 'El nombre del solicitante es obligatorio' })
   @MinLength(3, {
@@ -51,6 +80,11 @@ export class CreateTramiteDto {
   })
   nombre_solicitante!: string;
 
+  @ApiPropertyOptional({
+    description: 'Dirección del solicitante.',
+    example: 'Av. Mariscal Santa Cruz, La Paz',
+    maxLength: 300,
+  })
   @IsOptional()
   @IsString({ message: 'La dirección debe ser una cadena de texto' })
   @MaxLength(300, {
@@ -61,6 +95,11 @@ export class CreateTramiteDto {
   })
   direccion?: string;
 
+  @ApiPropertyOptional({
+    description: 'Número de teléfono del solicitante.',
+    example: '71234567',
+    maxLength: 30,
+  })
   @IsOptional()
   @IsString({ message: 'El teléfono debe ser una cadena de texto' })
   @MaxLength(30, {
@@ -71,6 +110,11 @@ export class CreateTramiteDto {
   })
   telefono?: string;
 
+  @ApiPropertyOptional({
+    description: 'Observaciones adicionales del trámite.',
+    example: 'Solicitud de autorización de funcionamiento.',
+    maxLength: 2000,
+  })
   @IsOptional()
   @IsString({ message: 'Las observaciones deben ser texto' })
   @MaxLength(2000, {
@@ -78,6 +122,10 @@ export class CreateTramiteDto {
   })
   observaciones?: string;
 
+  @ApiPropertyOptional({
+    description: 'Identificador UUID del trámite padre, si corresponde.',
+    example: 'd47f3dbe-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
   @IsOptional()
   @IsUUID('4', {
     message: 'El trámite padre debe ser un UUID válido',

@@ -28,10 +28,12 @@ import { CreateLiquidacionDetalleDto } from './dto/create-liquidicacion-detalle.
 import {
   LiquidacionDetalleResponse,
   LiquidacionDetalleMessageResponse,
+  DetalleLiquidacionPreparado,
 } from './interface/liquidacion-detalle-response.interface';
 import { mapearRespuesta } from './util/map-response-liquidacion-detalle.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
+import { CreateLiquidacionDetalleIndividualDto } from './dto/create-liquidacacion-detalle-ind.dto';
 
 @Injectable()
 export class LiquidacionDetalleService {
@@ -49,7 +51,7 @@ export class LiquidacionDetalleService {
   /**
    * Obtener fecha para consultar la tarifa vigente.
    */
-  private obtenerFechaTarifa(fecha: Date): string {
+  obtenerFechaTarifa(fecha: Date): string {
     return new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/La_Paz',
       year: 'numeric',
@@ -209,21 +211,16 @@ export class LiquidacionDetalleService {
   /**
    * Crear un detalle de liquidación.
    */
+
   async crear(
-    dto: CreateLiquidacionDetalleDto,
+    dto: CreateLiquidacionDetalleIndividualDto,
     idUsuario: string,
   ): Promise<LiquidacionDetalleMessageResponse> {
-    if (!dto.liquidacion_id) {
-      throw new BadRequestException(
-        'Debe especificar la liquidación a la que pertenece el detalle.',
-      );
-    }
-
     try {
       await this.dataSource.transaction(async (manager) => {
         const liquidacion = await this.validarLiquidacion(
           manager,
-          dto.liquidacion_id!,
+          dto.liquidacion_id,
         );
 
         await this.crearEnTransaccion(
@@ -239,18 +236,79 @@ export class LiquidacionDetalleService {
         message: 'Detalle de liquidación registrado correctamente.',
       };
     } catch (error: unknown) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException ||
+        error instanceof ConflictException
+      ) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'El detalle que intenta registrar ya existe.',
         );
       }
 
-      this.logger.error(error, 'Error al crear detalle de liquidación.');
+      this.logger.error(
+        'Error al crear detalle de liquidación.',
+        error instanceof Error ? error.stack : String(error),
+      );
 
       throw new InternalServerErrorException(
         'No se pudo registrar el detalle de liquidación.',
       );
     }
+  }
+
+  async crearDetalles(
+    manager: EntityManager,
+    liquidacionId: string,
+    detalles: DetalleLiquidacionPreparado[],
+    idUsuario: string,
+  ): Promise<LiquidacionDetalle[]> {
+    const repository = manager.getRepository(LiquidacionDetalle);
+    const ahora = new Date();
+
+    const entidades = detalles.map((detalle) =>
+      repository.create({
+        liquidacion_id: liquidacionId,
+        liquidacion: {
+          id: liquidacionId,
+        } as Liquidacion,
+
+        arancel_det_id: detalle.arancel_det_id,
+        tarifa_id: detalle.tarifa_id,
+
+        tarifa: {
+          id: detalle.tarifa_id,
+          arancel_det_id: detalle.arancel_det_id,
+        },
+
+        cantidad: detalle.cantidad,
+        precio_unitario: detalle.precio_unitario,
+        subtotal: detalle.subtotal,
+
+        nro_extracto: detalle.nro_extracto,
+        codigo_certificado: detalle.codigo_certificado,
+        codigo_resolucion: detalle.codigo_resolucion,
+        rango_vendidos: detalle.rango_vendidos,
+
+        descripcion_aplicada: detalle.descripcion_aplicada,
+
+        estado: 'ACTIVO',
+        createdAt: ahora,
+        updatedAt: ahora,
+        deletedAt: null,
+
+        usuarios_created_id: idUsuario,
+        usuarioCreador: {
+          id: idUsuario,
+        } as Usuario,
+      }),
+    );
+
+    return repository.save(entidades);
   }
 
   /**

@@ -1,5 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
+import { Type } from 'class-transformer';
 import {
   IsInt,
   IsNotEmpty,
@@ -10,26 +9,20 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateLiquidacionDetalleDto {
-  @ApiPropertyOptional({
-    description: 'Identificador de la liquidación asociada.',
-    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
-    format: 'uuid',
-  })
-  @IsOptional()
-  @IsUUID('4')
-  liquidacion_id?: string;
-
   @ApiProperty({
-    description: 'Identificador del detalle de arancel.',
+    description: 'Identificador UUID del detalle de arancel.',
     example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     format: 'uuid',
   })
   @IsUUID('4', {
-    message: 'El arancel detalle debe ser un UUID válido',
+    message: 'El arancel detalle debe ser un UUID válido.',
   })
-  @IsNotEmpty()
+  @IsNotEmpty({
+    message: 'El arancel detalle es obligatorio.',
+  })
   arancel_det_id!: string;
 
   @ApiProperty({
@@ -37,9 +30,15 @@ export class CreateLiquidacionDetalleDto {
     example: 2,
     minimum: 1,
     maximum: 100000,
+    type: Number,
   })
-  @IsInt({ message: 'La cantidad debe ser un número entero' })
-  @Min(1, { message: 'La cantidad debe ser mayor a cero' })
+  @Type(() => Number)
+  @IsInt({
+    message: 'La cantidad debe ser un número entero.',
+  })
+  @Min(1, {
+    message: 'La cantidad debe ser mayor a cero.',
+  })
   @Max(100000)
   cantidad!: number;
 
@@ -88,6 +87,8 @@ export class CreateLiquidacionDetalleDto {
     example: 'Emisión de certificado de funcionamiento.',
   })
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({
+    message: 'La descripción aplicada es obligatoria.',
+  })
   descripcion_aplicada!: string;
 }

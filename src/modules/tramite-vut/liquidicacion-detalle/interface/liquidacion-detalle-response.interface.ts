@@ -31,3 +31,16 @@ export interface LiquidacionDetalleResponse {
 export interface LiquidacionDetalleMessageResponse {
   message: string;
 }
+
+export interface DetalleLiquidacionPreparado {
+  arancel_det_id: string;
+  tarifa_id: string;
+  cantidad: number;
+  precio_unitario: string;
+  subtotal: string;
+  nro_extracto: string | null;
+  codigo_certificado: string | null;
+  codigo_resolucion: string | null;
+  rango_vendidos: string | null;
+  descripcion_aplicada: string;
+}
