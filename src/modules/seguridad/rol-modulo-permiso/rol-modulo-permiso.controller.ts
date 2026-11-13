@@ -29,6 +29,7 @@ import { UpdateRolModuloPermisoDto } from './dto/update-rol-modulo-permiso.dto';
 import { QueryRolModuloPermisoDto } from './dto/query-rol-modulo-permiso.dto';
 import { ReemplazarPermisosRolModuloDto } from './dto/reemplazar-permisos-rol-modulo.dto';
 import { AsignarPermisosRolModuloDto } from './dto/asignar-permisos-rol-modulo.dto';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 import {
   RolModuloPermisoResponse,
@@ -39,7 +40,6 @@ import {
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('Seguridad / rol-modulo-permiso')
@@ -56,6 +56,7 @@ export class RolModuloPermisoController {
   @Post()
   async crear(
     @Body() dto: CreateRolModuloPermisoDto,
+    @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<RolModuloPermisoMessageResponse> {
     return this.rolModuloPermisoService.crear(dto, idUsuario);
   }
@@ -110,6 +111,7 @@ export class RolModuloPermisoController {
     @Param('rolId') rolId: string,
     @Param('moduloId') moduloId: string,
     @Body() dto: AsignarPermisosRolModuloDto,
+    @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<RolModuloPermisoMessageResponse> {
     return this.rolModuloPermisoService.asignarPermisos(
       rolId,
@@ -129,6 +131,7 @@ export class RolModuloPermisoController {
     @Param('rolId') rolId: string,
     @Param('moduloId') moduloId: string,
     @Body() dto: ReemplazarPermisosRolModuloDto,
+    @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<RolModuloPermisoMessageResponse> {
     return this.rolModuloPermisoService.reemplazarPermisos(
       rolId,
@@ -184,6 +187,7 @@ export class RolModuloPermisoController {
   async actualizar(
     @Param('id') id: string,
     @Body() dto: UpdateRolModuloPermisoDto,
+    @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<RolModuloPermisoMessageResponse> {
     return this.rolModuloPermisoService.actualizar(id, dto, idUsuario);
   }
@@ -196,6 +200,7 @@ export class RolModuloPermisoController {
   @Patch(':id/estado')
   async cambiarEstado(
     @Param('id') id: string,
+    @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<RolModuloPermisoMessageResponse> {
     return this.rolModuloPermisoService.cambiarEstado(id, idUsuario);
   }

@@ -34,9 +34,7 @@ import { RolService } from './rol.service';
 import { CreateRolDto } from './dto/create-rol.dto';
 import { UpdateRolDto } from './dto/update-rol.dto';
 import { QueryRolDto } from './dto/query-rol.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: RolController
@@ -88,7 +86,7 @@ export class RolController {
     status: 409,
     description: 'Ya existe un rol con ese código.',
   })
-  crear(@Body() dto: CreateRolDto) {
+  crear(@Body() dto: CreateRolDto, @IdUsuarioAutenticado() userId: string) {
     return this.rolService.crear(dto, userId);
   }
 
@@ -208,7 +206,11 @@ export class RolController {
     status: 409,
     description: 'Rol inactivo o código duplicado.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateRolDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateRolDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.rolService.actualizar(id, dto, userId);
   }
 
@@ -247,7 +249,10 @@ export class RolController {
     status: 404,
     description: 'Registro no encontrado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.rolService.cambiarEstado(id, userId);
   }
 }

@@ -33,9 +33,7 @@ import { PermisoService } from './permiso.service';
 import { CreatePermisoDto } from './dto/create-permiso.dto';
 import { UpdatePermisoDto } from './dto/update-permiso.dto';
 import { QueryPermisoDto } from './dto/query-permiso.dto';
-
-// Identificador temporal del usuario responsable.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Seguridad / Permiso')
 @ApiBearerAuth('JWT')
@@ -67,7 +65,7 @@ export class PermisoController {
     status: 409,
     description: 'El código del permiso ya existe.',
   })
-  crear(@Body() dto: CreatePermisoDto) {
+  crear(@Body() dto: CreatePermisoDto, @IdUsuarioAutenticado() userId: string) {
     return this.permisoService.crear(dto, userId);
   }
 
@@ -150,7 +148,11 @@ export class PermisoController {
     status: 409,
     description: 'El permiso está inactivo o el código ya existe.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdatePermisoDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdatePermisoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.permisoService.actualizar(id, dto, userId);
   }
 
@@ -177,7 +179,10 @@ export class PermisoController {
     status: 404,
     description: 'Permiso no encontrado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.permisoService.cambiarEstado(id, userId);
   }
 }

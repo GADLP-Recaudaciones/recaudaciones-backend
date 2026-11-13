@@ -91,6 +91,9 @@ incluye también `user.permisos`, `user.modulos` y `user.roles_detalle`. Estos
 datos se calculan con las asignaciones activas de `usuario_rol` y
 `rol_modulo_permiso`; el JWT contiene los códigos de roles y permisos efectivos.
 Un usuario sin registro o rol activo no recibe roles por defecto.
+Las escrituras del esquema de seguridad toman el UUID del usuario autenticado
+desde ese JWT; después de desplegar este cambio, inicia sesión nuevamente para
+obtener un token con `user_id`.
 
 ## Deployment
 

@@ -36,9 +36,7 @@ import { UpdateUsuarioRolDto } from './dto/update-usuario-rol.dto';
 import { QueryUsuarioRolDto } from './dto/query-usuario-rol.dto';
 import { AsignarVariosUsuarioRolDto } from './dto/crear-varios-usuario-rol.dto';
 import { DesactivarVariosUsuarioRolDto } from './dto/desactivar-varios-usuario-rol.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: UsuarioRolController
@@ -95,7 +93,10 @@ export class UsuarioRolController {
     status: 409,
     description: 'La asignación ya existe o una entidad está inactiva.',
   })
-  crear(@Body() dto: CreateUsuarioRolDto) {
+  crear(
+    @Body() dto: CreateUsuarioRolDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.usuarioRolService.crear(dto, userId);
   }
 
@@ -129,6 +130,7 @@ export class UsuarioRolController {
   asignarVarios(
     @Param('usuario_id') usuario_id: string,
     @Body() dto: AsignarVariosUsuarioRolDto,
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.usuarioRolService.asignarVarios(usuario_id, dto, userId);
   }
@@ -315,7 +317,11 @@ export class UsuarioRolController {
     status: 409,
     description: 'Asignación duplicada o inactiva.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateUsuarioRolDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateUsuarioRolDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.usuarioRolService.actualizar(id, dto, userId);
   }
 
@@ -354,7 +360,10 @@ export class UsuarioRolController {
     status: 404,
     description: 'Asignación no encontrada.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.usuarioRolService.cambiarEstado(id, userId);
   }
 
@@ -388,6 +397,7 @@ export class UsuarioRolController {
   desactivarVarios(
     @Param('usuario_id') usuarioId: string,
     @Body() dto: DesactivarVariosUsuarioRolDto,
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.usuarioRolService.desactivarVarios(usuarioId, dto, userId);
   }
