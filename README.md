@@ -57,6 +57,41 @@ $ pnpm run test:e2e
 $ pnpm run test:cov
 ```
 
+## Migración y seed de seguridad
+
+Con las tablas del esquema `seguridad` creadas, ejecuta las migraciones
+pendientes desde la raíz del backend:
+
+```bash
+pnpm migration:run
+```
+
+La migración `SeedSecurityData` crea o actualiza los usuarios
+`alvaro.choque`, `missael.apaza` y `ronald.quispe`, el rol `ADMINISTRADOR`,
+los cinco módulos, los permisos y las asignaciones de rol a módulo y permiso.
+También asigna `ADMINISTRADOR` a los tres usuarios. No crea sesiones de ejemplo:
+la tabla de sesiones debe llenarse con accesos reales. La migración no configura
+contraseñas; la autenticación se realiza mediante LDAP.
+
+Para consultar qué migraciones se ejecutaron:
+
+```bash
+pnpm migration:show
+```
+
+La migración usa la conexión configurada en `.env` (`DB_HOST`, `DB_PORT`,
+`DB_USERNAME`, `DB_PASSWORD` y `DB_NAME`). El comando no crea las tablas del
+esquema; estas deben existir antes de ejecutar el seed. No tiene rollback
+automático para evitar borrar usuarios o permisos que ya estén en uso.
+
+## Datos de autorización en el login
+
+`POST /api/auth/login` conserva `user.roles` como lista de códigos y ahora
+incluye también `user.permisos`, `user.modulos` y `user.roles_detalle`. Estos
+datos se calculan con las asignaciones activas de `usuario_rol` y
+`rol_modulo_permiso`; el JWT contiene los códigos de roles y permisos efectivos.
+Un usuario sin registro o rol activo no recibe roles por defecto.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

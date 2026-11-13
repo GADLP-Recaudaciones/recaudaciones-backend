@@ -20,5 +20,7 @@ export interface SesionResponse {
 }
 
 export interface SesionMessageResponse {
+  /** UUID de la sesión creada o cerrada. */
+  id: string;
   message: string;
 }

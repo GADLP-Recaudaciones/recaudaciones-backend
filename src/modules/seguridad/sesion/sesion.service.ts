@@ -16,6 +16,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
@@ -29,6 +30,7 @@ import {
 } from 'typeorm';
 
 import { Sesion } from './entities/sesion.entity';
+import { Usuario } from '../usuario/entities/usuario.entity';
 import { CreateSesionDto } from './dto/create-sesion.dto';
 import { QuerySesionDto } from './dto/query-sesion.dto';
 
@@ -55,7 +57,27 @@ export class SesionService {
   constructor(
     @InjectRepository(Sesion)
     private readonly sesionRepository: Repository<Sesion>,
+    @InjectRepository(Usuario)
+    private readonly usuarioRepository: Repository<Usuario>,
   ) {}
+
+  /**
+   * Traduce el username del JWT al UUID de `seguridad.usuario`.
+   * El token usa `sub = username`, no el identificador.
+   */
+  private async resolverUsuarioId(username: string): Promise<string> {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { username, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+
+    if (!usuario) {
+      throw new UnauthorizedException(
+        'El usuario autenticado no está registrado o está inactivo',
+      );
+    }
+
+    return usuario.id;
+  }
 
   /*
   Nombre del método: crear
@@ -72,8 +94,10 @@ export class SesionService {
   */
   async crear(
     dto: CreateSesionDto,
-    idUsuario: string,
+    username: string,
   ): Promise<SesionMessageResponse> {
+    const idUsuario = await this.resolverUsuarioId(username);
+
     // Prepara la sesión asociando al usuario propietario y creador.
     const sesion = this.sesionRepository.create({
       ipAddress: dto.ipAddress ?? null,
@@ -91,6 +115,7 @@ export class SesionService {
       this.logger.log(`Sesión registrada correctamente. Usuario: ${idUsuario}`);
 
       return {
+        id: sesion.id,
         message: 'Sesión registrada correctamente',
       };
     } catch (error: unknown) {
@@ -387,7 +412,9 @@ export class SesionService {
   Fecha de creación: 2026-11-12
   Autor: Missael Apaza
   */
-  async cerrar(id: string, idUsuario: string): Promise<SesionMessageResponse> {
+  async cerrar(id: string, username: string): Promise<SesionMessageResponse> {
+    const idUsuario = await this.resolverUsuarioId(username);
+
     const sesion = await this.sesionRepository.findOne({
       where: {
         id,
@@ -417,6 +444,7 @@ export class SesionService {
       this.logger.log(`Sesión cerrada correctamente. ID: ${id}`);
 
       return {
+        id: sesion.id,
         message: 'Sesión cerrada correctamente',
       };
     } catch (error: unknown) {

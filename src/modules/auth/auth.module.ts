@@ -11,12 +11,15 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { ApiTokenGuard } from './guards/api-token.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { ApiTokensModule } from '../api-tokens/api-tokens.module';
+import { Usuario } from '../seguridad/usuario/entities/usuario.entity';
+import { UsuarioRol } from '../seguridad/usuario-rol/entities/usuario-rol.entity';
+import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-modulo-permiso.entity';
 
 @Module({
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, JwtOrApiTokenGuard, JwtAuthGuard, ApiTokenGuard, RolesGuard,],
   imports: [
-    TypeOrmModule.forFeature([ApiToken]),
+    TypeOrmModule.forFeature([ApiToken, Usuario, UsuarioRol, RolModuloPermiso]),
     ApiTokensModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

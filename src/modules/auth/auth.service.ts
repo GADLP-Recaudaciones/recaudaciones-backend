@@ -3,6 +3,13 @@ import { JwtService } from '@nestjs/jwt';
 import * as ldap from 'ldapjs';
 import { ConfigService } from '@nestjs/config';
 import { AdUser, AdGroup, AdUserOptions, AdGroupOptions } from './interfaces/ad.interface';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Usuario } from '../seguridad/usuario/entities/usuario.entity';
+import { UsuarioRol } from '../seguridad/usuario-rol/entities/usuario-rol.entity';
+import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-modulo-permiso.entity';
+import { construirDatosAutorizacion } from './authorization-data.util';
+import type { DatosAutorizacionLogin } from './authorization-data.util';
 
 
 @Injectable()
@@ -18,6 +25,12 @@ export class AuthService implements OnModuleInit {
   constructor(
     private jwtService: JwtService,
     private configService: ConfigService,
+    @InjectRepository(Usuario)
+    private readonly usuarioRepository: Repository<Usuario>,
+    @InjectRepository(UsuarioRol)
+    private readonly usuarioRolRepository: Repository<UsuarioRol>,
+    @InjectRepository(RolModuloPermiso)
+    private readonly rolModuloPermisoRepository: Repository<RolModuloPermiso>,
   ) {}
 
   private getServiceUserCandidates(): string[] {
@@ -508,64 +521,137 @@ export class AuthService implements OnModuleInit {
 
   async login(user: any) {
     this.logger.log(`🔐 Generando token para: ${user.username}`);
-    
-    const roles = this.extractRoles(user.groups);
+
+    const autorizacion = await this.obtenerAutorizacion(user.username);
+    const roles = autorizacion.roles.map(({ rol }) => rol.codigo);
     this.logger.log(`👥 Roles asignados: ${roles.join(', ')}`);
 
+    const nombreRegistrado = [
+      autorizacion.usuario?.nombres,
+      autorizacion.usuario?.apellidoPaterno,
+      autorizacion.usuario?.apellidoMaterno,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const nombre = nombreRegistrado || user.name;
     const payload = {
       username: user.username,
       sub: user.username,
-      name: user.name,
-      email: user.email,
-      roles: roles,
+      user_id: autorizacion.usuario?.id,
+      name: nombre,
+      email: autorizacion.usuario?.email ?? user.email,
+      roles,
+      permissions: autorizacion.permisos,
     };
 
     const token = this.jwtService.sign(payload);
-    
-    // Obtener tiempo de expiración desde la configuración
-    const expiresInConfig = this.configService.get<string>('JWT_EXPIRES_IN') || '1d';
+    await this.actualizarUltimoAcceso(user.username);
+
     const decoded = this.jwtService.decode(token) as any;
     const expiresAt = new Date(decoded.exp * 1000);
 
-    // Calcular minutos restantes
     const now = Math.floor(Date.now() / 1000);
     const expiresInMinutes = Math.floor((decoded.exp - now) / 60);
-   
+
     return {
       access_token: token,
-      expires_in: expiresInMinutes, // Minutos hasta expirar
-      expires_at: expiresAt.toISOString(), // Fecha de expiración en formato ISO
+      expires_in: expiresInMinutes,
+      expires_at: expiresAt.toISOString(),
       token_type: 'Bearer',
       user: {
+        id: autorizacion.usuario?.id ?? null,
         username: user.username,
-        name: user.name,
-        email: user.email,
-        roles: roles,
+        name: nombre,
+        email: autorizacion.usuario?.email ?? user.email,
+        ci: autorizacion.usuario?.ci ?? null,
+        estado: autorizacion.usuario?.estado ?? null,
+        nombres: autorizacion.usuario?.nombres ?? null,
+        apellido_paterno: autorizacion.usuario?.apellidoPaterno ?? null,
+        apellido_materno: autorizacion.usuario?.apellidoMaterno ?? null,
+        celular: autorizacion.usuario?.celular ?? null,
+        ultimo_acceso: autorizacion.usuario?.ultimoAcceso ?? null,
+        roles,
+        permisos: autorizacion.permisos,
+        modulos: autorizacion.modulos,
+        roles_detalle: autorizacion.roles,
       },
     };
   }
 
-  private extractRoles(groups: string[]): string[] {
-    if (!groups || groups.length === 0) {
-      return ['admin'];
+  private async obtenerAutorizacion(
+    username: string,
+  ): Promise<{ usuario: Usuario | null } & DatosAutorizacionLogin> {
+    const usuario = await this.usuarioRepository
+      .createQueryBuilder('usuario')
+      .where('LOWER(usuario.username) = LOWER(:username)', { username })
+      .andWhere('usuario.deletedAt IS NULL')
+      .getOne();
+
+    if (!usuario || usuario.estado !== 'ACTIVO') {
+      return { usuario, ...construirDatosAutorizacion([], []) };
     }
-    
-    const roles: string[] = [];
-    
-    for (const group of groups) {
-      const cnMatch = group.match(/CN=([^,]+)/);
-      if (cnMatch) {
-        const groupName = cnMatch[1];
-        if (groupName.includes('Admin') || groupName.includes('Administradores')) {
-          roles.push('admin');
-        } else if (groupName.includes('Manager') || groupName.includes('Gerentes')) {
-          roles.push('manager');
-        } else if (groupName.includes('User') || groupName.includes('Usuarios')) {
-          roles.push('admin');
-        }
-      }
+
+    const asignacionesRol = await this.usuarioRolRepository
+      .createQueryBuilder('usuarioRol')
+      .innerJoinAndSelect('usuarioRol.rol', 'rol')
+      .where('usuarioRol.usuario_id = :usuarioId', { usuarioId: usuario.id })
+      .andWhere('usuarioRol.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('usuarioRol.deletedAt IS NULL')
+      .andWhere('rol.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('rol.deletedAt IS NULL')
+      .orderBy('rol.codigo', 'ASC')
+      .getMany();
+
+    const rolesActivos = asignacionesRol.map((asignacion) => asignacion.rol);
+    if (rolesActivos.length === 0) {
+      return { usuario, ...construirDatosAutorizacion([], []) };
     }
-    return roles.length > 0 ? [...new Set(roles)] : ['admin'];
+
+    const idsRoles = rolesActivos.map((rol) => rol.id);
+    const permisosAsignados = await this.rolModuloPermisoRepository
+      .createQueryBuilder('asignacion')
+      .innerJoinAndSelect('asignacion.rol', 'rol')
+      .innerJoinAndSelect('asignacion.modulo', 'modulo')
+      .innerJoinAndSelect('asignacion.permiso', 'permiso')
+      .where('asignacion.rol_id IN (:...idsRoles)', { idsRoles })
+      .andWhere('asignacion.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('asignacion.deletedAt IS NULL')
+      .andWhere('rol.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('rol.deletedAt IS NULL')
+      .andWhere('modulo.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('modulo.deletedAt IS NULL')
+      .andWhere('permiso.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('permiso.deletedAt IS NULL')
+      .orderBy('modulo.nombre', 'ASC')
+      .addOrderBy('permiso.codigo', 'ASC')
+      .getMany();
+
+    const autorizacion = construirDatosAutorizacion(
+      rolesActivos.map(({ id, codigo, descripcion }) => ({
+        id,
+        codigo,
+        descripcion,
+      })),
+      permisosAsignados,
+    );
+    return { usuario, ...autorizacion };
+  }
+
+  /**
+   * Registra el último acceso del usuario. Es best-effort: un fallo de
+   * escritura no debe impedir el login.
+   */
+  private async actualizarUltimoAcceso(username: string): Promise<void> {
+    try {
+      await this.usuarioRepository.update(
+        { username },
+        { ultimoAcceso: new Date() },
+      );
+    } catch {
+      this.logger.warn(
+        `No se pudo actualizar ultimo_acceso para ${username}`,
+      );
+    }
   }
 
   // ✅ Método principal para obtener usuarios - SOLO CON BÚSQUEDA
