@@ -32,7 +32,6 @@ import { ArancelDetalleModule } from './modules/arancel/arancel-detalle/arancel-
 import { ArancelRangoModule } from './modules/arancel/arancel-rango/arancel-rango.module';
 import { EventoTramiteModule } from './modules/tramite-vut/evento-tramite/evento-tramite.module';
 import { EntregaTramiteModule } from './modules/tramite-vut/entrega-tramite/entrega-tramite.module';
-import { CorrelativoAnualModule } from './modules/tramite-vut/correlativo-anual/correlativo-anual.module';
 import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detalle/cotizacion-detalle.module';
 import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
@@ -79,7 +78,6 @@ import { SesionModule } from './modules/seguridad/sesion/sesion.module';
     ArancelRangoModule,
     EventoTramiteModule,
     EntregaTramiteModule,
-    CorrelativoAnualModule,
     CotizacionDetalleModule,
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
