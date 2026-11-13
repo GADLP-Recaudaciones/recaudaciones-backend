@@ -17,7 +17,10 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 import { RolModuloPermisoService } from './rol-modulo-permiso.service';
 
@@ -37,6 +40,8 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
 const idUsuario = '8b461287-8416-412e-84e7-b5c77615ea2a';
+@ApiBearerAuth('JWT')
+@UseGuards(AuthGuard('jwt'))
 @Controller('rol-modulo-permiso')
 export class RolModuloPermisoController {
   constructor(

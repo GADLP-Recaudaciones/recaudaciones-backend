@@ -135,8 +135,10 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @UseGuards(AuthGuard('jwt'))
   async adminOnly(@Request() req) {
-    // Verificar roles manualmente
-    if (!req.user.roles.includes('admin')) {
+    const roles = Array.isArray(req.user.roles)
+      ? req.user.roles.map((role: string) => role.toUpperCase())
+      : [];
+    if (!roles.includes('ADMIN') && !roles.includes('ADMINISTRADOR')) {
       throw new UnauthorizedException('Acceso denegado: se requiere rol admin');
     }
     return {

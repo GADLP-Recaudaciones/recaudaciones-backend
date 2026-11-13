@@ -17,6 +17,8 @@ import {
   Param,
   Query,
   UseGuards,
+  Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -34,8 +36,9 @@ import { SesionService } from './sesion.service';
 import { CreateSesionDto } from './dto/create-sesion.dto';
 import { QuerySesionDto } from './dto/query-sesion.dto';
 
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+interface UsuarioAutenticado {
+  user?: { username?: string };
+}
 
 /**
  * Controlador: SesionController
@@ -86,8 +89,8 @@ export class SesionController {
     status: 500,
     description: 'No se pudo registrar la sesión.',
   })
-  crear(@Body() dto: CreateSesionDto) {
-    return this.sesionService.crear(dto, userId);
+  crear(@Body() dto: CreateSesionDto, @Req() req: UsuarioAutenticado) {
+    return this.sesionService.crear(dto, this.username(req));
   }
 
   /*
@@ -150,8 +153,11 @@ export class SesionController {
     status: 403,
     description: 'Acceso denegado.',
   })
-  listarMisSesiones(@Query() query: QuerySesionDto) {
-    return this.sesionService.listarPorUsuario(userId, query);
+  listarMisSesiones(
+    @Query() query: QuerySesionDto,
+    @Req() req: UsuarioAutenticado,
+  ) {
+    return this.sesionService.listarPorUsuario(this.username(req), query);
   }
 
   /*
@@ -233,7 +239,16 @@ export class SesionController {
     status: 409,
     description: 'La sesión ya se encuentra cerrada.',
   })
-  cerrar(@Param('id') id: string) {
-    return this.sesionService.cerrar(id, userId);
+  cerrar(@Param('id') id: string, @Req() req: UsuarioAutenticado) {
+    return this.sesionService.cerrar(id, this.username(req));
+  }
+
+  /** Obtiene el username que el JWT deja en `req.user`. */
+  private username(req: UsuarioAutenticado): string {
+    const username = req.user?.username;
+    if (!username) {
+      throw new UnauthorizedException('Usuario no autenticado');
+    }
+    return username;
   }
 }
