@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -15,15 +16,19 @@ import {
   ApiParam,
   ApiBody,
   ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 import { LiquidacionService } from './liquidacion.service';
 import { CreateLiquidacionDto } from './dto/create-liquidacion.dto';
 import { QueryLiquidacionDetalleDto } from '../liquidicacion-detalle/dto/query-liquidacion-detalle.dto';
+import { AuthGuard } from '@nestjs/passport';
 
 const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Tramite-VUT / Liquidaciones')
+@ApiBearerAuth('JWT')
+@UseGuards(AuthGuard('jwt'))
 @Controller('liquidaciones')
 export class LiquidacionController {
   constructor(private readonly liquidacionService: LiquidacionService) {}

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  forwardRef,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -59,6 +61,7 @@ export class CotizacionService {
     private readonly tramiteService: TramiteService,
     private readonly arancelDetalleService: ArancelDetalleService,
     private readonly tarifaService: TarifaService,
+    @Inject(forwardRef(() => CotizacionDetalleService))
     private readonly cotizacionDetalleService: CotizacionDetalleService,
   ) {}
 

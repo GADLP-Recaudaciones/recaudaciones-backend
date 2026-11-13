@@ -26,7 +26,7 @@ import { QueryCotizacionDto } from './dto/query-cotizacion.dto';
 const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Tramite-VUT / Cotizaciones')
-@ApiBearerAuth()
+@ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('tramite-vut/cotizaciones')
 export class CotizacionController {

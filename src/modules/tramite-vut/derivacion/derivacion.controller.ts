@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 
 import {
@@ -14,6 +15,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiBody,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 import { DerivacionService } from './derivacion.service';
@@ -21,11 +23,14 @@ import { CreateDerivacionDto } from './dto/create-derivacion.dto';
 import { RecibirDerivacionDto } from './dto/recibir-derivacion.dto';
 import { CambiarEstadoDerivacionDto } from './dto/cambiar-estado-derivacion.dto';
 import { QueryDerivacionDto } from './dto/query-derivacion.dto';
+import { AuthGuard } from '@nestjs/passport';
 
 // Temporal hasta integrar JWT.
 const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Tramite-VUT / Derivaciones')
+@ApiBearerAuth('JWT')
+@UseGuards(AuthGuard('jwt'))
 @Controller('derivaciones')
 export class DerivacionController {
   constructor(private readonly derivacionService: DerivacionService) {}

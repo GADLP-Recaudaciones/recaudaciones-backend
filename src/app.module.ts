@@ -36,6 +36,9 @@ import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
 import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
+import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
+import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
+import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -78,6 +81,9 @@ import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/r
     ArancelRangoModule,
     EntregaTramiteModule,
     CotizacionDetalleModule,
+    LiquidacionModule,
+    CotizacionModule,
+    DerivacionModule,
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
     SesionModule,
