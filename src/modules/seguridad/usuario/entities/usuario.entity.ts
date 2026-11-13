@@ -96,7 +96,7 @@ export class Usuario {
    * Los registros nuevos tienen ACTIVO por defecto.
    */
   @Column({
-    type: 'text',
+    type: 'varchar',
     default: 'ACTIVO',
   })
   estado!: string;
