@@ -35,7 +35,9 @@ import { UsuarioService } from './usuario.service';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
-import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
+
+// Identificador temporal del usuario responsable de las operaciones.
+const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
 
 /**
  * Controlador: UsuarioController
@@ -151,7 +153,7 @@ export class UsuarioController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del usuario.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

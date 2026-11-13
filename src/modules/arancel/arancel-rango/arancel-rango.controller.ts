@@ -10,7 +10,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+} from '@nestjs/swagger';
 import { ArancelRangoService } from './arancel-rango.service';
 import { CreateArancelRangoDto } from './dto/create-arancel-rango.dto';
 import { QueryArancelRangoDto } from './dto/query-arancel-rango.dto';
@@ -21,7 +27,7 @@ import {
 } from './interface/arancel-rango-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Arancel / Rangos')
 @ApiBearerAuth('JWT')
@@ -31,6 +37,13 @@ export class ArancelRangoController {
   constructor(private readonly arancelRangoService: ArancelRangoService) {}
 
   @Post()
+  @ApiOperation({ summary: 'Crear arancel rango' })
+  @ApiResponse({
+    status: 201,
+    description: 'Arancel rango creado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   crear(
     @Body() dto: CreateArancelRangoDto,
   ): Promise<ArancelRangoMessageResponse> {
@@ -38,6 +51,12 @@ export class ArancelRangoController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Listar aranceles rangos' })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de aranceles rangos obtenido correctamente.',
+  })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   listar(
     @Query() query: QueryArancelRangoDto,
   ): Promise<PaginatedResponse<ArancelRangoResponse>> {
@@ -45,6 +64,21 @@ export class ArancelRangoController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Buscar arancel rango por ID' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del arancel rango.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Arancel rango encontrado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Arancel rango no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   buscarPorId(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ArancelRangoResponse> {
@@ -52,6 +86,24 @@ export class ArancelRangoController {
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar arancel rango' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del arancel rango.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Arancel rango actualizado correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos inválidos o UUID incorrecto.',
+  })
+  @ApiResponse({ status: 404, description: 'Arancel rango no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateArancelRangoDto,
@@ -60,6 +112,21 @@ export class ArancelRangoController {
   }
 
   @Patch(':id/estado')
+  @ApiOperation({ summary: 'Cambiar estado del arancel rango' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del arancel rango.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado del arancel rango cambiado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Arancel rango no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ArancelRangoMessageResponse> {

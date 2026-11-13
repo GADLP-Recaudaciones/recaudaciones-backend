@@ -30,14 +30,15 @@ import { TipoTramiteCatalogoModule } from './modules/arancel/tipo-tramite-catalo
 import { ArancelGeneralModule } from './modules/arancel/arancel-general/arancel-general.module';
 import { ArancelDetalleModule } from './modules/arancel/arancel-detalle/arancel-detalle.module';
 import { ArancelRangoModule } from './modules/arancel/arancel-rango/arancel-rango.module';
-import { EventoTramiteModule } from './modules/tramite-vut/evento-tramite/evento-tramite.module';
 import { EntregaTramiteModule } from './modules/tramite-vut/entrega-tramite/entrega-tramite.module';
-import { CorrelativoAnualModule } from './modules/tramite-vut/correlativo-anual/correlativo-anual.module';
 import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detalle/cotizacion-detalle.module';
 import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
 import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
+import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
+import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
+import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -78,10 +79,11 @@ import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/r
     ArancelGeneralModule,
     ArancelDetalleModule,
     ArancelRangoModule,
-    EventoTramiteModule,
     EntregaTramiteModule,
-    CorrelativoAnualModule,
     CotizacionDetalleModule,
+    LiquidacionModule,
+    CotizacionModule,
+    DerivacionModule,
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
     SesionModule,

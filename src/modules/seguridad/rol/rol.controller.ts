@@ -141,7 +141,7 @@ export class RolController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del rol.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -184,7 +184,7 @@ export class RolController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del rol.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -235,7 +235,7 @@ export class RolController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del rol.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

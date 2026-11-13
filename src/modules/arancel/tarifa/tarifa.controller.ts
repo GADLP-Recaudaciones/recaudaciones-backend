@@ -10,7 +10,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+} from '@nestjs/swagger';
 import { TarifaService } from './tarifa.service';
 import { CreateTarifaDto } from './dto/create-tarifa.dto';
 import { QueryTarifaDto } from './dto/query-tarifa.dto';
@@ -21,7 +27,7 @@ import {
 } from './interface/tarifa-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Arancel / Tarifas')
 @ApiBearerAuth('JWT')
@@ -31,11 +37,24 @@ export class TarifaController {
   constructor(private readonly tarifaService: TarifaService) {}
 
   @Post()
+  @ApiOperation({ summary: 'Crear tarifa' })
+  @ApiResponse({
+    status: 201,
+    description: 'Tarifa creada correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   crear(@Body() dto: CreateTarifaDto): Promise<TarifaMessageResponse> {
     return this.tarifaService.crear(dto, userId);
   }
 
   @Get()
+  @ApiOperation({ summary: 'Listar tarifas' })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de tarifas obtenido correctamente.',
+  })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   listar(
     @Query() query: QueryTarifaDto,
   ): Promise<PaginatedResponse<TarifaResponse>> {
@@ -43,11 +62,44 @@ export class TarifaController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Buscar tarifa por ID' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID de la tarifa.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Tarifa encontrada correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Tarifa no encontrada.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   buscarPorId(@Param('id', ParseUUIDPipe) id: string): Promise<TarifaResponse> {
     return this.tarifaService.buscarPorId(id);
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar tarifa' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID de la tarifa.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Tarifa actualizada correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos inválidos o UUID incorrecto.',
+  })
+  @ApiResponse({ status: 404, description: 'Tarifa no encontrada.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTarifaDto,
@@ -56,6 +108,21 @@ export class TarifaController {
   }
 
   @Patch(':id/estado')
+  @ApiOperation({ summary: 'Cambiar estado de la tarifa' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID de la tarifa.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de la tarifa cambiado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Tarifa no encontrada.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TarifaMessageResponse> {

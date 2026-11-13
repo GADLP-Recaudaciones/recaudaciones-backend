@@ -14,10 +14,10 @@ import {
   ILike,
   IsNull,
   LessThan,
+  LessThanOrEqual,
   MoreThan,
   MoreThanOrEqual,
   Not,
-  QueryFailedError,
   Repository,
 } from 'typeorm';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
@@ -116,7 +116,7 @@ export class TarifaService {
         message: 'Tarifa registrada correctamente.',
       };
     } catch (error: unknown) {
-      this.manejarErrorBD(error, 'Error al crear una tarifa.');
+      this.logger.error(error, 'Error al crear una tarifa.');
 
       throw new InternalServerErrorException('No se pudo guardar el registro.');
     }
@@ -328,7 +328,7 @@ export class TarifaService {
         message: 'Tarifa actualizada correctamente.',
       };
     } catch (error: unknown) {
-      this.manejarErrorBD(error, 'Error al actualizar una tarifa.');
+      this.logger.error(error, 'Error al actualizar una tarifa.');
 
       throw new InternalServerErrorException(
         'No se pudo actualizar el registro.',
@@ -414,32 +414,48 @@ export class TarifaService {
         message: 'Estado de la tarifa cambiado correctamente.',
       };
     } catch (error: unknown) {
-      this.manejarErrorBD(error, 'Error al cambiar el estado de la tarifa.');
+      this.logger.error(error, 'Error al cambiar el estado de la tarifa.');
 
       throw new InternalServerErrorException(
         'No se pudo cambiar el estado del registro.',
       );
     }
   }
+  async obtenerTarifaVigente(
+    arancelDetalleId: string,
+    fecha: string,
+  ): Promise<Tarifa> {
+    const tarifas = await this.tarifaRepository.find({
+      where: [
+        {
+          arancel_det_id: arancelDetalleId,
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+          vigente_desde: LessThanOrEqual(fecha),
+          vigente_hasta: IsNull(),
+        },
+        {
+          arancel_det_id: arancelDetalleId,
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+          vigente_desde: LessThanOrEqual(fecha),
+          vigente_hasta: MoreThanOrEqual(fecha),
+        },
+      ],
+    });
 
-  private manejarErrorBD(error: unknown, mensaje: string): void {
-    this.logger.error(
-      mensaje,
-      error instanceof Error ? error.stack : String(error),
-    );
-
-    if (error instanceof QueryFailedError) {
-      const driverError = (
-        error as QueryFailedError & {
-          driverError: { code?: string };
-        }
-      ).driverError;
-
-      if (driverError?.code === '23505' || driverError?.code === '23P01') {
-        throw new ConflictException(
-          'El registro ya existe o presenta una vigencia superpuesta.',
-        );
-      }
+    if (tarifas.length === 0) {
+      throw new NotFoundException(
+        'No existe una tarifa vigente para el arancel seleccionado.',
+      );
     }
+
+    if (tarifas.length > 1) {
+      throw new ConflictException(
+        'Existe más de una tarifa vigente para el mismo arancel.',
+      );
+    }
+
+    return tarifas[0];
   }
 }

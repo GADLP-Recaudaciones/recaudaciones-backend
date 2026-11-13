@@ -6,12 +6,9 @@ import { Tarifa } from './entities/tarifa.entity';
 import { ArancelDetalleModule } from '../arancel-detalle/arancel-detalle.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Tarifa]),
-    TarifaModule,
-    ArancelDetalleModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Tarifa]), ArancelDetalleModule],
   controllers: [TarifaController],
   providers: [TarifaService],
+  exports: [TarifaService],
 })
 export class TarifaModule {}

@@ -10,7 +10,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+} from '@nestjs/swagger';
 import { RequisitoService } from './requisito.service';
 import { CreateRequisitoDto } from './dto/create-requisito.dto';
 import { QueryRequisitoDto } from './dto/query-requisito.dto';
@@ -21,7 +27,7 @@ import {
 } from './interface/requisito-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 @ApiTags('Arancel / Requisitos')
 @ApiBearerAuth('JWT')
@@ -31,11 +37,24 @@ export class RequisitoController {
   constructor(private readonly requisitoService: RequisitoService) {}
 
   @Post()
+  @ApiOperation({ summary: 'Crear requisito' })
+  @ApiResponse({
+    status: 201,
+    description: 'Requisito creado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   crear(@Body() dto: CreateRequisitoDto): Promise<RequisitoMessageResponse> {
     return this.requisitoService.crear(dto, userId);
   }
 
   @Get()
+  @ApiOperation({ summary: 'Listar requisitos' })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de requisitos obtenido correctamente.',
+  })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   listar(
     @Query() query: QueryRequisitoDto,
   ): Promise<PaginatedResponse<RequisitoResponse>> {
@@ -43,6 +62,21 @@ export class RequisitoController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Buscar requisito por ID' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del requisito.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Requisito encontrado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Requisito no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   buscarPorId(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<RequisitoResponse> {
@@ -50,6 +84,24 @@ export class RequisitoController {
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar requisito' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del requisito.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Requisito actualizado correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos inválidos o UUID incorrecto.',
+  })
+  @ApiResponse({ status: 404, description: 'Requisito no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRequisitoDto,
@@ -58,6 +110,21 @@ export class RequisitoController {
   }
 
   @Patch(':id/estado')
+  @ApiOperation({ summary: 'Cambiar estado del requisito' })
+  @ApiParam({
+    name: 'id',
+    description: 'UUID del requisito.',
+    type: String,
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado del requisito cambiado correctamente.',
+  })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'Requisito no encontrado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<RequisitoMessageResponse> {

@@ -50,7 +50,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
  * Será reemplazado por el usuario autenticado cuando se integre
  * el módulo de seguridad.
  */
-const idUsuario = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP

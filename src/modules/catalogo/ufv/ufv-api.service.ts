@@ -64,7 +64,7 @@ export class UfvApiService {
     this.logger.log(`Iniciando consulta a la API externa de UFV. URL: ${url}`);
 
     // Usuario técnico temporal responsable del registro.
-    const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+    const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
     // Realiza la solicitud HTTP con un tiempo máximo de espera de 15 segundos.
     let response: AxiosResponse<UfvApiResponse>;

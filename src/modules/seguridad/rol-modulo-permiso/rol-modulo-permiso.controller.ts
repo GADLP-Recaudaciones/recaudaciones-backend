@@ -42,7 +42,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
-@Controller('rol-modulo-permiso')
+@Controller('Seguridad / rol-modulo-permiso')
 export class RolModuloPermisoController {
   constructor(
     private readonly rolModuloPermisoService: RolModuloPermisoService,

@@ -39,7 +39,7 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
 // Identificador temporal del usuario responsable de las operaciones.
-const idUsuario = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP
@@ -161,7 +161,7 @@ export class CuentaBancariaController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID de la cuenta bancaria.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -214,7 +214,7 @@ export class CuentaBancariaController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID de la cuenta bancaria.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -270,7 +270,7 @@ export class CuentaBancariaController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID de la cuenta bancaria.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

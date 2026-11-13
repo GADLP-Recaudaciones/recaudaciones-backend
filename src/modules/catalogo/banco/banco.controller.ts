@@ -38,7 +38,7 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
 // Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
 /**
  * Controlador: BancoController
@@ -189,7 +189,7 @@ export class BancoController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del registro.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({ status: 200, description: 'Registro encontrado.' })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
@@ -225,7 +225,7 @@ export class BancoController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del registro.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,
@@ -275,7 +275,7 @@ export class BancoController {
   @ApiParam({
     name: 'id',
     description: 'Identificador UUID del registro.',
-    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
   })
   @ApiResponse({
     status: 200,

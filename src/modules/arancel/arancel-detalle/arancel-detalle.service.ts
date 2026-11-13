@@ -29,6 +29,7 @@ import { mapearRespuestaArancelDetalle } from './util/map-response-arancel-detal
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { ArancelGeneralService } from '../arancel-general/arancel-general.service';
 import { TipoTramiteCatalogoService } from '../tipo-tramite-catalogo/tipo-tramite-catalogo.service';
+import { IsNull } from 'typeorm/browser';
 
 @Injectable()
 export class ArancelDetalleService {
@@ -319,6 +320,50 @@ export class ArancelDetalleService {
     if (detalle.estado !== 'ACTIVO') {
       throw new BadRequestException(
         'El arancel detalle seleccionado se encuentra inactivo.',
+      );
+    }
+  }
+  async obtenerArancelDetalleActivo(id: string): Promise<ArancelDetalle> {
+    const detalle = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!detalle) {
+      throw new NotFoundException('No se encontró un arancel detalle activo.');
+    }
+
+    return detalle;
+  }
+
+  async validarArancelTipo(
+    idArancel: string,
+    idTipoTramite: string,
+  ): Promise<void> {
+    const arancel = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: idArancel,
+      },
+    });
+
+    if (!arancel) {
+      throw new NotFoundException(
+        'No se encontró el detalle de arancel seleccionado',
+      );
+    }
+
+    if (arancel.tipo_tramite_id !== idTipoTramite) {
+      throw new BadRequestException(
+        'El arancel seleccionado no corresponde al tipo de trámite',
+      );
+    }
+
+    if (arancel.estado !== 'ACTIVO' || arancel.deletedAt !== null) {
+      throw new BadRequestException(
+        'El arancel seleccionado no se encuentra activo',
       );
     }
   }

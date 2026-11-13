@@ -12,7 +12,7 @@ export class DesactivarVariosUsuarioRolDto {
   @ApiProperty({
     description: 'Lista de identificadores UUID de los roles a desactivar.',
     example: [
-      '8b461287-8416-412e-84e7-b5c77615ea2a',
+      '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
       '9b461287-8416-412e-84e7-b5c77615ea2b',
     ],
     type: [String],

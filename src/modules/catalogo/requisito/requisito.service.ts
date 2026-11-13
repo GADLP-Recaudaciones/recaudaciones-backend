@@ -31,8 +31,8 @@ import {
 
 import { Requisito } from './entities/requisito.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { CreateRequisitoDto } from './dto/create-requisito-cat.dto';
-import { UpdateRequisitoDto } from './dto/update-requisito-cat.dto';
+import { CreateRequisitoDtocat } from './dto/create-requisito-cat.dto';
+import { UpdateRequisitoDtoCat } from './dto/update-requisito-cat.dto';
 import { QueryRequisitoDto } from './dto/query-requisito-cat.dto';
 import {
   RequisitoCreateResponse,
@@ -80,7 +80,7 @@ export class RequisitoService {
     Autor: Missael Apaza
   */
   async crear(
-    dto: CreateRequisitoDto,
+    dto: CreateRequisitoDtocat,
     idUsuario: string,
   ): Promise<RequisitoCreateResponse> {
     // Comprueba si ya existe un registro con el código proporcionado.
@@ -328,7 +328,7 @@ export class RequisitoService {
   */
   async actualizar(
     id: string,
-    dto: UpdateRequisitoDto,
+    dto: UpdateRequisitoDtoCat,
     idUsuario: string,
   ): Promise<RequisitoMessageResponse> {
     const requisito = await this.requisitoRepository.findOne({
