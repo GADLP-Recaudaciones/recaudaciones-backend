@@ -73,6 +73,19 @@ También asigna `ADMINISTRADOR` a los tres usuarios. No crea sesiones de ejemplo
 la tabla de sesiones debe llenarse con accesos reales. La migración no configura
 contraseñas; la autenticación se realiza mediante LDAP.
 
+La migración `SeedCatalogosAranceles` agrega los módulos `CATALOGOS` y
+`ARANCELES`, sus permisos de consulta y gestión, y los asigna al rol
+`ADMINISTRADOR`. Es idempotente y requiere que la primera migración de seguridad
+ya haya creado un usuario activo y dicho rol. Ejecuta `pnpm migration:run` para
+aplicar todas las migraciones pendientes en orden.
+
+La migración `SeedCatalogoDemoData` agrega un registro de demostración por tabla
+para UFV, requisitos, personas naturales y jurídicas, interés, dependencias,
+cuentas bancarias, calendario y bancos. También crea un tipo de trámite demo
+para poder relacionar el requisito en `arancel.requisito`. Estos datos son
+ficticios y no representan valores oficiales de UFV, interés, identidad ni
+cuentas bancarias. Los conflictos con datos existentes no los modifican.
+
 Para consultar qué migraciones se ejecutaron:
 
 ```bash

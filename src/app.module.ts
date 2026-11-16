@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { AuditoriaInterceptor } from './common/auditoria/auditoria.interceptor';
+import { AuditoriaSubscriber } from './common/auditoria/auditoria.subscriber';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UfvModule } from './modules/catalogo/ufv/ufv.module';
@@ -43,6 +45,17 @@ import { PagoModule } from './modules/pago/pago/pago.module';
 import { AplicacionPagoModule } from './modules/pago/aplicacion-pago/aplicacion-pago.module';
 import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
 import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizacional/unidad-organizacional.module';
+import { TipoTramiteTributarioModule } from './modules/tributaria/tipo-tramite-tributario/tipo-tramite-tributario.module';
+import { SubtipoTramiteModule } from './modules/tributaria/subtipo-tramite/subtipo-tramite.module';
+import { RequisitoTributarioModule } from './modules/tributaria/requisito-tributario/requisito-tributario.module';
+import { AlicuotaModule } from './modules/tributaria/alicuota/alicuota.module';
+import { InmuebleModule } from './modules/tributaria/inmueble/inmueble.module';
+import { MuebleModule } from './modules/tributaria/mueble/mueble.module';
+import { TransmisionModule } from './modules/tributaria/transmision/transmision.module';
+import { SujetoTransmisionModule } from './modules/tributaria/sujeto-transmision/sujeto-transmision.module';
+import { RequisitoTransmisionModule } from './modules/tributaria/requisito-transmision/requisito-transmision.module';
+import { CalculoTributarioModule } from './modules/tributaria/calculo-tributario/calculo-tributario.module';
+import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto/tributario-adjunto.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -57,6 +70,7 @@ import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizac
       database: process.env.DB_NAME,
       autoLoadEntities: true,
       synchronize: true,
+      subscribers: [AuditoriaSubscriber],
     }),
     UfvModule,
     RequisitoModule,
@@ -95,6 +109,17 @@ import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizac
     AplicacionPagoModule,
     TramiteVutAdjuntosModule,
     UnidadOrganizacionalModule,
+    TipoTramiteTributarioModule,
+    SubtipoTramiteModule,
+    RequisitoTributarioModule,
+    AlicuotaModule,
+    InmuebleModule,
+    MuebleModule,
+    TransmisionModule,
+    SujetoTransmisionModule,
+    RequisitoTransmisionModule,
+    CalculoTributarioModule,
+    TributarioAdjuntoModule,
   ],
   controllers: [AppController],
   providers: [
@@ -102,6 +127,10 @@ import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizac
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditoriaInterceptor,
     },
   ],
 })
