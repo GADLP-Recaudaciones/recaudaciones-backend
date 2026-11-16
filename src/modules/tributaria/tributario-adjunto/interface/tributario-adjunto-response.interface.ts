@@ -13,6 +13,8 @@ export interface TributarioAdjuntoResponse {
   nombre_archivo: string;
   ruta: string;
   mime_type: string;
+  tamanio: number | null;
+  descripcion: string | null;
   orden: number;
   estado: string;
   responsable_creacion: string | null;

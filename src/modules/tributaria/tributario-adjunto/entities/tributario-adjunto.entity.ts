@@ -48,6 +48,14 @@ export class TributarioAdjunto {
   @Column({ type: 'varchar', length: 100, name: 'mime_type' })
   mime_type!: string;
 
+  /** Tamaño del archivo en bytes. */
+  @Column({ type: 'integer', nullable: true })
+  tamanio!: number | null;
+
+  /** Descripción opcional del adjunto. */
+  @Column({ type: 'text', nullable: true })
+  descripcion!: string | null;
+
   /** Orden de presentación del adjunto. */
   @Column({ type: 'integer', default: 1 })
   orden!: number;

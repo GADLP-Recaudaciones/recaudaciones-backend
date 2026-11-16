@@ -48,6 +48,20 @@ export class CreateTributarioAdjuntoDto {
   @MaxLength(100)
   mime_type!: string;
 
+  @ApiPropertyOptional({ example: 102400, description: 'Tamaño en bytes' })
+  @IsOptional()
+  @IsInt({ message: 'El tamaño debe ser un número entero' })
+  @Min(0, { message: 'El tamaño no puede ser negativo' })
+  tamanio?: number | null;
+
+  @ApiPropertyOptional({
+    example: 'Factura de compraventa de la motocicleta',
+    description: 'Descripción opcional del adjunto',
+  })
+  @IsOptional()
+  @IsString({ message: 'La descripción debe ser un texto' })
+  descripcion?: string | null;
+
   @ApiPropertyOptional({ example: 1, default: 1 })
   @IsOptional()
   @IsInt({ message: 'El orden debe ser un número entero' })

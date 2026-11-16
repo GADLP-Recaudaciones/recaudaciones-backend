@@ -19,6 +19,8 @@ export function mapearRespuesta(
     nombre_archivo: entidad.nombre_archivo,
     ruta: entidad.ruta,
     mime_type: entidad.mime_type,
+    tamanio: entidad.tamanio,
+    descripcion: entidad.descripcion,
     orden: entidad.orden,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
