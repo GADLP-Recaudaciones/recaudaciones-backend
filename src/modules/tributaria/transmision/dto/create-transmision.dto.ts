@@ -6,6 +6,7 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 /**
@@ -18,7 +19,7 @@ import {
  */
 export class CreateTransmisionDto {
   @ApiProperty({
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    example: '286cd433-d663-4467-b5d1-f48ba5d91f98',
     description: 'UUID del trámite',
   })
   @IsUUID('4', { message: 'El tramite_id debe ser un UUID válido' })
@@ -35,7 +36,7 @@ export class CreateTransmisionDto {
     example: 'c327c529-422c-40d1-af36-393b3603eb10',
     description: 'UUID del inmueble (si aplica)',
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsUUID('4', { message: 'El inmueble_id debe ser un UUID válido' })
   inmueble_id?: string | null;
 
@@ -43,11 +44,11 @@ export class CreateTransmisionDto {
     example: 'dee8b8ea-7a42-496f-80d5-1b58c39ccad5',
     description: 'UUID del mueble (si aplica)',
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsUUID('4', { message: 'El mueble_id debe ser un UUID válido' })
   mueble_id?: string | null;
 
-  @ApiProperty({ example: '2026-11-15' })
+  @ApiProperty({ example: '2026-11-16' })
   @IsDateString(
     {},
     { message: 'La fecha_hecho_generador debe tener formato AAAA-MM-DD' },
@@ -55,47 +56,47 @@ export class CreateTransmisionDto {
   fecha_hecho_generador!: string;
 
   @ApiPropertyOptional({ example: '2026-11-20', nullable: true })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsDateString(
     {},
     { message: 'La fecha_liquidacion debe tener formato AAAA-MM-DD' },
   )
   fecha_liquidacion?: string | null;
 
-  @ApiPropertyOptional({ example: '120.50' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: '120.50', nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString({ message: 'La superficie_trans debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
     message: 'La superficie_trans debe tener hasta 2 decimales',
   })
   superficie_trans?: string | null;
 
-  @ApiPropertyOptional({ example: '150000.00' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: '150000.00', nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString({ message: 'La base_imponible_doc debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
     message: 'La base_imponible_doc debe tener hasta 2 decimales',
   })
   base_imponible_doc?: string | null;
 
-  @ApiPropertyOptional({ example: '150000.00' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: '150000.00', nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString({ message: 'La base_imponible_dec debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
     message: 'La base_imponible_dec debe tener hasta 2 decimales',
   })
   base_imponible_dec?: string | null;
 
-  @ApiPropertyOptional({ example: '25000.000000' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: '25000.000000', nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString({ message: 'La ufv_actual debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,6})?$/, {
     message: 'La ufv_actual debe tener hasta 6 decimales',
   })
   ufv_actual?: string | null;
 
-  @ApiPropertyOptional({ example: '25000.000000' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: '25000.000000', nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString({ message: 'La ufv_hecho_generador debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,6})?$/, {
     message: 'La ufv_hecho_generador debe tener hasta 6 decimales',
