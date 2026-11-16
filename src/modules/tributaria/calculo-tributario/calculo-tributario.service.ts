@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
 
 import { CalculoTributario } from './entities/calculo-tributario.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
@@ -239,11 +239,8 @@ export class CalculoTributarioService {
       );
     }
 
-    // Los cálculos no se actualizan: se versionan.
-    // Solo se permite modificar `observaciones` o `vigente` (no recomendado).
     if (dto.vigente !== undefined) {
       if (dto.vigente === true && !entidad.vigente) {
-        // Marcar los demás como no vigentes si se activa este
         await this.calculoRepository.update(
           { transmision_id: entidad.transmision_id, vigente: true },
           { vigente: false },
@@ -296,5 +293,24 @@ export class CalculoTributarioService {
         nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
       } correctamente.`,
     };
+  }
+
+  /*
+  Nombre del método: validarCalculoTrib
+  Descripción: Verifica si existe un cálculo tributario con el UUID proporcionado.
+               Devuelve true si existe (y no está dado de baja lógica), false en caso contrario.
+  Parámetros:
+    - id: string (UUID del cálculo)
+  Respuestas posibles:
+    - true: El cálculo existe y está ACTIVO.
+    - false: El cálculo no existe o está INACTIVO/dado de baja.
+  Fecha de creación: 2026-11-16
+  Autor: Ronald
+  */
+  async validarCalculoTrib(id: string): Promise<boolean> {
+    const existe = await this.calculoRepository.findOne({
+      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    return !!existe;
   }
 }
