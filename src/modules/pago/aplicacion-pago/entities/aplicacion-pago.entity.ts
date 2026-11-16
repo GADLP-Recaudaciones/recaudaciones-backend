@@ -13,7 +13,8 @@ import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
-import { Calculo } from 'src/modules/calculo/entities/calculo.entity';
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+
 /**
  * Entidad AplicacionPago.
  * Representa la distribución del importe de un pago
@@ -93,14 +94,14 @@ export class AplicacionPago {
   /*
    * Relación con el cálculo tributario.
    */
-  @ManyToOne(() => Calculo, {
+  @ManyToOne(() => CalculoTributario, {
     nullable: true,
   })
   @JoinColumn({
     name: 'calculo_id',
     referencedColumnName: 'id',
   })
-  calculo!: Calculo | null;
+  calculo!: CalculoTributario | null;
 
   /*
    * Importe aplicado al destino correspondiente.

@@ -313,4 +313,22 @@ export class CalculoTributarioService {
     });
     return !!existe;
   }
+
+  async obtenerCalculoTributarioActivo(id: string): Promise<CalculoTributario> {
+    const calculo = await this.calculoRepository.findOne({
+      where: {
+        id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!calculo) {
+      throw new NotFoundException(
+        'No existe un cálculo tributario activo con ese identificador.',
+      );
+    }
+
+    return calculo;
+  }
 }

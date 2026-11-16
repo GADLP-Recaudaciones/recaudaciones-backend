@@ -33,8 +33,8 @@ import { UsuarioService } from 'src/modules/seguridad/usuario/usuario.service';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { QueryAplicacionPagoDto } from './dto/query-aplicacion-pago.dto.ts';
-import { Calculo } from 'src/modules/calculo/entities/calculo.entity';
-
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+import { CalculoTributarioService } from 'src/modules/tributaria/calculo-tributario/calculo-tributario.service';
 @Injectable()
 export class AplicacionPagoService {
   private readonly logger = new Logger(AplicacionPagoService.name);
@@ -43,9 +43,10 @@ export class AplicacionPagoService {
     @InjectRepository(AplicacionPago)
     private readonly aplicacionPagoRepository: Repository<AplicacionPago>,
 
-    @InjectRepository(Calculo)
-    private readonly calculoRepository: Repository<Calculo>,
+    @InjectRepository(CalculoTributario)
+    private readonly calculoRepository: Repository<CalculoTributario>,
 
+    private readonly calculoService: CalculoTributarioService,
     private readonly dataSource: DataSource,
     private readonly usuarioService: UsuarioService,
   ) {}
@@ -53,6 +54,7 @@ export class AplicacionPagoService {
   /**
    * Registra una aplicación de pago.
    */
+
   async crear(
     dto: CreateAplicacionPagoDto,
     idUsuario: string,
@@ -79,16 +81,18 @@ export class AplicacionPagoService {
         const pagoRepository = manager.getRepository(Pago);
         const aplicacionRepository = manager.getRepository(AplicacionPago);
         const liquidacionRepository = manager.getRepository(Liquidacion);
-        const calculoRepository = manager.getRepository(Calculo);
+        const calculoRepository = manager.getRepository(CalculoTributario);
 
-        // Buscar y bloquear el pago para evitar aplicaciones concurrentes.
+        // Buscar y bloquear el pago.
         const pago = await pagoRepository.findOne({
           where: {
             id: dto.pago_id,
             estado: 'ACTIVO',
             deletedAt: IsNull(),
           },
-          lock: { mode: 'pessimistic_write' },
+          lock: {
+            mode: 'pessimistic_write',
+          },
         });
 
         if (!pago) {
@@ -103,20 +107,24 @@ export class AplicacionPagoService {
           );
         }
 
-        // Validar que el importe aplicado no supere el pago.
-        const aplicacionesPago = await aplicacionRepository
-          .createQueryBuilder('aplicacion')
-          .select('COALESCE(SUM(aplicacion.monto), 0)', 'total')
-          .where('aplicacion.pago_id = :pagoId', {
-            pagoId: pago.id,
-          })
-          .andWhere('aplicacion.estado = :estado', {
+        // Obtener aplicaciones activas del pago.
+        const aplicacionesPago = await aplicacionRepository.find({
+          where: {
+            pago_id: pago.id,
             estado: 'ACTIVO',
-          })
-          .andWhere('aplicacion.deletedAt IS NULL')
-          .getRawOne<{ total: string }>();
+            deletedAt: IsNull(),
+          },
+          select: {
+            monto: true,
+          },
+        });
 
-        const totalAplicado = Number(aplicacionesPago?.total ?? 0);
+        // Calcular total aplicado.
+        const totalAplicado = aplicacionesPago.reduce(
+          (total, aplicacion) => total + Number(aplicacion.monto),
+          0,
+        );
+
         const montoPago = Number(pago.monto);
         const montoNuevo = Number(dto.monto.toFixed(2));
 
@@ -134,7 +142,9 @@ export class AplicacionPagoService {
               estado: 'ACTIVO',
               deletedAt: IsNull(),
             },
-            lock: { mode: 'pessimistic_write' },
+            lock: {
+              mode: 'pessimistic_write',
+            },
           });
 
           if (!liquidacion) {
@@ -149,20 +159,22 @@ export class AplicacionPagoService {
             );
           }
 
-          const aplicacionesLiquidacion = await aplicacionRepository
-            .createQueryBuilder('aplicacion')
-            .select('COALESCE(SUM(aplicacion.monto), 0)', 'total')
-            .where('aplicacion.liquidacion_id = :liquidacionId', {
-              liquidacionId: liquidacion.id,
-            })
-            .andWhere('aplicacion.estado = :estado', {
+          // Obtener aplicaciones activas de la liquidación.
+          const aplicacionesLiquidacion = await aplicacionRepository.find({
+            where: {
+              liquidacion_id: liquidacion.id,
               estado: 'ACTIVO',
-            })
-            .andWhere('aplicacion.deletedAt IS NULL')
-            .getRawOne<{ total: string }>();
+              deletedAt: IsNull(),
+            },
+            select: {
+              monto: true,
+            },
+          });
 
-          const totalAplicadoLiquidacion = Number(
-            aplicacionesLiquidacion?.total ?? 0,
+          // Calcular total aplicado a la liquidación.
+          const totalAplicadoLiquidacion = aplicacionesLiquidacion.reduce(
+            (total, aplicacion) => total + Number(aplicacion.monto),
+            0,
           );
 
           const saldoLiquidacion =
@@ -175,20 +187,27 @@ export class AplicacionPagoService {
           }
         }
 
-        // Validar existencia del cálculo tributario.
+        // Validar cálculo tributario.
         if (dto.calculo_id) {
           const calculo = await calculoRepository.findOne({
-            where: { id: dto.calculo_id },
-            lock: { mode: 'pessimistic_write' },
+            where: {
+              id: dto.calculo_id,
+              estado: 'ACTIVO',
+              deletedAt: IsNull(),
+            },
+            lock: {
+              mode: 'pessimistic_write',
+            },
           });
 
           if (!calculo) {
             throw new NotFoundException(
-              'No existe un cálculo tributario con ese identificador.',
+              'No existe un cálculo tributario activo con ese identificador.',
             );
           }
         }
 
+        // Registrar aplicación de pago.
         const ahora = new Date();
 
         const aplicacion = aplicacionRepository.create({
@@ -218,8 +237,6 @@ export class AplicacionPagoService {
         message: 'Aplicación de pago registrada correctamente.',
       };
     } catch (error: unknown) {
- 
-
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'La aplicación de pago ya se encuentra registrada.',

@@ -6,12 +6,19 @@ import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquid
 import { Pago } from '../pago/entities/pago.entity';
 import { AplicacionPago } from './entities/aplicacion-pago.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Calculo } from 'src/modules/calculo/entities/calculo.entity';
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+import { CalculoTributarioModule } from 'src/modules/tributaria/calculo-tributario/calculo-tributario.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AplicacionPago, Pago, Liquidacion, Calculo]),
+    TypeOrmModule.forFeature([
+      AplicacionPago,
+      Pago,
+      Liquidacion,
+      CalculoTributario,
+    ]),
     UsuarioModule,
+    CalculoTributarioModule,
   ],
   controllers: [AplicacionPagoController],
   providers: [AplicacionPagoService],
