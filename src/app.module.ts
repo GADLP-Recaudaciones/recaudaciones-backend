@@ -39,6 +39,17 @@ import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/r
 import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
 import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
 import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
+import { TipoTramiteTributarioModule } from './modules/tributaria/tipo-tramite-tributario/tipo-tramite-tributario.module';
+import { SubtipoTramiteModule } from './modules/tributaria/subtipo-tramite/subtipo-tramite.module';
+import { RequisitoTributarioModule } from './modules/tributaria/requisito-tributario/requisito-tributario.module';
+import { AlicuotaModule } from './modules/tributaria/alicuota/alicuota.module';
+import { InmuebleModule } from './modules/tributaria/inmueble/inmueble.module';
+import { MuebleModule } from './modules/tributaria/mueble/mueble.module';
+import { TransmisionModule } from './modules/tributaria/transmision/transmision.module';
+import { SujetoTransmisionModule } from './modules/tributaria/sujeto-transmision/sujeto-transmision.module';
+import { RequisitoTransmisionModule } from './modules/tributaria/requisito-transmision/requisito-transmision.module';
+import { CalculoTributarioModule } from './modules/tributaria/calculo-tributario/calculo-tributario.module';
+import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto/tributario-adjunto.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -87,6 +98,17 @@ import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.mo
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
     SesionModule,
+    TipoTramiteTributarioModule,
+    SubtipoTramiteModule,
+    RequisitoTributarioModule,
+    AlicuotaModule,
+    InmuebleModule,
+    MuebleModule,
+    TransmisionModule,
+    SujetoTransmisionModule,
+    RequisitoTransmisionModule,
+    CalculoTributarioModule,
+    TributarioAdjuntoModule,
   ],
   controllers: [AppController],
   providers: [
