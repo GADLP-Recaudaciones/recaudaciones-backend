@@ -39,6 +39,10 @@ import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/r
 import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
 import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
 import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
+import { PagoModule } from './modules/pago/pago/pago.module';
+import { AplicacionPagoModule } from './modules/pago/aplicacion-pago/aplicacion-pago.module';
+import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
+import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizacional/unidad-organizacional.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -87,6 +91,10 @@ import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.mo
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
     SesionModule,
+    PagoModule,
+    AplicacionPagoModule,
+    TramiteVutAdjuntosModule,
+    UnidadOrganizacionalModule,
   ],
   controllers: [AppController],
   providers: [
