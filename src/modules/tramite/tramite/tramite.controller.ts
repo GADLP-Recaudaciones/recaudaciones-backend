@@ -34,9 +34,7 @@ import { TramiteService } from './tramite.service';
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
 import { QueryTramiteDto } from './dto/query-tramite.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite / Trámites')
 @ApiBearerAuth('JWT')
@@ -75,7 +73,7 @@ export class TramiteController {
     status: 500,
     description: 'Error interno al registrar el trámite.',
   })
-  crear(@Body() dto: CreateTramiteDto) {
+  crear(@Body() dto: CreateTramiteDto, @IdUsuarioAutenticado() userId: string) {
     return this.tramiteService.crear(dto, userId);
   }
 
@@ -206,7 +204,11 @@ export class TramiteController {
     status: 500,
     description: 'Error interno al actualizar el trámite.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateTramiteDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateTramiteDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.tramiteService.actualizar(id, dto, userId);
   }
 
@@ -240,7 +242,10 @@ export class TramiteController {
     status: 500,
     description: 'Error interno al cambiar el estado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.tramiteService.cambiarEstado(id, userId);
   }
 }

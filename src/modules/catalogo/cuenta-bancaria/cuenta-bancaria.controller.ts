@@ -37,9 +37,7 @@ import {
   CuentaBancariaResponse,
 } from './interfaces/cuenta-bancaria-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP
@@ -96,8 +94,9 @@ export class CuentaBancariaController {
   })
   crear(
     @Body() dto: CreateCuentaBancariaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<CuentaBancariaMessageResponse> {
-    return this.cuentaBancariaService.crear(dto, idUsuario);
+    return this.cuentaBancariaService.crear(dto, userId);
   }
 
   /*
@@ -242,8 +241,9 @@ export class CuentaBancariaController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCuentaBancariaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<CuentaBancariaMessageResponse> {
-    return this.cuentaBancariaService.actualizar(id, dto, idUsuario);
+    return this.cuentaBancariaService.actualizar(id, dto, userId);
   }
 
   /*
@@ -291,7 +291,8 @@ export class CuentaBancariaController {
   })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<CuentaBancariaMessageResponse> {
-    return this.cuentaBancariaService.cambiarEstado(id, idUsuario);
+    return this.cuentaBancariaService.cambiarEstado(id, userId);
   }
 }

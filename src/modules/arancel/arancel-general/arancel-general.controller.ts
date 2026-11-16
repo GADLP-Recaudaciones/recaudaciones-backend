@@ -29,8 +29,7 @@ import {
 } from './interface/arancel-general-response.interface';
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Arancel / Generales')
 @ApiBearerAuth('JWT')
@@ -58,6 +57,7 @@ export class ArancelGeneralController {
   })
   crear(
     @Body() dto: CreateArancelGeneralDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelGeneralMessageResponse> {
     return this.arancelGeneralService.crear(dto, userId);
   }
@@ -147,6 +147,7 @@ export class ArancelGeneralController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateArancelGeneralDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelGeneralMessageResponse> {
     return this.arancelGeneralService.actualizar(id, dto, userId);
   }
@@ -182,6 +183,7 @@ export class ArancelGeneralController {
   })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelGeneralMessageResponse> {
     return this.arancelGeneralService.cambiarEstado(id, userId);
   }

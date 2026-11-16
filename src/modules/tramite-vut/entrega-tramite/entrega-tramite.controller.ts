@@ -20,8 +20,8 @@ import {
 import { EntregaService } from './entrega-tramite.service';
 import { CreateEntregaDto } from './dto/create-entrega-tramite.dto';
 import { QueryEntregaDto } from './dto/query-entrega-tramite.dto';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 /**
  * Controlador: EntregaController
  * Descripción:
@@ -60,7 +60,7 @@ export class EntregaController {
     status: 500,
     description: 'Error interno al registrar la entrega.',
   })
-  crear(@Body() dto: CreateEntregaDto) {
+  crear(@Body() dto: CreateEntregaDto, @IdUsuarioAutenticado() userId: string) {
     return this.entregaService.crear(dto, userId);
   }
 
@@ -183,7 +183,10 @@ export class EntregaController {
     status: 500,
     description: 'Error interno al cambiar el estado.',
   })
-  cambiarEstado(@Param('id', ParseUUIDPipe) id: string) {
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.entregaService.cambiarEstado(id, userId);
   }
 }

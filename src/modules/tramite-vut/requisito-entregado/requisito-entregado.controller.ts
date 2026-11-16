@@ -21,8 +21,8 @@ import { RequisitoEntregadoService } from './requisito-entregado.service';
 import { CreateRequisitoEntregadoDto } from './dto/create-requisito-entregado.dto';
 import { UpdateRequisitoEntregadoDto } from './dto/update-requisito-entregado.dto';
 import { QueryRequisitoEntregadoDto } from './dto/query-requisito-entregado.dto';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 @ApiTags('Tramite-VUT / Requisitos entregados')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
@@ -42,7 +42,10 @@ export class RequisitoEntregadoController {
     status: 409,
     description: 'El requisito ya está registrado para el trámite.',
   })
-  crear(@Body() dto: CreateRequisitoEntregadoDto) {
+  crear(
+    @Body() dto: CreateRequisitoEntregadoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.requisitoEntregadoService.crear(dto, userId);
   }
 
@@ -79,6 +82,7 @@ export class RequisitoEntregadoController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRequisitoEntregadoDto,
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.requisitoEntregadoService.actualizar(id, dto, userId);
   }
@@ -87,7 +91,10 @@ export class RequisitoEntregadoController {
   @ApiOperation({
     summary: 'Cambiar estado del requisito entregado',
   })
-  cambiarEstado(@Param('id', ParseUUIDPipe) id: string) {
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.requisitoEntregadoService.cambiarEstado(id, userId);
   }
 }

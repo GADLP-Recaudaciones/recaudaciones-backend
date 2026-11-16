@@ -26,8 +26,7 @@ import {
   TarifaResponse,
 } from './interface/tarifa-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Arancel / Tarifas')
 @ApiBearerAuth('JWT')
@@ -44,7 +43,10 @@ export class TarifaController {
   })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  crear(@Body() dto: CreateTarifaDto): Promise<TarifaMessageResponse> {
+  crear(
+    @Body() dto: CreateTarifaDto,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<TarifaMessageResponse> {
     return this.tarifaService.crear(dto, userId);
   }
 
@@ -103,6 +105,7 @@ export class TarifaController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTarifaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<TarifaMessageResponse> {
     return this.tarifaService.actualizar(id, dto, userId);
   }
@@ -125,6 +128,7 @@ export class TarifaController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<TarifaMessageResponse> {
     return this.tarifaService.cambiarEstado(id, userId);
   }

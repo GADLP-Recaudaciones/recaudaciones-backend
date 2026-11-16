@@ -32,9 +32,7 @@ import { QueryTramiteAdjuntoDto } from './dto/query-tramite-adjunto.dto';
 import { TramiteAdjuntoService } from './tramite-vut-adjuntos.service';
 import { CreateTramiteAdjuntoDto } from './dto/create-tramite-vut-adjunto.dto';
 import { UpdateTramiteAdjuntoDto } from './dto/update-tramite-vut-adjunto.dto';
-
-// Identificador temporal del usuario responsable.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite-VUT / Adjuntos')
 @ApiBearerAuth()
@@ -106,6 +104,7 @@ export class TramiteAdjuntoController {
   crear(
     @Body() dto: CreateTramiteAdjuntoDto,
     @UploadedFiles() archivos: Express.Multer.File[],
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.tramiteAdjuntoService.crear(dto, archivos, userId);
   }
@@ -256,6 +255,7 @@ export class TramiteAdjuntoController {
     @Param('id') id: string,
     @Body() dto: UpdateTramiteAdjuntoDto,
     @UploadedFile() archivo: Express.Multer.File,
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.tramiteAdjuntoService.actualizar(id, dto, userId, archivo);
   }
@@ -280,7 +280,10 @@ export class TramiteAdjuntoController {
     status: 404,
     description: 'No se encontró el archivo adjunto.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.tramiteAdjuntoService.cambiarEstado(id, userId);
   }
 }

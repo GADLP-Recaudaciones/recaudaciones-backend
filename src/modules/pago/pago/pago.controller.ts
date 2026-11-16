@@ -25,9 +25,7 @@ import { CreatePagoDto } from './dto/create-pago.dto';
 import { UpdatePagoDto } from './dto/update-pago.dto';
 import { QueryPagoDto } from './dto/query-pago.dto';
 import { VerificarPagoDto } from './dto/verificar-pago.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '8b461287-8416-412e-84e7-b5c77615ea2a';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Pago / Pagos')
 @ApiBearerAuth('JWT')
@@ -53,7 +51,7 @@ export class PagoController {
     status: 409,
     description: 'El pago ya se encuentra registrado.',
   })
-  crear(@Body() dto: CreatePagoDto) {
+  crear(@Body() dto: CreatePagoDto, @IdUsuarioAutenticado() userId: string) {
     return this.pagoService.crear(dto, userId);
   }
 
@@ -113,7 +111,11 @@ export class PagoController {
     name: 'id',
     description: 'Identificador UUID del pago.',
   })
-  actualizar(@Param('id') id: string, @Body() dto: UpdatePagoDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdatePagoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.pagoService.actualizar(id, dto, userId);
   }
 
@@ -126,7 +128,11 @@ export class PagoController {
     name: 'id',
     description: 'Identificador UUID del pago.',
   })
-  verificar(@Param('id') id: string, @Body() dto: VerificarPagoDto) {
+  verificar(
+    @Param('id') id: string,
+    @Body() dto: VerificarPagoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.pagoService.verificar(id, dto, userId);
   }
 
@@ -139,7 +145,10 @@ export class PagoController {
     name: 'id',
     description: 'Identificador UUID del pago.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.pagoService.cambiarEstado(id, userId);
   }
 }

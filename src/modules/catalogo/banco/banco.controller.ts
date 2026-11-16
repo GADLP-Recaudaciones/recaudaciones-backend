@@ -36,9 +36,7 @@ import {
   BancoResponse,
 } from './interface/banco-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: BancoController
@@ -90,7 +88,10 @@ export class BancoController {
     status: 500,
     description: 'Error interno del servidor.',
   })
-  crear(@Body() dto: CreateBancoDto): Promise<BancoMessageResponse> {
+  crear(
+    @Body() dto: CreateBancoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<BancoMessageResponse> {
     return this.bancoService.crear(dto, userId);
   }
 
@@ -248,6 +249,7 @@ export class BancoController {
   actualizar(
     @Param('id') id: string,
     @Body() dto: UpdateBancoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<BancoMessageResponse> {
     return this.bancoService.actualizar(id, dto, userId);
   }
@@ -287,7 +289,10 @@ export class BancoController {
     status: 500,
     description: 'Error interno del servidor.',
   })
-  cambiarEstado(@Param('id') id: string): Promise<BancoMessageResponse> {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<BancoMessageResponse> {
     return this.bancoService.cambiarEstado(id, userId);
   }
 }

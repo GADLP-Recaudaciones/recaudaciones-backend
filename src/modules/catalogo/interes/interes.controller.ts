@@ -32,9 +32,7 @@ import { InteresService } from './interes.service';
 import { CreateInteresDto } from './dto/create-interes.dto';
 import { UpdateInteresDto } from './dto/update-interes.dto';
 import { QueryInteresDto } from './dto/query-interes.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: InteresController
@@ -81,7 +79,7 @@ export class InteresController {
     status: 409,
     description: 'Ya existe un interés para esa fecha.',
   })
-  crear(@Body() dto: CreateInteresDto) {
+  crear(@Body() dto: CreateInteresDto, @IdUsuarioAutenticado() userId: string) {
     return this.interesService.crear(dto, userId);
   }
 
@@ -214,7 +212,11 @@ export class InteresController {
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Registro no encontrado.' })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateInteresDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateInteresDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.interesService.actualizar(id, dto, userId);
   }
 
@@ -248,7 +250,10 @@ export class InteresController {
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Registro no encontrado.' })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.interesService.cambiarEstado(id, userId);
   }
 }

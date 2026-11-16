@@ -24,9 +24,7 @@ import { RecibirDerivacionDto } from './dto/recibir-derivacion.dto';
 import { CambiarEstadoDerivacionDto } from './dto/cambiar-estado-derivacion.dto';
 import { QueryDerivacionDto } from './dto/query-derivacion.dto';
 import { AuthGuard } from '@nestjs/passport';
-
-// Temporal hasta integrar JWT.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite-VUT / Derivaciones')
 @ApiBearerAuth('JWT')
@@ -61,7 +59,10 @@ export class DerivacionController {
     status: 409,
     description: 'La derivación ya existe o existe un conflicto.',
   })
-  crear(@Body() dto: CreateDerivacionDto) {
+  crear(
+    @Body() dto: CreateDerivacionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.derivacionService.crear(dto, userId);
   }
 
@@ -163,7 +164,11 @@ export class DerivacionController {
     status: 404,
     description: 'No existe la derivación indicada.',
   })
-  recibir(@Param('id') id: string, @Body() dto: RecibirDerivacionDto) {
+  recibir(
+    @Param('id') id: string,
+    @Body() dto: RecibirDerivacionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.derivacionService.recibir(id, dto, userId);
   }
 
@@ -196,6 +201,7 @@ export class DerivacionController {
   cambiarEstadoDerivacion(
     @Param('id') id: string,
     @Body() dto: CambiarEstadoDerivacionDto,
+    @IdUsuarioAutenticado() userId: string,
   ) {
     return this.derivacionService.cambiarEstadoDerivacion(id, dto, userId);
   }
@@ -221,7 +227,10 @@ export class DerivacionController {
     status: 404,
     description: 'No existe la derivación indicada.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.derivacionService.cambiarEstado(id, userId);
   }
 }

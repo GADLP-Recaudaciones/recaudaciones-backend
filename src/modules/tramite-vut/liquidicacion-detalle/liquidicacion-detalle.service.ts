@@ -236,8 +236,6 @@ export class LiquidacionDetalleService {
         message: 'Detalle de liquidación registrado correctamente.',
       };
     } catch (error: unknown) {
- 
-
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'El detalle que intenta registrar ya existe.',

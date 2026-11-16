@@ -21,9 +21,7 @@ import {
 import { AplicacionPagoService } from './aplicacion-pago.service';
 import { CreateAplicacionPagoDto } from './dto/create-aplicacion-pago.dto';
 import { QueryAplicacionPagoDto } from './dto/query-aplicacion-pago.dto.ts';
-
-// Temporal, igual que en los otros módulos mientras se integra el usuario autenticado.
-const userId = '00000000-0000-4000-8000-000000000000';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Pago / Aplicaciones de Pago')
 @ApiBearerAuth()
@@ -54,7 +52,10 @@ export class AplicacionPagoController {
     status: 404,
     description: 'Pago o destino no encontrado.',
   })
-  crear(@Body() dto: CreateAplicacionPagoDto) {
+  crear(
+    @Body() dto: CreateAplicacionPagoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.aplicacionPagoService.crear(dto, userId);
   }
 
@@ -133,7 +134,10 @@ export class AplicacionPagoController {
     status: 404,
     description: 'Aplicación de pago no encontrada.',
   })
-  cambiarEstado(@Param('id', ParseUUIDPipe) id: string) {
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.aplicacionPagoService.cambiarEstado(id, userId);
   }
 }

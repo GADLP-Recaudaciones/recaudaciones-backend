@@ -36,9 +36,7 @@ import {
   DependenciaMessageResponse,
   DependenciaResponse,
 } from './interface/dependencia-response.interface';
-
-// Id temporal
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: DependenciaController
@@ -87,6 +85,7 @@ export class DependenciaController {
   })
   crear(
     @Body() dto: CreateDependenciaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<DependenciaMessageResponse> {
     return this.dependenciaService.crear(dto, userId);
   }
@@ -248,6 +247,7 @@ export class DependenciaController {
   actualizar(
     @Param('id') id: string,
     @Body() dto: UpdateDependenciaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<DependenciaMessageResponse> {
     return this.dependenciaService.actualizar(id, dto, userId);
   }
@@ -282,7 +282,10 @@ export class DependenciaController {
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Registro no encontrado.' })
-  cambiarEstado(@Param('id') id: string): Promise<DependenciaMessageResponse> {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<DependenciaMessageResponse> {
     return this.dependenciaService.cambiarEstado(id, userId);
   }
 }

@@ -26,8 +26,7 @@ import {
   ArancelRangoResponse,
 } from './interface/arancel-rango-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Arancel / Rangos')
 @ApiBearerAuth('JWT')
@@ -46,6 +45,7 @@ export class ArancelRangoController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   crear(
     @Body() dto: CreateArancelRangoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelRangoMessageResponse> {
     return this.arancelRangoService.crear(dto, userId);
   }
@@ -107,6 +107,7 @@ export class ArancelRangoController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateArancelRangoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelRangoMessageResponse> {
     return this.arancelRangoService.actualizar(id, dto, userId);
   }
@@ -129,6 +130,7 @@ export class ArancelRangoController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<ArancelRangoMessageResponse> {
     return this.arancelRangoService.cambiarEstado(id, userId);
   }
