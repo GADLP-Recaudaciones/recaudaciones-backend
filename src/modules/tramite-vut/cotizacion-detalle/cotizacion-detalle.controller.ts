@@ -15,8 +15,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 
 import { CotizacionDetalleService } from './cotizacion-detalle.service';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite-VUT / Cotizacion - detalles')
 @ApiBearerAuth()
@@ -129,7 +128,10 @@ No elimina físicamente el registro.
   @ApiInternalServerErrorResponse({
     description: 'Error interno al cambiar el estado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.cotizacionDetalleService.cambiarEstado(id, userId);
   }
 }

@@ -23,6 +23,7 @@ import { CreateLiquidacionDetalleDto } from './dto/create-liquidicacion-detalle.
 import { LiquidacionDetalleService } from './liquidicacion-detalle.service';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
 import { CreateLiquidacionDetalleIndividualDto } from './dto/create-liquidacacion-detalle-ind.dto';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite-VUT / Liquidación - Detalles')
 @Controller('liquidacion-detalles')
@@ -30,9 +31,6 @@ export class LiquidacionDetalleController {
   constructor(
     private readonly liquidacionDetalleService: LiquidacionDetalleService,
   ) {}
-
-  // Temporal: se reemplazará cuando se integre JWT.
-  private readonly userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
   /**
    * Registrar un detalle de liquidación.
@@ -69,8 +67,11 @@ export class LiquidacionDetalleController {
     status: 500,
     description: 'Error interno al registrar el detalle.',
   })
-  async crear(@Body() dto: CreateLiquidacionDetalleIndividualDto) {
-    return this.liquidacionDetalleService.crear(dto, this.userId);
+  async crear(
+    @Body() dto: CreateLiquidacionDetalleIndividualDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.liquidacionDetalleService.crear(dto, userId);
   }
 
   /**
@@ -204,8 +205,9 @@ export class LiquidacionDetalleController {
   async actualizar(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: UpdateLiquidacionDetalleDto,
+    @IdUsuarioAutenticado() userId: string,
   ) {
-    return this.liquidacionDetalleService.actualizar(id, dto, this.userId);
+    return this.liquidacionDetalleService.actualizar(id, dto, userId);
   }
 
   /**
@@ -248,7 +250,8 @@ export class LiquidacionDetalleController {
   })
   async cambiarEstado(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ) {
-    return this.liquidacionDetalleService.cambiarEstado(id, this.userId);
+    return this.liquidacionDetalleService.cambiarEstado(id, userId);
   }
 }

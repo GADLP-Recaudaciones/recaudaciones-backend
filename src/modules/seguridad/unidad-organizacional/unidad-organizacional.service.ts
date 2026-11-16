@@ -1,0 +1,469 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { InjectRepository } from '@nestjs/typeorm';
+
+import {
+  FindOptionsWhere,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
+
+import { UnidadOrganizacional } from './entities/unidad-organizacional.entity';
+
+import { CreateUnidadOrganizacionalDto } from './dto/create-unidad-organizacional.dto';
+import { UpdateUnidadOrganizacionalDto } from './dto/update-unidad-organizacional.dto';
+import { QueryUnidadOrganizacionalDto } from './dto/query-unidad-organizacional.dto';
+
+import { mapearRespuesta } from './util/mapear-respuesta-unidad-organizacional.util';
+
+import {
+  UnidadOrganizacionalMessageResponse,
+  UnidadOrganizacionalResponse,
+} from './interface/unidad-organizacional-response.interface';
+
+import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
+import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
+import { Usuario } from '../usuario/entities/usuario.entity';
+
+@Injectable()
+export class UnidadOrganizacionalService {
+  private readonly logger = new Logger(UnidadOrganizacionalService.name);
+
+  constructor(
+    @InjectRepository(UnidadOrganizacional)
+    private readonly unidadRepository: Repository<UnidadOrganizacional>,
+  ) {}
+
+  /**
+   * Valida que la unidad organizacional superior exista,
+   * esté activa y no genere una dependencia circular.
+   */
+  async validarUnidadSuperior(
+    unidadSuperiorId: string | null | undefined,
+    unidadActualId?: string,
+  ): Promise<UnidadOrganizacional | null> {
+    if (!unidadSuperiorId) {
+      return null;
+    }
+
+    if (unidadActualId && unidadSuperiorId === unidadActualId) {
+      throw new BadRequestException(
+        'Una unidad organizacional no puede ser superior de sí misma.',
+      );
+    }
+
+    const unidadSuperior = await this.unidadRepository.findOne({
+      where: {
+        id: unidadSuperiorId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!unidadSuperior) {
+      throw new NotFoundException(
+        'La unidad organizacional superior no existe o no se encuentra activa.',
+      );
+    }
+
+    // Validar que la jerarquía no genere ciclos.
+    let unidadRecorrida: UnidadOrganizacional | null = unidadSuperior;
+
+    while (unidadRecorrida) {
+      if (unidadActualId && unidadRecorrida.id === unidadActualId) {
+        throw new BadRequestException(
+          'No se puede asignar una unidad dependiente como unidad superior.',
+        );
+      }
+
+      if (!unidadRecorrida.unidad_superior_id) {
+        break;
+      }
+
+      unidadRecorrida = await this.unidadRepository.findOne({
+        where: {
+          id: unidadRecorrida.unidad_superior_id,
+          deletedAt: IsNull(),
+        },
+      });
+    }
+
+    return unidadSuperior;
+  }
+
+  /**
+   * Crea una unidad organizacional.
+   */
+  async crear(
+    dto: CreateUnidadOrganizacionalDto,
+    idUsuario: string,
+  ): Promise<UnidadOrganizacionalMessageResponse> {
+    try {
+      const existente = await this.unidadRepository.findOne({
+        where: {
+          codigo: dto.codigo,
+          deletedAt: IsNull(),
+        },
+      });
+
+      if (existente) {
+        throw new ConflictException(
+          'Ya existe una unidad organizacional con ese código.',
+        );
+      }
+
+      const unidadSuperior = await this.validarUnidadSuperior(
+        dto.unidad_superior_id,
+      );
+
+      const unidad = this.unidadRepository.create({
+        codigo: dto.codigo,
+        nombre: dto.nombre,
+        tipo: dto.tipo,
+        estado: 'ACTIVO',
+        unidad_superior_id: unidadSuperior?.id ?? null,
+        unidad_superior: unidadSuperior,
+        usuario_creador_id: idUsuario,
+        usuario_creador: { id: idUsuario } as Usuario,
+        createdAt: new Date(),
+        updatedAt: null,
+        deletedAt: null,
+      });
+
+      await this.unidadRepository.save(unidad);
+
+      return {
+        message: 'La unidad organizacional fue creada correctamente.',
+      };
+    } catch (error) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'Ya existe una unidad organizacional con ese código.',
+        );
+      }
+
+      this.logger.error(
+        'Error al crear la unidad organizacional',
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Ocurrió un error al crear la unidad organizacional.',
+      );
+    }
+  }
+
+  async listar(
+    query: QueryUnidadOrganizacionalDto,
+  ): Promise<PaginatedResponse<UnidadOrganizacionalResponse>> {
+    const {
+      page = 1,
+      limit = 10,
+      sortBy = 'createdAt',
+      sortOrder = 'DESC',
+      startDate,
+      endDate,
+      status,
+    } = query;
+
+    // Validar rango de fechas.
+    if (startDate && endDate && startDate > endDate) {
+      throw new BadRequestException(
+        'La fecha inicial no puede ser mayor que la fecha final.',
+      );
+    }
+
+    // Validar campo de ordenamiento.
+    const camposOrdenamiento: Record<string, string> = {
+      createdAt: 'createdAt',
+      codigo: 'codigo',
+      nombre: 'nombre',
+      tipo: 'tipo',
+      estado: 'estado',
+    };
+
+    const campoOrdenamiento = camposOrdenamiento[sortBy];
+
+    if (!campoOrdenamiento) {
+      throw new BadRequestException(
+        'El campo de ordenamiento solicitado no es válido.',
+      );
+    }
+
+    // Construir filtros.
+    const where: FindOptionsWhere<UnidadOrganizacional> = {
+      deletedAt: IsNull(),
+    };
+
+    // Filtro por estado.
+    if (status && status !== 'TODOS') {
+      where.estado = status;
+    } else if (!status) {
+      where.estado = 'ACTIVO';
+    }
+
+    // Filtro por fechas.
+    if (startDate) {
+      where.createdAt = MoreThanOrEqual(new Date(startDate));
+    }
+
+    if (endDate) {
+      where.createdAt = LessThanOrEqual(new Date(`${endDate}T23:59:59.999`));
+    }
+
+    // Paginación.
+    const skip = (page - 1) * limit;
+
+    try {
+      const [registros, total] = await this.unidadRepository.findAndCount({
+        where,
+        relations: {
+          unidad_superior: true,
+          usuario_creador: true,
+          usuario_actualizador: true,
+        },
+        order: {
+          [campoOrdenamiento]: sortOrder,
+        },
+        skip,
+        take: limit,
+      });
+
+      // Mapear respuesta.
+      const items: UnidadOrganizacionalResponse[] = registros.map((registro) =>
+        mapearRespuesta(registro),
+      );
+
+      const totalPages = Math.ceil(total / limit);
+
+      return {
+        items,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        },
+      };
+    } catch (error) {
+      this.logger.error(
+        `Error al listar unidades organizacionales. Página: ${page}, Límite: ${limit}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw error;
+    }
+  }
+
+  /**
+   * Busca una unidad organizacional por su identificador.
+   */
+  async buscarPorId(id: string): Promise<UnidadOrganizacionalResponse> {
+    try {
+      const unidad = await this.unidadRepository.findOne({
+        where: {
+          id,
+          deletedAt: IsNull(),
+        },
+        relations: {
+          unidad_superior: true,
+          usuario_creador: true,
+          usuario_actualizador: true,
+        },
+      });
+
+      if (!unidad) {
+        throw new NotFoundException(
+          'La unidad organizacional no fue encontrada.',
+        );
+      }
+
+      return mapearRespuesta(unidad);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      this.logger.error(
+        'Error al buscar la unidad organizacional',
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Ocurrió un error al buscar la unidad organizacional.',
+      );
+    }
+  }
+
+  /**
+   * Actualiza los datos de una unidad organizacional.
+   */
+  async actualizar(
+    id: string,
+    dto: UpdateUnidadOrganizacionalDto,
+    idUsuario: string,
+  ): Promise<UnidadOrganizacionalMessageResponse> {
+    try {
+      const unidad = await this.unidadRepository.findOne({
+        where: {
+          id,
+          deletedAt: IsNull(),
+        },
+      });
+
+      if (!unidad) {
+        throw new NotFoundException(
+          'La unidad organizacional no fue encontrada.',
+        );
+      }
+
+      // Validar que el código no esté registrado.
+      if (dto.codigo !== undefined && dto.codigo !== unidad.codigo) {
+        const existente = await this.unidadRepository.findOne({
+          where: {
+            codigo: dto.codigo,
+            deletedAt: IsNull(),
+          },
+        });
+
+        if (existente) {
+          throw new ConflictException(
+            'Ya existe una unidad organizacional con ese código.',
+          );
+        }
+      }
+
+      // Actualizar la relación jerárquica.
+      if (dto.unidad_superior_id !== undefined) {
+        const unidadSuperior = await this.validarUnidadSuperior(
+          dto.unidad_superior_id,
+          id,
+        );
+
+        unidad.unidad_superior = unidadSuperior;
+        unidad.unidad_superior_id = unidadSuperior?.id ?? null;
+      }
+
+      // Actualizar atributos.
+      if (dto.codigo !== undefined) {
+        unidad.codigo = dto.codigo;
+      }
+
+      if (dto.nombre !== undefined) {
+        unidad.nombre = dto.nombre;
+      }
+
+      if (dto.tipo !== undefined) {
+        unidad.tipo = dto.tipo;
+      }
+
+      // Auditoría.
+      unidad.usuario_actualizador_id = idUsuario;
+      unidad.updatedAt = new Date();
+
+      await this.unidadRepository.save(unidad);
+
+      return {
+        message: 'La unidad organizacional fue actualizada correctamente.',
+      };
+    } catch (error) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'Ya existe una unidad organizacional con ese código.',
+        );
+      }
+
+      this.logger.error(
+        'Error al actualizar la unidad organizacional',
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Ocurrió un error al actualizar la unidad organizacional.',
+      );
+    }
+  }
+
+  /**
+   * Cambia el estado de una unidad organizacional.
+   *
+   * La inactivación no representa una eliminación lógica.
+   */
+  async cambiarEstado(
+    id: string,
+    idUsuario: string,
+  ): Promise<UnidadOrganizacionalMessageResponse> {
+    try {
+      const unidad = await this.unidadRepository.findOne({
+        where: {
+          id,
+          deletedAt: IsNull(),
+        },
+      });
+
+      if (!unidad) {
+        throw new NotFoundException(
+          'La unidad organizacional no fue encontrada.',
+        );
+      }
+
+      const nuevoEstado = unidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+      // No permitir inactivar unidades con dependientes activos.
+      if (nuevoEstado === 'INACTIVO') {
+        const dependientesActivos = await this.unidadRepository.count({
+          where: {
+            unidad_superior_id: id,
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+        });
+
+        if (dependientesActivos > 0) {
+          throw new BadRequestException(
+            'No se puede inactivar la unidad porque tiene unidades dependientes activas.',
+          );
+        }
+      }
+
+      unidad.estado = nuevoEstado;
+      unidad.usuario_actualizador_id = idUsuario;
+      unidad.updatedAt = new Date();
+
+      await this.unidadRepository.save(unidad);
+
+      return {
+        message: `La unidad organizacional fue ${
+          nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'
+        } correctamente.`,
+      };
+    } catch (error) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
+        throw error;
+      }
+
+      this.logger.error(
+        'Error al cambiar el estado de la unidad organizacional',
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Ocurrió un error al cambiar el estado de la unidad organizacional.',
+      );
+    }
+  }
+}

@@ -44,13 +44,7 @@ import {
 } from './interface/persona-natural-response.interface';
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-/**
- * Identificador temporal del usuario responsable de las operaciones.
- * Será reemplazado por el usuario autenticado cuando se integre
- * el módulo de seguridad.
- */
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP
@@ -111,8 +105,9 @@ export class PersonaNaturalController {
   })
   async crear(
     @Body() dto: CreatePersonaNaturalDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaNaturalCreateResponse> {
-    return this.personaNaturalService.crear(dto, idUsuario);
+    return this.personaNaturalService.crear(dto, userId);
   }
 
   /*
@@ -291,8 +286,9 @@ export class PersonaNaturalController {
   async actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePersonaNaturalDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaNaturalMessageResponse> {
-    return this.personaNaturalService.actualizar(id, dto, idUsuario);
+    return this.personaNaturalService.actualizar(id, dto, userId);
   }
 
   /*
@@ -338,7 +334,8 @@ export class PersonaNaturalController {
   })
   async cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaNaturalMessageResponse> {
-    return this.personaNaturalService.cambiarEstado(id, idUsuario);
+    return this.personaNaturalService.cambiarEstado(id, userId);
   }
 }

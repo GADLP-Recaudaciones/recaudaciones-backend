@@ -34,9 +34,7 @@ import { CreateUfvDto } from './dto/create-ufv.dto';
 import { UpdateUfvDto } from './dto/update-ufv.dto';
 import { UfvApiService } from './ufv-api.service';
 import { QueryUfvDto } from './dto/query-ufv.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: UfvController
@@ -83,7 +81,7 @@ export class UfvController {
     status: 409,
     description: 'Ya existe una UFV para esa fecha.',
   })
-  crear(@Body() dto: CreateUfvDto) {
+  crear(@Body() dto: CreateUfvDto, @IdUsuarioAutenticado() userId: string) {
     return this.ufvService.crear(dto, userId);
   }
 
@@ -239,7 +237,11 @@ export class UfvController {
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Registro no encontrado.' })
-  actualizar(@Param('id') id: string, @Body() dto: UpdateUfvDto) {
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateUfvDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.ufvService.actualizar(id, dto, userId);
   }
 
@@ -273,7 +275,10 @@ export class UfvController {
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiResponse({ status: 404, description: 'Registro no encontrado.' })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.ufvService.cambiarEstado(id, userId);
   }
 }

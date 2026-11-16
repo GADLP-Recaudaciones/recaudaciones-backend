@@ -75,7 +75,7 @@ export class CotizacionService {
       );
     }
 
-    await this.tramiteService.validarTramiteParaCotizacion(dto.tramite_id);
+    await this.tramiteService.verificarTramiteActivo(dto.tramite_id);
 
     const ahora = new Date();
     const fechaAplicacion = obtenerFechaLocal(ahora);

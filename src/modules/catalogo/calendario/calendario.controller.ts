@@ -43,9 +43,7 @@ import {
 } from './interface/calendario-response.interface';
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-/* ID TEMPORAL */
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP
@@ -97,8 +95,11 @@ export class CalendarioController {
     status: 500,
     description: 'Error interno del servidor.',
   })
-  crear(@Body() dto: CreateCalendarioDto): Promise<CalendarioCreateResponse> {
-    return this.calendarioService.crear(dto, idUsuario);
+  crear(
+    @Body() dto: CreateCalendarioDto,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<CalendarioCreateResponse> {
+    return this.calendarioService.crear(dto, userId);
   }
 
   /*
@@ -138,8 +139,9 @@ export class CalendarioController {
   })
   crearPorRango(
     @Body() dto: CreateCalendarioRangoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<CalendarioLoteResponse> {
-    return this.calendarioService.crearPorRango(dto, idUsuario);
+    return this.calendarioService.crearPorRango(dto, userId);
   }
 
   /*
@@ -320,8 +322,9 @@ export class CalendarioController {
   actualizar(
     @Param('id') id: string,
     @Body() dto: UpdateCalendarioDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<CalendarioMessageResponse> {
-    return this.calendarioService.actualizar(id, dto, idUsuario);
+    return this.calendarioService.actualizar(id, dto, userId);
   }
 
   /*
@@ -365,7 +368,10 @@ export class CalendarioController {
     status: 500,
     description: 'Error interno del servidor.',
   })
-  cambiarEstado(@Param('id') id: string): Promise<CalendarioMessageResponse> {
-    return this.calendarioService.cambiarEstado(id, idUsuario);
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<CalendarioMessageResponse> {
+    return this.calendarioService.cambiarEstado(id, userId);
   }
 }

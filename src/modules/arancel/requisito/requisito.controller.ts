@@ -26,8 +26,7 @@ import {
   RequisitoResponse,
 } from './interface/requisito-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Arancel / Requisitos')
 @ApiBearerAuth('JWT')
@@ -44,7 +43,10 @@ export class RequisitoController {
   })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  crear(@Body() dto: CreateRequisitoDto): Promise<RequisitoMessageResponse> {
+  crear(
+    @Body() dto: CreateRequisitoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<RequisitoMessageResponse> {
     return this.requisitoService.crear(dto, userId);
   }
 
@@ -105,6 +107,7 @@ export class RequisitoController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRequisitoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<RequisitoMessageResponse> {
     return this.requisitoService.actualizar(id, dto, userId);
   }
@@ -127,6 +130,7 @@ export class RequisitoController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<RequisitoMessageResponse> {
     return this.requisitoService.cambiarEstado(id, userId);
   }

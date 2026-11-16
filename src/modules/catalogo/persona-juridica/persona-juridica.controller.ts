@@ -44,9 +44,7 @@ import {
 } from './interface/persona-juridica-response.interface';
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-/* ID TEMPORAL */
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador encargado de gestionar las solicitudes HTTP
@@ -102,8 +100,9 @@ export class PersonaJuridicaController {
   })
   async crear(
     @Body() dto: CreatePersonaJuridicaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaJuridicaCreateResponse> {
-    return this.personaJuridicaService.crear(dto, idUsuario);
+    return this.personaJuridicaService.crear(dto, userId);
   }
 
   /*
@@ -281,8 +280,9 @@ export class PersonaJuridicaController {
   async actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePersonaJuridicaDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaJuridicaMessageResponse> {
-    return this.personaJuridicaService.actualizar(id, dto, idUsuario);
+    return this.personaJuridicaService.actualizar(id, dto, userId);
   }
 
   /*
@@ -328,7 +328,8 @@ export class PersonaJuridicaController {
   })
   async cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<PersonaJuridicaMessageResponse> {
-    return this.personaJuridicaService.cambiarEstado(id, idUsuario);
+    return this.personaJuridicaService.cambiarEstado(id, userId);
   }
 }

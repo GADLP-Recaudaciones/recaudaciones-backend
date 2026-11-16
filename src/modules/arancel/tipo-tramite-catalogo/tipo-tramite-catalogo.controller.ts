@@ -26,8 +26,7 @@ import {
   TipoTramiteCatalogoResponse,
 } from './interface/tipo-tramite-catalogo-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Arancel / Tipos de trámite')
 @ApiBearerAuth('JWT')
@@ -48,6 +47,7 @@ export class TipoTramiteCatalogoController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   crear(
     @Body() dto: CreateTipoTramiteCatalogoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<TipoTramiteCatalogoMessageResponse> {
     return this.tipoTramiteCatalogoService.crear(dto, userId);
   }
@@ -109,6 +109,7 @@ export class TipoTramiteCatalogoController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTipoTramiteCatalogoDto,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<TipoTramiteCatalogoMessageResponse> {
     return this.tipoTramiteCatalogoService.actualizar(id, dto, userId);
   }
@@ -131,6 +132,7 @@ export class TipoTramiteCatalogoController {
   @ApiResponse({ status: 401, description: 'No autorizado.' })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<TipoTramiteCatalogoMessageResponse> {
     return this.tipoTramiteCatalogoService.cambiarEstado(id, userId);
   }

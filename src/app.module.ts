@@ -41,6 +41,10 @@ import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/r
 import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
 import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
 import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
+import { PagoModule } from './modules/pago/pago/pago.module';
+import { AplicacionPagoModule } from './modules/pago/aplicacion-pago/aplicacion-pago.module';
+import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
+import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizacional/unidad-organizacional.module';
 import { TipoTramiteTributarioModule } from './modules/tributaria/tipo-tramite-tributario/tipo-tramite-tributario.module';
 import { SubtipoTramiteModule } from './modules/tributaria/subtipo-tramite/subtipo-tramite.module';
 import { RequisitoTributarioModule } from './modules/tributaria/requisito-tributario/requisito-tributario.module';
@@ -101,6 +105,10 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
     LiquidicacionDetalleModule,
     RequisitoEntregadoModule,
     SesionModule,
+    PagoModule,
+    AplicacionPagoModule,
+    TramiteVutAdjuntosModule,
+    UnidadOrganizacionalModule,
     TipoTramiteTributarioModule,
     SubtipoTramiteModule,
     RequisitoTributarioModule,

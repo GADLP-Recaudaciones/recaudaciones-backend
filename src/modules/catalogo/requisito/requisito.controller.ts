@@ -38,9 +38,8 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { CreateRequisitoDtocat } from './dto/create-requisito-cat.dto';
 import { UpdateRequisitoDtoCat } from './dto/update-requisito-cat.dto';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
-// NOTA: reemplaza este id por el usuario autenticado (req.user.idUsuario)
-const idUsuario = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 /**
  * Controlador: RequisitoController
  * Descripción:
@@ -97,8 +96,11 @@ export class RequisitoController {
     status: 500,
     description: 'No se pudo guardar el registro.',
   })
-  crear(@Body() dto: CreateRequisitoDtocat): Promise<RequisitoCreateResponse> {
-    return this.requisitoService.crear(dto, idUsuario);
+  crear(
+    @Body() dto: CreateRequisitoDtocat,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<RequisitoCreateResponse> {
+    return this.requisitoService.crear(dto, userId);
   }
 
   /*
@@ -256,8 +258,9 @@ export class RequisitoController {
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRequisitoDtoCat,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<RequisitoMessageResponse> {
-    return this.requisitoService.actualizar(id, dto, idUsuario);
+    return this.requisitoService.actualizar(id, dto, userId);
   }
 
   /*
@@ -298,7 +301,8 @@ export class RequisitoController {
   })
   cambiarEstado(
     @Param('id', ParseUUIDPipe) id: string,
+    @IdUsuarioAutenticado() userId: string,
   ): Promise<RequisitoMessageResponse> {
-    return this.requisitoService.cambiarEstado(id, idUsuario);
+    return this.requisitoService.cambiarEstado(id, userId);
   }
 }

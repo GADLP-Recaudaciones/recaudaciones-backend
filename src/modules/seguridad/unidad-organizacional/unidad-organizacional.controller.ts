@@ -1,0 +1,156 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { UnidadOrganizacionalService } from './unidad-organizacional.service';
+import { CreateUnidadOrganizacionalDto } from './dto/create-unidad-organizacional.dto';
+import { UpdateUnidadOrganizacionalDto } from './dto/update-unidad-organizacional.dto';
+import { QueryUnidadOrganizacionalDto } from './dto/query-unidad-organizacional.dto';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+
+@ApiTags('Seguridad /  Unidad organizacional')
+@ApiBearerAuth('JWT')
+@Controller('unidad-organizacional')
+@UseGuards(AuthGuard('jwt'))
+export class UnidadOrganizacionalController {
+  constructor(
+    private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
+  ) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Crear unidad organizacional',
+    description: 'Registra una nueva unidad organizacional.',
+  })
+  @ApiBody({ type: CreateUnidadOrganizacionalDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Unidad organizacional creada correctamente.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Ya existe una unidad organizacional con ese código.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Los datos proporcionados no son válidos.',
+  })
+  crear(
+    @Body() dto: CreateUnidadOrganizacionalDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.unidadOrganizacionalService.crear(dto, userId);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'Listar unidades organizacionales',
+    description:
+      'Obtiene las unidades organizacionales con filtros y paginación.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de unidades organizacionales obtenido correctamente.',
+  })
+  listar(@Query() query: QueryUnidadOrganizacionalDto) {
+    return this.unidadOrganizacionalService.listar(query);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Consultar unidad organizacional',
+    description: 'Obtiene una unidad organizacional mediante su identificador.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la unidad organizacional.',
+    example: '8b461287-8416-412e-84e7-b5c77615ea2a',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Unidad organizacional encontrada.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Unidad organizacional no encontrada.',
+  })
+  buscarPorId(@Param('id') id: string) {
+    return this.unidadOrganizacionalService.buscarPorId(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary: 'Actualizar unidad organizacional',
+    description: 'Modifica los datos de una unidad organizacional existente.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la unidad organizacional.',
+  })
+  @ApiBody({ type: UpdateUnidadOrganizacionalDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Unidad organizacional actualizada correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Unidad organizacional no encontrada.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Ya existe una unidad organizacional con ese código.',
+  })
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: UpdateUnidadOrganizacionalDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.unidadOrganizacionalService.actualizar(id, dto, userId);
+  }
+
+  @Patch(':id/estado')
+  @ApiOperation({
+    summary: 'Cambiar estado de unidad organizacional',
+    description:
+      'Activa o inactiva una unidad organizacional según su estado actual.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la unidad organizacional.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de la unidad organizacional cambiado correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'No se puede inactivar la unidad porque tiene unidades dependientes activas.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Unidad organizacional no encontrada.',
+  })
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.unidadOrganizacionalService.cambiarEstado(id, userId);
+  }
+}

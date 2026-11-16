@@ -21,9 +21,7 @@ import {
 import { CotizacionService } from './cotizacion.service';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { QueryCotizacionDto } from './dto/query-cotizacion.dto';
-
-// Identificador temporal del usuario responsable de las operaciones.
-const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite-VUT / Cotizaciones')
 @ApiBearerAuth('JWT')
@@ -63,7 +61,10 @@ export class CotizacionController {
     status: 500,
     description: 'Error interno al registrar la cotización.',
   })
-  crear(@Body() dto: CreateCotizacionDto) {
+  crear(
+    @Body() dto: CreateCotizacionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.cotizacionService.crear(dto, userId);
   }
 
@@ -300,7 +301,10 @@ export class CotizacionController {
     status: 500,
     description: 'Error interno al cambiar el estado.',
   })
-  cambiarEstado(@Param('id') id: string) {
+  cambiarEstado(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
     return this.cotizacionService.cambiarEstado(id, userId);
   }
 }
