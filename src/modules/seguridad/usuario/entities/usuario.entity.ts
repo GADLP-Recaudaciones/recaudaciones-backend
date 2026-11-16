@@ -8,6 +8,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
+import { UnidadOrganizacional } from '../../unidad-organizacional/entities/unidad-organizacional.entity';
 
 /**
  * Módulo: Seguridad / Usuario
@@ -198,4 +199,20 @@ export class Usuario {
     referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
+
+  @Column({
+    type: 'uuid',
+    name: 'unidad_organizacional_id',
+    nullable: true,
+  })
+  unidad_organizacional_id!: string | null;
+
+  @ManyToOne(() => UnidadOrganizacional, (unidad) => unidad.usuarios, {
+    nullable: true,
+  })
+  @JoinColumn({
+    name: 'unidad_organizacional_id',
+    referencedColumnName: 'id',
+  })
+  unidad_organizacional!: UnidadOrganizacional | null;
 }

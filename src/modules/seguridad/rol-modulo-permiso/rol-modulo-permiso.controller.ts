@@ -20,7 +20,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { RolModuloPermisoService } from './rol-modulo-permiso.service';
 
@@ -40,9 +40,10 @@ import {
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 
+@ApiTags('Seguridad / Rol Modulo Permiso')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
-@Controller('Seguridad / rol-modulo-permiso')
+@Controller('rol-modulo-permiso')
 export class RolModuloPermisoController {
   constructor(
     private readonly rolModuloPermisoService: RolModuloPermisoService,

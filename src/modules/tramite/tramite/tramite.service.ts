@@ -537,7 +537,7 @@ export class TramiteService {
 
   // VALIDAR TRÁMITE PARA COTIZACIÓN
 
-  async validarTramiteParaCotizacion(id: string): Promise<void> {
+  async verificarTramiteActivo(id: string): Promise<void> {
     const tramite = await this.tramiteRepository.findOne({
       where: {
         id,
@@ -556,5 +556,23 @@ export class TramiteService {
         'No se encontró un trámite activo para generar la cotización.',
       );
     }
+  }
+
+  async obtenerTramiteActivo(id: string): Promise<Tramite> {
+    const tramite = await this.tramiteRepository.findOne({
+      where: {
+        id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!tramite) {
+      throw new NotFoundException(
+        'No se encontró un trámite activo con el identificador proporcionado.',
+      );
+    }
+
+    return tramite;
   }
 }
