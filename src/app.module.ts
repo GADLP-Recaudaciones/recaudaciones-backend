@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { AuditoriaInterceptor } from './common/auditoria/auditoria.interceptor';
+import { AuditoriaSubscriber } from './common/auditoria/auditoria.subscriber';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UfvModule } from './modules/catalogo/ufv/ufv.module';
@@ -53,6 +55,7 @@ import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.mo
       database: process.env.DB_NAME,
       autoLoadEntities: true,
       synchronize: true,
+      subscribers: [AuditoriaSubscriber],
     }),
     UfvModule,
     RequisitoModule,
@@ -94,6 +97,10 @@ import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.mo
     {
       provide: APP_INTERCEPTOR,
       useClass: ResponseInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditoriaInterceptor,
     },
   ],
 })
