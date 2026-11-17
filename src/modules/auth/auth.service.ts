@@ -1,8 +1,18 @@
-import { Injectable, UnauthorizedException, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as ldap from 'ldapjs';
 import { ConfigService } from '@nestjs/config';
-import { AdUser, AdGroup, AdUserOptions, AdGroupOptions } from './interfaces/ad.interface';
+import {
+  AdUser,
+  AdGroup,
+  AdUserOptions,
+  AdGroupOptions,
+} from './interfaces/ad.interface';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Usuario } from '../seguridad/usuario/entities/usuario.entity';
@@ -11,14 +21,13 @@ import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-m
 import { construirDatosAutorizacion } from './authorization-data.util';
 import type { DatosAutorizacionLogin } from './authorization-data.util';
 
-
 @Injectable()
 export class AuthService implements OnModuleInit {
   private ldapClient: ldap.Client | undefined;
   private readonly logger = new Logger(AuthService.name);
   private isInitialized = false;
   private isBound = false; // ✅ Nuevo: indica si ya estamos autenticados
-  private reconnectTimer: NodeJS.Timeout | undefined ;
+  private reconnectTimer: NodeJS.Timeout | undefined;
   private readonly MAX_RECONNECT_ATTEMPTS = 5;
   private reconnectAttempts = 0;
 
@@ -34,20 +43,28 @@ export class AuthService implements OnModuleInit {
   ) {}
 
   private getServiceUserCandidates(): string[] {
-    const configuredUser = this.configService.get<string>('LDAP_SERVICE_USER')?.trim();
+    const configuredUser = this.configService
+      .get<string>('LDAP_SERVICE_USER')
+      ?.trim();
     const domain = this.configService.get<string>('LDAP_DOMAIN')?.trim();
     const candidates = new Set<string>();
 
     if (configuredUser) {
       candidates.add(configuredUser);
-      if (!configuredUser.includes('@') && !configuredUser.includes('\\') && domain) {
+      if (
+        !configuredUser.includes('@') &&
+        !configuredUser.includes('\\') &&
+        domain
+      ) {
         candidates.add(`${configuredUser}@${domain}`);
         candidates.add(`${domain}\\${configuredUser}`);
       }
     }
 
     if (domain) {
-      const fallbackUser = this.configService.get<string>('LDAP_SERVICE_DN')?.trim();
+      const fallbackUser = this.configService
+        .get<string>('LDAP_SERVICE_DN')
+        ?.trim();
       if (fallbackUser) {
         candidates.add(fallbackUser);
       }
@@ -58,8 +75,12 @@ export class AuthService implements OnModuleInit {
 
   private getSearchBaseCandidates(): string[] {
     const candidates = new Set<string>();
-    const configuredBase = this.configService.get<string>('LDAP_BASE_DN')?.trim();
-    const configuredSearchBase = this.configService.get<string>('LDAP_SEARCH_BASE_DN')?.trim();
+    const configuredBase = this.configService
+      .get<string>('LDAP_BASE_DN')
+      ?.trim();
+    const configuredSearchBase = this.configService
+      .get<string>('LDAP_SEARCH_BASE_DN')
+      ?.trim();
 
     if (configuredBase) candidates.add(configuredBase);
     if (configuredSearchBase) candidates.add(configuredSearchBase);
@@ -68,7 +89,7 @@ export class AuthService implements OnModuleInit {
     if (domain) {
       const domainParts = domain.split('.').filter(Boolean);
       if (domainParts.length > 0) {
-        const dcBase = domainParts.map(part => `DC=${part}`).join(',');
+        const dcBase = domainParts.map((part) => `DC=${part}`).join(',');
         candidates.add(dcBase);
       }
     }
@@ -83,7 +104,7 @@ export class AuthService implements OnModuleInit {
   private initializeLdapClient() {
     try {
       const ldapUrl = this.configService.get<string>('LDAP_URL');
-      
+
       if (!ldapUrl) {
         this.logger.error('❌ LDAP_URL no está definida');
         throw new Error('LDAP_URL no está configurada');
@@ -145,7 +166,8 @@ export class AuthService implements OnModuleInit {
 
       this.logger.log(`✅ Cliente LDAP inicializado con URL: ${ldapUrl}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(`❌ Error al inicializar cliente LDAP: ${message}`);
       this.isInitialized = false;
     }
@@ -153,11 +175,15 @@ export class AuthService implements OnModuleInit {
 
   private bindServiceAccount(): Promise<void> {
     return new Promise(async (resolve) => {
-      const servicePassword = this.configService.get<string>('LDAP_SERVICE_PASSWORD');
+      const servicePassword = this.configService.get<string>(
+        'LDAP_SERVICE_PASSWORD',
+      );
       const serviceUsers = this.getServiceUserCandidates();
 
       if (serviceUsers.length === 0 || !servicePassword) {
-        this.logger.warn('⚠️ Credenciales de servicio no configuradas. Las búsquedas pueden fallar.');
+        this.logger.warn(
+          '⚠️ Credenciales de servicio no configuradas. Las búsquedas pueden fallar.',
+        );
         this.isBound = false;
         resolve();
         return;
@@ -165,17 +191,25 @@ export class AuthService implements OnModuleInit {
 
       const ldapClient = this.ldapClient;
       if (!ldapClient) {
-        this.logger.warn('⚠️ Cliente LDAP no inicializado. No se puede autenticar la cuenta de servicio.');
+        this.logger.warn(
+          '⚠️ Cliente LDAP no inicializado. No se puede autenticar la cuenta de servicio.',
+        );
         this.isBound = false;
         resolve();
         return;
       }
 
-      const bindResult = await this.tryBindServiceAccount(serviceUsers, servicePassword, ldapClient);
+      const bindResult = await this.tryBindServiceAccount(
+        serviceUsers,
+        servicePassword,
+        ldapClient,
+      );
       this.isBound = bindResult.ok;
 
       if (!bindResult.ok) {
-        this.logger.error('❌ Ningún formato válido para la cuenta de servicio LDAP funcionó.');
+        this.logger.error(
+          '❌ Ningún formato válido para la cuenta de servicio LDAP funcionó.',
+        );
       }
 
       resolve();
@@ -186,28 +220,44 @@ export class AuthService implements OnModuleInit {
     serviceUsers: string[],
     servicePassword: string,
     ldapClient: ldap.Client,
-  ): Promise<{ ok: boolean; used: string | null; tried: string[]; error?: string }> {
+  ): Promise<{
+    ok: boolean;
+    used: string | null;
+    tried: string[];
+    error?: string;
+  }> {
     return new Promise((resolve) => {
       const tried: string[] = [];
 
       const tryBind = (index: number) => {
         const serviceUser = serviceUsers[index];
         if (!serviceUser) {
-          resolve({ ok: false, used: null, tried, error: 'No se pudo bindear la cuenta de servicio.' });
+          resolve({
+            ok: false,
+            used: null,
+            tried,
+            error: 'No se pudo bindear la cuenta de servicio.',
+          });
           return;
         }
 
         tried.push(serviceUser);
-        this.logger.log(`🔑 Intentando autenticar cuenta de servicio con: ${serviceUser}`);
+        this.logger.log(
+          `🔑 Intentando autenticar cuenta de servicio con: ${serviceUser}`,
+        );
 
         ldapClient.bind(serviceUser, servicePassword, (err) => {
           if (err) {
-            this.logger.warn(`⚠️ Falló bind con ${serviceUser}: ${err.message}`);
+            this.logger.warn(
+              `⚠️ Falló bind con ${serviceUser}: ${err.message}`,
+            );
             tryBind(index + 1);
             return;
           }
 
-          this.logger.log(`✅ Cuenta de servicio autenticada exitosamente con: ${serviceUser}`);
+          this.logger.log(
+            `✅ Cuenta de servicio autenticada exitosamente con: ${serviceUser}`,
+          );
           resolve({ ok: true, used: serviceUser, tried });
         });
       };
@@ -231,19 +281,23 @@ export class AuthService implements OnModuleInit {
 
   private handleReconnection() {
     if (this.reconnectAttempts >= this.MAX_RECONNECT_ATTEMPTS) {
-      this.logger.error(`❌ Máximo de intentos de reconexión (${this.MAX_RECONNECT_ATTEMPTS}) alcanzado`);
+      this.logger.error(
+        `❌ Máximo de intentos de reconexión (${this.MAX_RECONNECT_ATTEMPTS}) alcanzado`,
+      );
       return;
     }
 
     this.reconnectAttempts++;
     const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
-    
-    this.logger.log(`🔄 Reintentando conexión en ${delay}ms (Intento ${this.reconnectAttempts}/${this.MAX_RECONNECT_ATTEMPTS})`);
-    
+
+    this.logger.log(
+      `🔄 Reintentando conexión en ${delay}ms (Intento ${this.reconnectAttempts}/${this.MAX_RECONNECT_ATTEMPTS})`,
+    );
+
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
     }
-    
+
     this.reconnectTimer = setTimeout(() => {
       if (!this.isInitialized) {
         this.initializeLdapClient();
@@ -281,11 +335,15 @@ export class AuthService implements OnModuleInit {
 
   private getLdapClient(): ldap.Client {
     if (!this.isInitialized || !this.ldapClient) {
-      this.logger.warn('⚠️ Cliente LDAP no disponible, intentando reconectar...');
+      this.logger.warn(
+        '⚠️ Cliente LDAP no disponible, intentando reconectar...',
+      );
       this.initializeLdapClient();
-      
+
       if (!this.isInitialized || !this.ldapClient) {
-        this.logger.error('❌ Cliente LDAP no disponible después de reconexión');
+        this.logger.error(
+          '❌ Cliente LDAP no disponible después de reconexión',
+        );
         throw new Error('Cliente LDAP no disponible');
       }
     }
@@ -297,7 +355,7 @@ export class AuthService implements OnModuleInit {
       this.logger.log('🔄 Verificando conexión LDAP...');
       this.initializeLdapClient();
 
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
 
       if (!this.isInitialized || !this.ldapClient) {
         throw new Error('No se pudo establecer conexión LDAP');
@@ -312,7 +370,9 @@ export class AuthService implements OnModuleInit {
     const domain = this.configService.get<string>('LDAP_DOMAIN');
     const baseDNs = this.getSearchBaseCandidates();
     const serviceUsers = this.getServiceUserCandidates();
-    const servicePassword = this.configService.get<string>('LDAP_SERVICE_PASSWORD');
+    const servicePassword = this.configService.get<string>(
+      'LDAP_SERVICE_PASSWORD',
+    );
 
     const result: any = {
       ldapUrl: ldapUrl || null,
@@ -327,7 +387,7 @@ export class AuthService implements OnModuleInit {
     try {
       if (!this.ldapClient || !this.isInitialized) {
         this.initializeLdapClient();
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       }
 
       if (!this.ldapClient || !this.isInitialized) {
@@ -336,8 +396,17 @@ export class AuthService implements OnModuleInit {
 
       const client = this.getLdapClient();
       const bindResult = servicePassword
-        ? await this.tryBindServiceAccount(serviceUsers, servicePassword, client)
-        : { ok: false, used: null, tried: serviceUsers, error: 'LDAP_SERVICE_PASSWORD no configurada' };
+        ? await this.tryBindServiceAccount(
+            serviceUsers,
+            servicePassword,
+            client,
+          )
+        : {
+            ok: false,
+            used: null,
+            tried: serviceUsers,
+            error: 'LDAP_SERVICE_PASSWORD no configurada',
+          };
 
       result.serviceBind = bindResult;
 
@@ -378,7 +447,8 @@ export class AuthService implements OnModuleInit {
 
       return result;
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(`❌ Diagnóstico LDAP falló: ${message}`);
       result.error = message;
       return result;
@@ -418,10 +488,14 @@ export class AuthService implements OnModuleInit {
 
             client.bind(userDN, password, (err) => {
               if (err) {
-                this.logger.error(`❌ Error en bind LDAP con ${userDN}: ${err.message}`);
+                this.logger.error(
+                  `❌ Error en bind LDAP con ${userDN}: ${err.message}`,
+                );
 
                 if (err.message.includes('ECONNRESET')) {
-                  this.logger.warn('⚠️ Error de conexión en bind, reintentando...');
+                  this.logger.warn(
+                    '⚠️ Error de conexión en bind, reintentando...',
+                  );
                   this.initializeLdapClient();
                   this.validateUser(username, password)
                     .then(resolve)
@@ -430,7 +504,9 @@ export class AuthService implements OnModuleInit {
                 }
 
                 if (index < candidates.length - 1) {
-                  this.logger.warn(`⚠️ Reintentando bind con formato alternativo...`);
+                  this.logger.warn(
+                    `⚠️ Reintentando bind con formato alternativo...`,
+                  );
                   tryBind(index + 1);
                   return;
                 }
@@ -444,20 +520,34 @@ export class AuthService implements OnModuleInit {
               const searchBaseCandidates = this.getSearchBaseCandidates();
               const baseDN = searchBaseCandidates[0];
               if (!baseDN) {
-                reject(new UnauthorizedException('Configuración LDAP incompleta: base DN no encontrada'));
+                reject(
+                  new UnauthorizedException(
+                    'Configuración LDAP incompleta: base DN no encontrada',
+                  ),
+                );
                 return;
               }
 
               const opts: ldap.SearchOptions = {
                 filter: `(sAMAccountName=${username})`,
                 scope: 'sub',
-                attributes: ['displayName', 'mail', 'givenName', 'sn', 'memberOf'],
+                attributes: [
+                  'displayName',
+                  'mail',
+                  'givenName',
+                  'sn',
+                  'memberOf',
+                ],
               };
 
               client.search(baseDN, opts, (searchErr, res) => {
                 if (searchErr) {
-                  this.logger.error(`❌ Error en búsqueda LDAP: ${searchErr.message}`);
-                  reject(new UnauthorizedException('Error en la autenticación'));
+                  this.logger.error(
+                    `❌ Error en búsqueda LDAP: ${searchErr.message}`,
+                  );
+                  reject(
+                    new UnauthorizedException('Error en la autenticación'),
+                  );
                   return;
                 }
 
@@ -465,12 +555,16 @@ export class AuthService implements OnModuleInit {
 
                 res.on('searchEntry', (entry) => {
                   const getAttribute = (attrName: string): string => {
-                    const attr = entry.attributes.find(a => a.type === attrName);
+                    const attr = entry.attributes.find(
+                      (a) => a.type === attrName,
+                    );
                     return attr ? (attr as any).values?.[0] || '' : '';
                   };
 
                   const getAttributeArray = (attrName: string): string[] => {
-                    const attr = entry.attributes.find(a => a.type === attrName);
+                    const attr = entry.attributes.find(
+                      (a) => a.type === attrName,
+                    );
                     return attr ? (attr as any).values || [] : [];
                   };
 
@@ -488,13 +582,19 @@ export class AuthService implements OnModuleInit {
                 });
 
                 res.on('error', (searchError) => {
-                  this.logger.error(`❌ Error en búsqueda LDAP: ${searchError.message}`);
-                  reject(new UnauthorizedException('Error en la autenticación'));
+                  this.logger.error(
+                    `❌ Error en búsqueda LDAP: ${searchError.message}`,
+                  );
+                  reject(
+                    new UnauthorizedException('Error en la autenticación'),
+                  );
                 });
 
                 res.on('end', () => {
                   if (userData) {
-                    this.logger.log(`✅ Usuario autenticado exitosamente: ${username}`);
+                    this.logger.log(
+                      `✅ Usuario autenticado exitosamente: ${username}`,
+                    );
                     resolve(userData);
                   } else {
                     this.logger.warn(`⚠️ Usuario no encontrado: ${username}`);
@@ -504,16 +604,22 @@ export class AuthService implements OnModuleInit {
               });
             });
           } catch (error) {
-            const message = error instanceof Error ? error.message : 'Error desconocido';
+            const message =
+              error instanceof Error ? error.message : 'Error desconocido';
             this.logger.error(`❌ Error en autenticación: ${message}`);
-            reject(new UnauthorizedException('Error en el servicio de autenticación'));
+            reject(
+              new UnauthorizedException(
+                'Error en el servicio de autenticación',
+              ),
+            );
           }
         };
 
         tryBind(0);
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(`❌ Error en validateUser: ${message}`);
       throw new UnauthorizedException('Error en el servicio de autenticación');
     }
@@ -542,6 +648,16 @@ export class AuthService implements OnModuleInit {
       email: autorizacion.usuario?.email ?? user.email,
       roles,
       permissions: autorizacion.permisos,
+      unidad_organizacional: autorizacion.usuario?.unidad_organizacional
+        ? {
+            id: autorizacion.usuario.unidad_organizacional.id,
+            codigo: autorizacion.usuario.unidad_organizacional.codigo,
+            nombre: autorizacion.usuario.unidad_organizacional.nombre,
+            tipo: autorizacion.usuario.unidad_organizacional.tipo,
+            unidad_superior_id:
+              autorizacion.usuario.unidad_organizacional.unidad_superior_id,
+          }
+        : null,
     };
 
     const token = this.jwtService.sign(payload);
@@ -574,6 +690,16 @@ export class AuthService implements OnModuleInit {
         permisos: autorizacion.permisos,
         modulos: autorizacion.modulos,
         roles_detalle: autorizacion.roles,
+        unidad_organizacional: autorizacion.usuario?.unidad_organizacional
+          ? {
+              id: autorizacion.usuario.unidad_organizacional.id,
+              codigo: autorizacion.usuario.unidad_organizacional.codigo,
+              nombre: autorizacion.usuario.unidad_organizacional.nombre,
+              tipo: autorizacion.usuario.unidad_organizacional.tipo,
+              unidad_superior_id:
+                autorizacion.usuario.unidad_organizacional.unidad_superior_id,
+            }
+          : null,
       },
     };
   }
@@ -583,6 +709,10 @@ export class AuthService implements OnModuleInit {
   ): Promise<{ usuario: Usuario | null } & DatosAutorizacionLogin> {
     const usuario = await this.usuarioRepository
       .createQueryBuilder('usuario')
+      .leftJoinAndSelect(
+        'usuario.unidad_organizacional',
+        'unidad_organizacional',
+      )
       .where('LOWER(usuario.username) = LOWER(:username)', { username })
       .andWhere('usuario.deletedAt IS NULL')
       .getOne();
@@ -648,9 +778,7 @@ export class AuthService implements OnModuleInit {
         { ultimoAcceso: new Date() },
       );
     } catch {
-      this.logger.warn(
-        `No se pudo actualizar ultimo_acceso para ${username}`,
-      );
+      this.logger.warn(`No se pudo actualizar ultimo_acceso para ${username}`);
     }
   }
 
@@ -659,8 +787,10 @@ export class AuthService implements OnModuleInit {
     try {
       await this.ensureConnection();
 
-      this.logger.log(`🔍 Obteniendo usuarios de AD con opciones: ${JSON.stringify(options)}`);
-      
+      this.logger.log(
+        `🔍 Obteniendo usuarios de AD con opciones: ${JSON.stringify(options)}`,
+      );
+
       const domain = this.configService.get<string>('LDAP_DOMAIN');
       const baseDNs = this.getSearchBaseCandidates();
 
@@ -669,14 +799,29 @@ export class AuthService implements OnModuleInit {
         throw new Error('Configuración LDAP incompleta');
       }
 
-      const { search = '', limit = 100, offset = 0, includeGroups = false } = options;
+      const {
+        search = '',
+        limit = 100,
+        offset = 0,
+        includeGroups = false,
+      } = options;
 
       // ✅ Siempre usar búsqueda (con o sin filtro)
-      return this.searchAdUsers(search, limit, offset, includeGroups, baseDNs, domain);
-      
+      return this.searchAdUsers(
+        search,
+        limit,
+        offset,
+        includeGroups,
+        baseDNs,
+        domain,
+      );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
-      if (message.includes('ECONNRESET') || message.includes('Client LDAP no disponible')) {
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
+      if (
+        message.includes('ECONNRESET') ||
+        message.includes('Client LDAP no disponible')
+      ) {
         this.logger.warn('⚠️ Error de conexión, reintentando...');
         this.initializeLdapClient();
         return this.getAdUsers(options);
@@ -702,25 +847,45 @@ export class AuthService implements OnModuleInit {
       // ✅ Sin búsqueda: solo usuarios (filtro simple)
       filter = '(&(objectCategory=person)(objectClass=user))';
     }
-    
+
     this.logger.log(`🔍 Buscando usuarios con filtro: ${filter}`);
-    
-    const attributes = ['sAMAccountName', 'displayName', 'mail', 'givenName', 'sn', 'title', 'department', 'telephoneNumber', 'mobile', 'company', 'manager'];
+
+    const attributes = [
+      'sAMAccountName',
+      'displayName',
+      'mail',
+      'givenName',
+      'sn',
+      'title',
+      'department',
+      'telephoneNumber',
+      'mobile',
+      'company',
+      'manager',
+    ];
     if (includeGroups) {
       attributes.push('memberOf');
     }
 
-    const allUsers = await this.executeSearch(filter, attributes, 1000, 0, includeGroups, baseDNs);
-    
+    const allUsers = await this.executeSearch(
+      filter,
+      attributes,
+      1000,
+      0,
+      includeGroups,
+      baseDNs,
+    );
+
     // ✅ Paginar en memoria
     const start = Math.min(offset, allUsers.length);
     const end = Math.min(offset + limit, allUsers.length);
-    
-    this.logger.log(`✅ Total usuarios encontrados: ${allUsers.length}, devolviendo ${end - start} (offset: ${offset}, limit: ${limit})`);
-    
+
+    this.logger.log(
+      `✅ Total usuarios encontrados: ${allUsers.length}, devolviendo ${end - start} (offset: ${offset}, limit: ${limit})`,
+    );
+
     return allUsers.slice(start, end);
   }
-  
 
   private executeSearch(
     filter: string,
@@ -730,12 +895,16 @@ export class AuthService implements OnModuleInit {
     includeGroups: boolean,
     baseDNs: string[],
   ): Promise<AdUser[]> {
-    this.logger.log(`🔍 Ejecutando búsqueda con filtro: ${filter} sobre bases: ${baseDNs.join(' | ')}`);
+    this.logger.log(
+      `🔍 Ejecutando búsqueda con filtro: ${filter} sobre bases: ${baseDNs.join(' | ')}`,
+    );
 
     const attemptSearch = (baseIndex: number): Promise<AdUser[]> => {
       const baseDN = baseDNs[baseIndex];
       if (!baseDN) {
-        return Promise.reject(new Error('No se encontró una base DN válida para la búsqueda LDAP.'));
+        return Promise.reject(
+          new Error('No se encontró una base DN válida para la búsqueda LDAP.'),
+        );
       }
 
       return new Promise((resolve, reject) => {
@@ -751,9 +920,13 @@ export class AuthService implements OnModuleInit {
 
         client.search(baseDN, opts, (searchErr, res) => {
           if (searchErr) {
-            this.logger.error(`❌ Error en búsqueda LDAP sobre ${baseDN}: ${searchErr.message}`);
+            this.logger.error(
+              `❌ Error en búsqueda LDAP sobre ${baseDN}: ${searchErr.message}`,
+            );
             if (baseIndex < baseDNs.length - 1) {
-              this.logger.warn(`⚠️ Reintentando búsqueda con la siguiente base DN...`);
+              this.logger.warn(
+                `⚠️ Reintentando búsqueda con la siguiente base DN...`,
+              );
               resolve(attemptSearch(baseIndex + 1));
               return;
             }
@@ -770,18 +943,19 @@ export class AuthService implements OnModuleInit {
             if (count <= offset) return;
 
             const getAttribute = (attrName: string): string => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values?.[0] || '' : '';
             };
 
             const getAttributeArray = (attrName: string): string[] => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values || [] : [];
             };
 
             const user: AdUser = {
               username: getAttribute('sAMAccountName'),
-              displayName: getAttribute('displayName') || getAttribute('givenName') || '',
+              displayName:
+                getAttribute('displayName') || getAttribute('givenName') || '',
               email: getAttribute('mail') || '',
               firstName: getAttribute('givenName') || '',
               lastName: getAttribute('sn') || '',
@@ -795,7 +969,7 @@ export class AuthService implements OnModuleInit {
             };
 
             if (includeGroups) {
-              user.groups = getAttributeArray('memberOf').map(group => {
+              user.groups = getAttributeArray('memberOf').map((group) => {
                 const cnMatch = group.match(/CN=([^,]+)/);
                 return cnMatch ? cnMatch[1] : group;
               });
@@ -806,9 +980,13 @@ export class AuthService implements OnModuleInit {
           });
 
           res.on('error', (err) => {
-            this.logger.error(`❌ Error en búsqueda LDAP sobre ${baseDN}: ${err.message}`);
+            this.logger.error(
+              `❌ Error en búsqueda LDAP sobre ${baseDN}: ${err.message}`,
+            );
             if (baseIndex < baseDNs.length - 1) {
-              this.logger.warn(`⚠️ Reintentando búsqueda con la siguiente base DN...`);
+              this.logger.warn(
+                `⚠️ Reintentando búsqueda con la siguiente base DN...`,
+              );
               resolve(attemptSearch(baseIndex + 1));
               return;
             }
@@ -816,7 +994,9 @@ export class AuthService implements OnModuleInit {
           });
 
           res.on('end', () => {
-            this.logger.log(`✅ ${users.length} usuarios encontrados en ${baseDN} (total procesados: ${count})`);
+            this.logger.log(
+              `✅ ${users.length} usuarios encontrados en ${baseDN} (total procesados: ${count})`,
+            );
             resolve(users);
           });
         });
@@ -826,14 +1006,12 @@ export class AuthService implements OnModuleInit {
     return attemptSearch(0);
   }
 
-  
-
   async getAdUser(username: string): Promise<AdUser> {
     try {
       await this.ensureConnection();
 
       this.logger.log(`🔍 Obteniendo usuario: ${username}`);
-      
+
       const baseDN = this.configService.get<string>('LDAP_BASE_DN');
 
       if (!baseDN) {
@@ -843,37 +1021,57 @@ export class AuthService implements OnModuleInit {
 
       return new Promise((resolve, reject) => {
         const client = this.getLdapClient();
-        
+
         const opts: ldap.SearchOptions = {
           filter: `(&(objectCategory=person)(objectClass=user)(sAMAccountName=${username}))`,
           scope: 'sub',
-          attributes: ['sAMAccountName', 'displayName', 'mail', 'givenName', 'sn', 'title', 'department', 'telephoneNumber', 'mobile', 'company', 'manager', 'memberOf', 'description', 'whenCreated', 'whenChanged', 'objectGUID'],
+          attributes: [
+            'sAMAccountName',
+            'displayName',
+            'mail',
+            'givenName',
+            'sn',
+            'title',
+            'department',
+            'telephoneNumber',
+            'mobile',
+            'company',
+            'manager',
+            'memberOf',
+            'description',
+            'whenCreated',
+            'whenChanged',
+            'objectGUID',
+          ],
           sizeLimit: 1,
         };
 
         client.search(baseDN, opts, (searchErr, res) => {
           if (searchErr) {
-            this.logger.error(`❌ Error en búsqueda LDAP: ${searchErr.message}`);
+            this.logger.error(
+              `❌ Error en búsqueda LDAP: ${searchErr.message}`,
+            );
             reject(new Error(`Error al buscar usuario: ${searchErr.message}`));
             return;
           }
 
           let userData: AdUser | null = null;
-          
+
           res.on('searchEntry', (entry) => {
             const getAttribute = (attrName: string): string => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values?.[0] || '' : '';
             };
 
             const getAttributeArray = (attrName: string): string[] => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values || [] : [];
             };
 
             userData = {
               username: getAttribute('sAMAccountName'),
-              displayName: getAttribute('displayName') || getAttribute('givenName') || '',
+              displayName:
+                getAttribute('displayName') || getAttribute('givenName') || '',
               email: getAttribute('mail') || '',
               firstName: getAttribute('givenName') || '',
               lastName: getAttribute('sn') || '',
@@ -888,7 +1086,7 @@ export class AuthService implements OnModuleInit {
               whenChanged: getAttribute('whenChanged') || '',
               objectGUID: getAttribute('objectGUID') || '',
               dn: entry.dn,
-              groups: getAttributeArray('memberOf').map(group => {
+              groups: getAttributeArray('memberOf').map((group) => {
                 const cnMatch = group.match(/CN=([^,]+)/);
                 return cnMatch ? cnMatch[1] : group;
               }),
@@ -913,8 +1111,12 @@ export class AuthService implements OnModuleInit {
         });
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
-      if (message.includes('ECONNRESET') || message.includes('Client LDAP no disponible')) {
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
+      if (
+        message.includes('ECONNRESET') ||
+        message.includes('Client LDAP no disponible')
+      ) {
         this.logger.warn('⚠️ Error de conexión, reintentando...');
         this.initializeLdapClient();
         return this.getAdUser(username);
@@ -928,7 +1130,7 @@ export class AuthService implements OnModuleInit {
       await this.ensureConnection();
 
       this.logger.log('🔍 Obteniendo grupos de AD');
-      
+
       const baseDN = this.configService.get<string>('LDAP_BASE_DN');
 
       if (!baseDN) {
@@ -946,7 +1148,7 @@ export class AuthService implements OnModuleInit {
 
       return new Promise((resolve, reject) => {
         const client = this.getLdapClient();
-        
+
         const opts: ldap.SearchOptions = {
           filter: filter,
           scope: 'sub',
@@ -957,21 +1159,23 @@ export class AuthService implements OnModuleInit {
 
         client.search(baseDN, opts, (searchErr, res) => {
           if (searchErr) {
-            this.logger.error(`❌ Error en búsqueda LDAP: ${searchErr.message}`);
+            this.logger.error(
+              `❌ Error en búsqueda LDAP: ${searchErr.message}`,
+            );
             reject(new Error(`Error al buscar grupos: ${searchErr.message}`));
             return;
           }
 
           const groups: AdGroup[] = [];
-          
+
           res.on('searchEntry', (entry) => {
             const getAttribute = (attrName: string): string => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values?.[0] || '' : '';
             };
 
             const getAttributeArray = (attrName: string): string[] => {
-              const attr = entry.attributes.find(a => a.type === attrName);
+              const attr = entry.attributes.find((a) => a.type === attrName);
               return attr ? (attr as any).values || [] : [];
             };
 
@@ -996,8 +1200,12 @@ export class AuthService implements OnModuleInit {
         });
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
-      if (message.includes('ECONNRESET') || message.includes('Client LDAP no disponible')) {
+      const message =
+        error instanceof Error ? error.message : 'Error desconocido';
+      if (
+        message.includes('ECONNRESET') ||
+        message.includes('Client LDAP no disponible')
+      ) {
         this.logger.warn('⚠️ Error de conexión, reintentando...');
         this.initializeLdapClient();
         return this.getAdGroups(options);
@@ -1005,7 +1213,6 @@ export class AuthService implements OnModuleInit {
       throw error;
     }
   }
-  
 
   /**
    * Buscar un usuario específico en AD por username
@@ -1013,7 +1220,7 @@ export class AuthService implements OnModuleInit {
    */
   async getAdUserByUsername(username: string): Promise<AdUser | null> {
     this.logger.log(`🔍 Buscando usuario por username exacto: ${username}`);
-    
+
     const baseDN = this.configService.get<string>('LDAP_BASE_DN');
 
     if (!baseDN) {
@@ -1023,15 +1230,28 @@ export class AuthService implements OnModuleInit {
 
     return new Promise((resolve, reject) => {
       const client = this.getLdapClient();
-      
+
       const opts: ldap.SearchOptions = {
         filter: `(&(objectCategory=person)(objectClass=user)(sAMAccountName=${username}))`,
         scope: 'sub',
         attributes: [
-          'sAMAccountName', 'displayName', 'mail', 'givenName', 'sn', 
-          'title', 'department', 'telephoneNumber', 'mobile', 'company', 
-          'manager', 'memberOf', 'description', 'whenCreated', 'whenChanged', 
-          'objectGUID', 'employeeNumber'
+          'sAMAccountName',
+          'displayName',
+          'mail',
+          'givenName',
+          'sn',
+          'title',
+          'department',
+          'telephoneNumber',
+          'mobile',
+          'company',
+          'manager',
+          'memberOf',
+          'description',
+          'whenCreated',
+          'whenChanged',
+          'objectGUID',
+          'employeeNumber',
         ],
         sizeLimit: 1,
       };
@@ -1044,23 +1264,24 @@ export class AuthService implements OnModuleInit {
         }
 
         let userData: AdUser | null = null;
-        
+
         res.on('searchEntry', (entry) => {
           this.logger.log(`📄 Usuario encontrado: ${entry.dn}`);
-          
+
           const getAttribute = (attrName: string): string => {
-            const attr = entry.attributes.find(a => a.type === attrName);
+            const attr = entry.attributes.find((a) => a.type === attrName);
             return attr ? (attr as any).values?.[0] || '' : '';
           };
 
           const getAttributeArray = (attrName: string): string[] => {
-            const attr = entry.attributes.find(a => a.type === attrName);
+            const attr = entry.attributes.find((a) => a.type === attrName);
             return attr ? (attr as any).values || [] : [];
           };
 
           userData = {
             username: getAttribute('sAMAccountName'),
-            displayName: getAttribute('displayName') || getAttribute('givenName') || '',
+            displayName:
+              getAttribute('displayName') || getAttribute('givenName') || '',
             email: getAttribute('mail') || '',
             firstName: getAttribute('givenName') || '',
             lastName: getAttribute('sn') || '',
@@ -1076,7 +1297,7 @@ export class AuthService implements OnModuleInit {
             objectGUID: getAttribute('objectGUID') || '',
             //employeeNumber: getAttribute('employeeNumber') || '',
             dn: entry.dn,
-            groups: getAttributeArray('memberOf').map(group => {
+            groups: getAttributeArray('memberOf').map((group) => {
               const cnMatch = group.match(/CN=([^,]+)/);
               return cnMatch ? cnMatch[1] : group;
             }),
@@ -1108,7 +1329,7 @@ export class AuthService implements OnModuleInit {
    */
   async getAdUserByPhone(phone: string): Promise<AdUser | null> {
     this.logger.log(`🔍 Buscando usuario por teléfono: ${phone}`);
-    
+
     const baseDN = this.configService.get<string>('LDAP_BASE_DN');
 
     if (!baseDN) {
@@ -1121,15 +1342,28 @@ export class AuthService implements OnModuleInit {
 
     return new Promise((resolve, reject) => {
       const client = this.getLdapClient();
-      
+
       const opts: ldap.SearchOptions = {
         filter: filter,
         scope: 'sub',
         attributes: [
-          'sAMAccountName', 'displayName', 'mail', 'givenName', 'sn', 
-          'title', 'department', 'telephoneNumber', 'mobile', 'company', 
-          'manager', 'memberOf', 'description', 'whenCreated', 'whenChanged', 
-          'objectGUID', 'employeeNumber'
+          'sAMAccountName',
+          'displayName',
+          'mail',
+          'givenName',
+          'sn',
+          'title',
+          'department',
+          'telephoneNumber',
+          'mobile',
+          'company',
+          'manager',
+          'memberOf',
+          'description',
+          'whenCreated',
+          'whenChanged',
+          'objectGUID',
+          'employeeNumber',
         ],
         sizeLimit: 1,
       };
@@ -1142,23 +1376,24 @@ export class AuthService implements OnModuleInit {
         }
 
         let userData: AdUser | null = null;
-        
+
         res.on('searchEntry', (entry) => {
           this.logger.log(`📄 Usuario encontrado por teléfono: ${entry.dn}`);
-          
+
           const getAttribute = (attrName: string): string => {
-            const attr = entry.attributes.find(a => a.type === attrName);
+            const attr = entry.attributes.find((a) => a.type === attrName);
             return attr ? (attr as any).values?.[0] || '' : '';
           };
 
           const getAttributeArray = (attrName: string): string[] => {
-            const attr = entry.attributes.find(a => a.type === attrName);
+            const attr = entry.attributes.find((a) => a.type === attrName);
             return attr ? (attr as any).values || [] : [];
           };
 
           userData = {
             username: getAttribute('sAMAccountName'),
-            displayName: getAttribute('displayName') || getAttribute('givenName') || '',
+            displayName:
+              getAttribute('displayName') || getAttribute('givenName') || '',
             email: getAttribute('mail') || '',
             firstName: getAttribute('givenName') || '',
             lastName: getAttribute('sn') || '',
@@ -1174,7 +1409,7 @@ export class AuthService implements OnModuleInit {
             objectGUID: getAttribute('objectGUID') || '',
             //employeeNumber: getAttribute('employeeNumber') || '',
             dn: entry.dn,
-            groups: getAttributeArray('memberOf').map(group => {
+            groups: getAttributeArray('memberOf').map((group) => {
               const cnMatch = group.match(/CN=([^,]+)/);
               return cnMatch ? cnMatch[1] : group;
             }),
@@ -1189,14 +1424,18 @@ export class AuthService implements OnModuleInit {
 
         res.on('end', () => {
           if (userData) {
-            this.logger.log(`✅ Usuario encontrado por teléfono: ${userData.username}`);
+            this.logger.log(
+              `✅ Usuario encontrado por teléfono: ${userData.username}`,
+            );
             resolve(userData);
           } else {
-            this.logger.warn(`⚠️ No se encontró usuario con teléfono: ${phone}`);
+            this.logger.warn(
+              `⚠️ No se encontró usuario con teléfono: ${phone}`,
+            );
             resolve(null);
           }
         });
       });
     });
-  }  
+  }
 }
