@@ -15,8 +15,8 @@ export class SeedArancelGeneral1794578768882 implements MigrationInterface {
         _user_created
       )
       SELECT
-        'ca273a01-69c6-494f-a2f4-3bb5fde8ce70'::uuid,
-        cuentas.cuenta_destino_id,
+        dependencia.id,
+        cuentas.id,
         seed.nro_arancel_gral,
         seed.descripcion,
         'ACTIVO',
@@ -62,24 +62,42 @@ export class SeedArancelGeneral1794578768882 implements MigrationInterface {
           ('42000001', 'SEDEGES-EL ALTO', 6),
           ('21000100', 'INST. NAL. DE MEDICINA NUCLEAR', 3)
       ) AS seed(nro_arancel_gral, descripcion, id_cuenta_antigua)
+
       JOIN (
         VALUES
-          (1, '24422a10-13e5-4ae2-a0e4-66f7f62efabb'::uuid),
-          (2, '0535f2bd-e21a-4d18-b0fe-56c5640ca119'::uuid),
-          (3, 'b50b284f-cf60-4e01-8553-3b8c8d63ee0e'::uuid),
-          (4, 'c1b94c5d-2196-4b26-8663-6d17ab70e565'::uuid),
-          (5, '3093e497-c000-423c-8c91-b68a83def6c5'::uuid),
-          (6, '8e083fd6-13b7-487a-80ba-8cace99e7774'::uuid),
-          (7, '3fb188b0-50b9-45b1-be91-abdebb956f45'::uuid),
-          (8, 'b7b916e9-e2da-4c0c-ba38-629685ad9ec6'::uuid)
-      ) AS cuentas(id_cuenta_antigua, cuenta_destino_id)
-        ON cuentas.id_cuenta_antigua = seed.id_cuenta_antigua
+          (1, 'BANCO UNION', '1-4707200'),
+          (2, 'BANCO UNION', '1-4707284'),
+          (3, 'BANCO UNION', '1-4707242'),
+          (4, 'BANCO UNION', '1-4707193'),
+          (5, 'BANCO UNION', '4030003706'),
+          (6, 'BANCO UNION', '1-4707250'),
+          (7, 'NN', 'S/C'),
+          (8, 'BANCO UNION', '1-4696396')
+      ) AS mapa_cuentas(id_cuenta_antigua, banco_nombre, nro_cuenta)
+        ON mapa_cuentas.id_cuenta_antigua = seed.id_cuenta_antigua
+
+      JOIN catalogo.banco banco
+        ON banco.nombre = mapa_cuentas.banco_nombre
+
+      JOIN catalogo.cuenta_bancaria cuentas
+        ON cuentas.banco_id = banco.id
+        AND cuentas.nro_cuenta = mapa_cuentas.nro_cuenta
+        AND cuentas._deleted_at IS NULL
+
+      CROSS JOIN (
+        SELECT id
+        FROM catalogo.dependencia
+        WHERE codigo = 'SEDES'
+          AND _deleted_at IS NULL
+      ) AS dependencia
+
       CROSS JOIN (
         SELECT id
         FROM seguridad.usuario
         WHERE username = 'alvaro.choque'
           AND deleted_at IS NULL
       ) AS actor
+
       ON CONFLICT (nro_arancel_gral) DO UPDATE SET
         dependencia_id = EXCLUDED.dependencia_id,
         cuenta_destino_id = EXCLUDED.cuenta_destino_id,

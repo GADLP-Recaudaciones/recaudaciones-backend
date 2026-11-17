@@ -5,7 +5,29 @@ export class SeedUnidadesOrganizacionales1794920000000 implements MigrationInter
     // Usuario responsable de crear los registros.
     // Debe existir previamente en seguridad.usuario.
 
-    const usuarioId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+    const resultado: unknown = await queryRunner.query(
+      `
+  SELECT id
+  FROM seguridad.usuario
+  WHERE username = $1
+    AND deleted_at IS NULL
+  `,
+      ['missael.apaza'],
+    );
+
+    if (!Array.isArray(resultado)) {
+      throw new Error('Resultado inesperado al buscar el usuario');
+    }
+
+    const usuarios = resultado as { id: string }[];
+
+    if (usuarios.length !== 1) {
+      throw new Error(
+        'No se encontró exactamente un usuario activo con username missael.apaza',
+      );
+    }
+
+    const usuarioId = usuarios[0].id;
 
     // 1. Insertar las unidades organizacionales.
     // Los códigos corresponden a las siglas originales.

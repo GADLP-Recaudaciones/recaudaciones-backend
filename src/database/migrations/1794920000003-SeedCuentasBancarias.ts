@@ -2,17 +2,77 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Usuario responsable de crear los registros.
-    // Debe existir previamente en seguridad.usuario.
-    const usuarioId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
+    // Función para recuperar un ID sin utilizar UUID fijos.
+    const obtenerId = async (
+      sql: string,
+      parametros: string[],
+      descripcion: string,
+    ): Promise<string> => {
+      const resultado: unknown = await queryRunner.query(sql, parametros);
 
-    // Identificadores de bancos y dependencias existentes.
-    const bancoUnionId = 'def56c10-a177-4905-b402-ad782066d9a3';
-    const bancoNnId = 'af6d0e0a-de43-45b3-9960-f66e7a256a22';
+      if (!Array.isArray(resultado)) {
+        throw new Error(`Resultado inesperado al buscar ${descripcion}`);
+      }
 
-    const dependenciaSedesId = 'ca273a01-69c6-494f-a2f4-3bb5fde8ce70';
+      const registros = resultado as { id: string }[];
 
-    // Insertar las cuentas bancarias.
+      if (registros.length !== 1) {
+        throw new Error(
+          `Se esperaba exactamente un registro para ${descripcion}, encontrados: ${registros.length}`,
+        );
+      }
+
+      return registros[0].id;
+    };
+
+    // 1. Recuperar usuario responsable.
+    const usuarioId = await obtenerId(
+      `
+      SELECT id
+      FROM seguridad.usuario
+      WHERE username = $1
+        AND deleted_at IS NULL
+      `,
+      ['missael.apaza'],
+      'usuario missael.apaza',
+    );
+
+    // 2. Recuperar bancos por nombre.
+    const bancoUnionId = await obtenerId(
+      `
+      SELECT id
+      FROM catalogo.banco
+      WHERE UPPER(TRIM(nombre)) = 'BANCO UNION'
+        AND _deleted_at IS NULL
+      `,
+      [],
+      'BANCO UNION',
+    );
+
+    const bancoNnId = await obtenerId(
+      `
+      SELECT id
+      FROM catalogo.banco
+      WHERE UPPER(TRIM(nombre)) = 'NN'
+        AND _deleted_at IS NULL
+      `,
+      [],
+      'banco NN',
+    );
+
+    // 3. Recuperar dependencia SEDES por código.
+    const dependenciaSedesId = await obtenerId(
+      `
+      SELECT id
+      FROM catalogo.dependencia
+      WHERE codigo = $1
+        AND _deleted_at IS NULL
+      `,
+      ['SEDES'],
+      'dependencia SEDES',
+    );
+
+    // 4. Insertar cuentas bancarias.
     await queryRunner.query(
       `
       INSERT INTO catalogo.cuenta_bancaria (
