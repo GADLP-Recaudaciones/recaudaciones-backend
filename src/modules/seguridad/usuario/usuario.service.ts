@@ -36,6 +36,7 @@ import {
   UsuarioMessageResponse,
   UsuarioResponse,
 } from './interfaces/usuario-response.interface';
+import { UnidadOrganizacionalService } from '../unidad-organizacional/unidad-organizacional.service';
 
 @Injectable()
 export class UsuarioService {
@@ -44,6 +45,7 @@ export class UsuarioService {
   constructor(
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
+    private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
   ) {}
 
   /**
@@ -62,9 +64,13 @@ export class UsuarioService {
         'El nombre de usuario o correo electrónico ya se encuentra registrado',
       );
     }
+    const unidad = await this.unidadOrganizacionalService.validarUnidadActiva(
+      dto.unidad_organizacional_id,
+    );
 
     const usuario = this.usuarioRepository.create({
       ...dto,
+      unidad_organizacional: unidad,
       usuario_creador: { id: idUsuario },
     });
 

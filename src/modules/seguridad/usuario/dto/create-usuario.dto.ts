@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 /**
  * Módulo: Seguridad - Usuario
@@ -57,4 +64,14 @@ export class CreateUsuarioDto {
   @IsString()
   @MaxLength(20)
   celular?: string | null;
+
+  /** Unidad organizacional a la que pertenece el usuario. */
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsNotEmpty()
+  @IsUUID('4', {
+    message: 'La unidad organizacional debe ser un UUID válido',
+  })
+  unidad_organizacional_id!: string;
 }

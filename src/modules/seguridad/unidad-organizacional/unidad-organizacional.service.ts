@@ -11,6 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 
 import {
   FindOptionsWhere,
+  ILike,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -173,6 +174,7 @@ export class UnidadOrganizacionalService {
       startDate,
       endDate,
       status,
+      search,
     } = query;
 
     // Validar rango de fechas.
@@ -199,26 +201,42 @@ export class UnidadOrganizacionalService {
       );
     }
 
-    // Construir filtros.
-    const where: FindOptionsWhere<UnidadOrganizacional> = {
+    // Construir filtros base.
+    const whereBase: FindOptionsWhere<UnidadOrganizacional> = {
       deletedAt: IsNull(),
     };
 
     // Filtro por estado.
     if (status && status !== 'TODOS') {
-      where.estado = status;
+      whereBase.estado = status;
     } else if (!status) {
-      where.estado = 'ACTIVO';
+      whereBase.estado = 'ACTIVO';
     }
 
     // Filtro por fechas.
     if (startDate) {
-      where.createdAt = MoreThanOrEqual(new Date(startDate));
+      whereBase.createdAt = MoreThanOrEqual(new Date(startDate));
     }
 
     if (endDate) {
-      where.createdAt = LessThanOrEqual(new Date(`${endDate}T23:59:59.999`));
+      whereBase.createdAt = LessThanOrEqual(
+        new Date(`${endDate}T23:59:59.999`),
+      );
     }
+
+    // Filtro de búsqueda por código o nombre.
+    const where: FindOptionsWhere<UnidadOrganizacional>[] = search?.trim()
+      ? [
+          {
+            ...whereBase,
+            codigo: ILike(`%${search.trim()}%`),
+          },
+          {
+            ...whereBase,
+            nombre: ILike(`%${search.trim()}%`),
+          },
+        ]
+      : [whereBase];
 
     // Paginación.
     const skip = (page - 1) * limit;
@@ -449,13 +467,6 @@ export class UnidadOrganizacionalService {
         } correctamente.`,
       };
     } catch (error) {
-      if (
-        error instanceof BadRequestException ||
-        error instanceof NotFoundException
-      ) {
-        throw error;
-      }
-
       this.logger.error(
         'Error al cambiar el estado de la unidad organizacional',
         error instanceof Error ? error.stack : String(error),
@@ -465,5 +476,64 @@ export class UnidadOrganizacionalService {
         'Ocurrió un error al cambiar el estado de la unidad organizacional.',
       );
     }
+  }
+  /**
+   *
+   *
+   * Servicio para obtener el la unidad organizacional de usuario
+   */
+  async buscarPorUsuario(idUsuario: string): Promise<UnidadOrganizacional> {
+    try {
+      const unidad = await this.unidadRepository.findOne({
+        where: {
+          usuarios: {
+            id: idUsuario,
+          },
+          deletedAt: IsNull(),
+        },
+        relations: {
+          unidad_superior: true,
+          usuarios: true,
+        },
+      });
+
+      if (!unidad) {
+        throw new NotFoundException(
+          'El usuario no pertenece a ninguna unidad organizacional.',
+        );
+      }
+
+      return unidad;
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      this.logger.error(
+        `Error al buscar la unidad organizacional del usuario: ${idUsuario}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Ocurrió un error al buscar la unidad organizacional del usuario.',
+      );
+    }
+  }
+
+  async validarUnidadActiva(id: string): Promise<UnidadOrganizacional> {
+    const unidad = await this.unidadRepository.findOne({
+      where: {
+        id,
+        estado: 'ACTIVO',
+      },
+    });
+
+    if (!unidad) {
+      throw new NotFoundException(
+        'La unidad organizacional no existe o no está activa',
+      );
+    }
+
+    return unidad;
   }
 }

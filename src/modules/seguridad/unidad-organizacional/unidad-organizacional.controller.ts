@@ -23,6 +23,7 @@ import { CreateUnidadOrganizacionalDto } from './dto/create-unidad-organizaciona
 import { UpdateUnidadOrganizacionalDto } from './dto/update-unidad-organizacional.dto';
 import { QueryUnidadOrganizacionalDto } from './dto/query-unidad-organizacional.dto';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { UnidadOrganizacional } from './entities/unidad-organizacional.entity';
 
 @ApiTags('Seguridad /  Unidad organizacional')
 @ApiBearerAuth('JWT')
@@ -92,6 +93,45 @@ export class UnidadOrganizacionalController {
   })
   buscarPorId(@Param('id') id: string) {
     return this.unidadOrganizacionalService.buscarPorId(id);
+  }
+
+  /**
+   * Obtiene la unidad organizacional a la que pertenece un usuario.
+   */
+  @Get('usuario/:idUsuario')
+  @ApiOperation({
+    summary: 'Consultar unidad organizacional por usuario',
+    description:
+      'Obtiene la unidad organizacional a la que pertenece un usuario mediante su identificador UUID. Incluye información de la unidad organizacional superior.',
+  })
+  @ApiParam({
+    name: 'idUsuario',
+    description: 'Identificador UUID del usuario.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    required: true,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Unidad organizacional del usuario encontrada correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado. Se requiere un token JWT válido.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'El usuario no pertenece a ninguna unidad organizacional o la unidad no fue encontrada.',
+  })
+  @ApiResponse({
+    status: 500,
+    description:
+      'Ocurrió un error interno al consultar la unidad organizacional del usuario.',
+  })
+  buscarPorUsuario(
+    @Param('idUsuario') idUsuario: string,
+  ): Promise<UnidadOrganizacional> {
+    return this.unidadOrganizacionalService.buscarPorUsuario(idUsuario);
   }
 
   @Patch(':id')

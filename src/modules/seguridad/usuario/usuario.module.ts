@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Usuario } from './entities/usuario.entity';
 import { UsuarioController } from './usuario.controller';
 import { UsuarioService } from './usuario.service';
+import { UnidadOrganizacionalModule } from '../unidad-organizacional/unidad-organizacional.module';
 
 /**
  * Módulo: Seguridad / Usuario
@@ -17,7 +18,7 @@ import { UsuarioService } from './usuario.service';
  * Autor: Oscar Canchari
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Usuario])],
+  imports: [TypeOrmModule.forFeature([Usuario]), UnidadOrganizacionalModule],
   controllers: [UsuarioController],
   providers: [UsuarioService],
   exports: [UsuarioService],
