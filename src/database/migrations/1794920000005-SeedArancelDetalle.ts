@@ -566,5 +566,9 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
       [usuarioId],
     );
   }
-
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+    DELETE FROM arancel.arancel_detalle;
+  `);
+  }
 }
