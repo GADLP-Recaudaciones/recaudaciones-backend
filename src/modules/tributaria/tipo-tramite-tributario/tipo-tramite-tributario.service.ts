@@ -33,7 +33,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
  * Descripción:
  * Lógica de negocio para gestionar tipos de trámite tributario.
  *
- * Desarrollado por: [Tu nombre] - Fecha: 2026-11-15
+ * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 @Injectable()
 export class TipoTramiteTributarioService {
