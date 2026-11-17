@@ -51,7 +51,10 @@ export class SeedSecurityData1794578768881 implements MigrationInterface {
           ('Roles', 'ROLES', 'Roles funcionales y asignación de permisos.', '/seguridad/roles'),
           ('Módulos', 'MODULOS', 'Catálogo de módulos y rutas de navegación.', '/seguridad/modulos'),
           ('Permisos', 'PERMISOS', 'Catálogo de acciones autorizables.', '/seguridad/permisos'),
-          ('Sesiones', 'SESIONES', 'Historial de accesos del usuario autenticado.', '/seguridad/sesiones')
+          ('Sesiones', 'SESIONES', 'Historial de accesos del usuario autenticado.', '/seguridad/sesiones'),
+          ('Unidades Organizacionales', 'UNIDADES_ORGANIZACIONALES',
+ 'Administración de unidades organizacionales de la institución.',
+ '/seguridad/unidades-organizacionales')
       ) AS seed(nombre, codigo, descripcion, ruta)
       CROSS JOIN (
         SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND deleted_at IS NULL
@@ -92,7 +95,12 @@ export class SeedSecurityData1794578768881 implements MigrationInterface {
           ('PERMISO_EDITAR', 'Editar permisos.'),
           ('PERMISO_ESTADO', 'Activar o desactivar permisos.'),
           ('SESION_VER', 'Consultar el historial de sesiones propias.'),
-          ('SESION_CERRAR', 'Cerrar sesiones propias.')
+          ('SESION_CERRAR', 'Cerrar sesiones propias.'),
+          ('UNIDAD_ORGANIZACIONAL_VER', 'Consultar el listado y detalle de unidades organizacionales.'),
+('UNIDAD_ORGANIZACIONAL_CREAR', 'Registrar unidades organizacionales.'),
+('UNIDAD_ORGANIZACIONAL_EDITAR', 'Editar los datos de una unidad organizacional.'),
+('UNIDAD_ORGANIZACIONAL_ESTADO', 'Activar o desactivar unidades organizacionales.'),
+('UNIDAD_ORGANIZACIONAL_ELIMINAR', 'Eliminar unidades organizacionales.')
       ) AS seed(codigo, descripcion)
       CROSS JOIN (
         SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND deleted_at IS NULL
@@ -135,7 +143,14 @@ export class SeedSecurityData1794578768881 implements MigrationInterface {
       FROM seguridad.rol r
       CROSS JOIN seguridad.usuario actor
       JOIN seguridad.modulo m
-        ON m.codigo IN ('USUARIOS', 'ROLES', 'MODULOS', 'PERMISOS', 'SESIONES')
+        ON m.codigo IN (
+          'USUARIOS',
+          'ROLES',
+          'MODULOS',
+          'PERMISOS',
+          'SESIONES',
+          'UNIDADES_ORGANIZACIONALES'
+        )
        AND m.deleted_at IS NULL
       JOIN seguridad.permiso p
         ON p.deleted_at IS NULL
@@ -145,6 +160,7 @@ export class SeedSecurityData1794578768881 implements MigrationInterface {
          OR (m.codigo = 'MODULOS' AND left(p.codigo, 7) = 'MODULO_')
          OR (m.codigo = 'PERMISOS' AND left(p.codigo, 8) = 'PERMISO_')
          OR (m.codigo = 'SESIONES' AND left(p.codigo, 7) = 'SESION_')
+         OR (  m.codigo = 'UNIDADES_ORGANIZACIONALES'  AND left(p.codigo, 23) = 'UNIDAD_ORGANIZACIONAL_')
        )
       WHERE r.codigo = 'ADMINISTRADOR'
         AND r._deleted_at IS NULL
