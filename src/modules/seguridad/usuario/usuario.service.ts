@@ -108,15 +108,22 @@ export class UsuarioService {
       limit = 10,
       sortBy = 'createdAt',
       sortOrder = 'DESC',
-      status,
+      status = 'ACTIVO',
       search,
     } = query;
 
+    // Validar paginación
+    const pagina = Math.max(1, Number(page) || 1);
+    const limite = Math.min(100, Math.max(1, Number(limit) || 10));
+
+    // Campos permitidos para ordenar
     const camposOrdenamiento: Record<string, keyof Usuario> = {
       createdAt: 'createdAt',
       username: 'username',
       email: 'email',
       nombres: 'nombres',
+      apellidoPaterno: 'apellidoPaterno',
+      apellidoMaterno: 'apellidoMaterno',
     };
 
     const campoOrdenamiento = camposOrdenamiento[sortBy];
@@ -127,68 +134,76 @@ export class UsuarioService {
       );
     }
 
-    // Filtros base
-    const where: FindOptionsWhere<Usuario> = {
-      deletedAt: IsNull(),
-    };
+    const orden: 'ASC' | 'DESC' =
+      String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-    // Filtro por estado
+    // Filtro por estado (sin excluir usuarios eliminados)
+    const condicionesBase: FindOptionsWhere<Usuario> = {};
+
     if (status && status !== 'TODOS') {
-      where.estado = status;
-    } else if (!status) {
-      where.estado = 'ACTIVO';
+      condicionesBase.estado = status;
     }
 
-    // Filtro de búsqueda
-    if (search) {
-      Object.assign(where, [
-        {
-          ...where,
-          username: ILike(`%${search}%`),
-        },
-        {
-          ...where,
-          email: ILike(`%${search}%`),
-        },
-        {
-          ...where,
-          nombres: ILike(`%${search}%`),
-        },
-        {
-          ...where,
-          ci: ILike(`%${search}%`),
-        },
-      ]);
+    // Filtro por búsqueda
+    let where: FindOptionsWhere<Usuario> | FindOptionsWhere<Usuario>[];
+
+    if (search?.trim()) {
+      const termino = `%${search.trim()}%`;
+
+      where = [
+        { ...condicionesBase, username: ILike(termino) },
+        { ...condicionesBase, email: ILike(termino) },
+        { ...condicionesBase, nombres: ILike(termino) },
+        { ...condicionesBase, apellidoPaterno: ILike(termino) },
+        { ...condicionesBase, apellidoMaterno: ILike(termino) },
+        { ...condicionesBase, ci: ILike(termino) },
+      ];
+    } else {
+      where = condicionesBase;
     }
 
-    // Consulta ORM
+    // Consulta
     const [registros, total] = await this.usuarioRepository.findAndCount({
       where,
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        unidad_organizacional: true,
       },
       order: {
-        [campoOrdenamiento]: sortOrder,
+        [campoOrdenamiento]: orden,
       },
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (pagina - 1) * limite,
+      take: limite,
     });
 
     // Mapear respuesta
-    const items = registros.map((registro) => mapearRespuesta(registro));
+    const items = registros.map((registro) => {
+      const unidad = registro.unidad_organizacional;
 
-    const totalPages = Math.ceil(total / limit);
+      return {
+        ...mapearRespuesta(registro),
+        unidadOrganizacional: unidad
+          ? {
+              id: unidad.id,
+              codigo: unidad.codigo,
+              nombre: unidad.nombre,
+            }
+          : null,
+      };
+    });
+
+    const totalPages = Math.ceil(total / limite);
 
     return {
       items,
       pagination: {
         total,
-        page,
-        limit,
+        page: pagina,
+        limit: limite,
         totalPages,
-        hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1,
+        hasNextPage: pagina < totalPages,
+        hasPreviousPage: pagina > 1,
       },
     };
   }
@@ -318,15 +333,14 @@ export class UsuarioService {
   /**
    * Cambia el estado de un usuario.
    */
+
   async cambiarEstado(
     id: string,
     idUsuario: string,
   ): Promise<UsuarioMessageResponse> {
     const usuario = await this.usuarioRepository.findOne({
-      where: {
-        id,
-        deletedAt: IsNull(),
-      },
+      where: { id },
+      withDeleted: true,
     });
 
     if (!usuario) {
@@ -351,7 +365,9 @@ export class UsuarioService {
       await this.usuarioRepository.save(usuario);
 
       return {
-        message: `Usuario ${nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente`,
+        message: `Usuario ${
+          nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
+        } correctamente`,
       };
     } catch (error: unknown) {
       this.logger.error(

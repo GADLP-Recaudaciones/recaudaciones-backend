@@ -48,6 +48,204 @@ export class Tramite {
   id!: string;
 
   /*
+   * Identificador del tipo de trámite.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'id_tipo_tramite',
+  })
+  tipo_tramite_id!: string;
+
+  /*
+   * Identificador del detalle arancelario.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'id_arancel_det',
+    nullable: true,
+  })
+  arancel_det_id!: string | null;
+
+  /*
+   * Identificador del solicitante persona natural.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'id_solicitante_natural',
+    nullable: true,
+  })
+  solicitante_natural_id!: string | null;
+
+  /*
+   * Identificador del solicitante persona jurídica.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'id_solicitante_juridica',
+    nullable: true,
+  })
+  solicitante_juridica_id!: string | null;
+
+  /*
+   * Identificador del trámite padre.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'id_tramite_padre',
+    nullable: true,
+  })
+  tramite_padre_id!: string | null;
+
+  /*
+   * Identificador del usuario creador.
+   */
+  @Column({
+    type: 'uuid',
+    name: '_user_created',
+  })
+  usuario_creador_id!: string;
+
+  /*
+   * Identificador del usuario actualizador.
+   */
+  @Column({
+    type: 'uuid',
+    name: '_user_update',
+    nullable: true,
+  })
+  usuario_actualizador_id!: string | null;
+
+  /*
+   * Identificador del usuario que realizó la baja lógica.
+   */
+  @Column({
+    type: 'uuid',
+    name: '_user_delete',
+    nullable: true,
+  })
+  usuario_eliminador_id!: string | null;
+
+  /*
+   * Relación con el catálogo de tipos de trámite.
+   */
+  @ManyToOne(() => TipoTramiteCatalogo, {
+    nullable: false,
+  })
+  @JoinColumn({
+    name: 'id_tipo_tramite',
+    referencedColumnName: 'id',
+  })
+  tipo_tramite!: TipoTramiteCatalogo;
+
+  /*
+   * Relación con el detalle arancelario.
+   *
+   * FK compuesta:
+   * id_arancel_det + id_tipo_tramite.
+   */
+  @ManyToOne(() => ArancelDetalle, {
+    nullable: true,
+  })
+  @JoinColumn([
+    {
+      name: 'id_arancel_det',
+      referencedColumnName: 'id',
+    },
+    {
+      name: 'id_tipo_tramite',
+      referencedColumnName: 'tipo_tramite_id',
+    },
+  ])
+  arancel_det!: ArancelDetalle | null;
+
+  /*
+   * Relación con la persona natural solicitante.
+   */
+  @ManyToOne(() => PersonaNatural, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'id_solicitante_natural',
+    referencedColumnName: 'id',
+  })
+  solicitante_natural!: PersonaNatural | null;
+
+  /*
+   * Relación con la persona jurídica solicitante.
+   */
+  @ManyToOne(() => PersonaJuridica, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'id_solicitante_juridica',
+    referencedColumnName: 'id',
+  })
+  solicitante_juridica!: PersonaJuridica | null;
+
+  /*
+   * Relación con el trámite padre.
+   */
+  @ManyToOne(() => Tramite, (tramite) => tramite.tramites_derivados, {
+    nullable: true,
+  })
+  @JoinColumn({
+    name: 'id_tramite_padre',
+    referencedColumnName: 'id',
+  })
+  tramite_padre!: Tramite | null;
+
+  /*
+   * Trámites derivados de este expediente.
+   */
+  @OneToMany(() => Tramite, (tramite) => tramite.tramite_padre)
+  tramites_derivados!: Tramite[];
+
+  /*
+   * Relación con el usuario creador.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_created',
+    referencedColumnName: 'id',
+  })
+  usuario_creador!: Usuario;
+
+  /*
+   * Relación con el usuario actualizador.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_update',
+    referencedColumnName: 'id',
+  })
+  usuario_actualizador!: Usuario | null;
+
+  /*
+   * Relación con el usuario que realizó la baja lógica.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_delete',
+    referencedColumnName: 'id',
+  })
+  usuario_eliminador!: Usuario | null;
+
+  // =====================================================
+  // 4. DATOS PROPIOS DEL TRÁMITE
+  // =====================================================
+
+  /*
    * Número anual del trámite.
    * Generado automáticamente mediante trigger.
    */
@@ -76,104 +274,6 @@ export class Tramite {
     name: 'correlativo',
   })
   correlativo!: number;
-
-  /*
-   * Identificador del tipo de trámite.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'id_tipo_tramite',
-  })
-  tipo_tramite_id!: string;
-
-  /*
-   * Relación con el catálogo de tipos de trámite.
-   */
-  @ManyToOne(() => TipoTramiteCatalogo, {
-    nullable: false,
-  })
-  @JoinColumn({
-    name: 'id_tipo_tramite',
-    referencedColumnName: 'id',
-  })
-  tipo_tramite!: TipoTramiteCatalogo;
-
-  /*
-   * Identificador del detalle arancelario.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'id_arancel_det',
-    nullable: true,
-  })
-  arancel_det_id!: string | null;
-
-  /*
-   * Relación con el detalle arancelario.
-   *
-   * FK compuesta:
-   * id_arancel_det + id_tipo_tramite.
-   */
-  @ManyToOne(() => ArancelDetalle, {
-    nullable: true,
-  })
-  @JoinColumn([
-    {
-      name: 'id_arancel_det',
-      referencedColumnName: 'id',
-    },
-    {
-      name: 'id_tipo_tramite',
-      referencedColumnName: 'tipo_tramite_id',
-    },
-  ])
-  arancel_det!: ArancelDetalle | null;
-
-  /*
-   * Identificador del solicitante persona natural.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'id_solicitante_natural',
-    nullable: true,
-  })
-  solicitante_natural_id!: string | null;
-
-  /*
-   * Relación con la persona natural solicitante.
-   */
-  @ManyToOne(() => PersonaNatural, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'id_solicitante_natural',
-    referencedColumnName: 'id',
-  })
-  solicitante_natural!: PersonaNatural | null;
-
-  /*
-   * Identificador del solicitante persona jurídica.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'id_solicitante_juridica',
-    nullable: true,
-  })
-  solicitante_juridica_id!: string | null;
-
-  /*
-   * Relación con la persona jurídica solicitante.
-   */
-  @ManyToOne(() => PersonaJuridica, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'id_solicitante_juridica',
-    referencedColumnName: 'id',
-  })
-  solicitante_juridica!: PersonaJuridica | null;
 
   /*
    * Código de identificación del solicitante.
@@ -258,33 +358,9 @@ export class Tramite {
   })
   observaciones!: string | null;
 
-  /*
-   * Identificador del trámite padre.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'id_tramite_padre',
-    nullable: true,
-  })
-  tramite_padre_id!: string | null;
-
-  /*
-   * Relación con el trámite padre.
-   */
-  @ManyToOne(() => Tramite, (tramite) => tramite.tramites_derivados, {
-    nullable: true,
-  })
-  @JoinColumn({
-    name: 'id_tramite_padre',
-    referencedColumnName: 'id',
-  })
-  tramite_padre!: Tramite | null;
-
-  /*
-   * Trámites derivados de este expediente.
-   */
-  @OneToMany(() => Tramite, (tramite) => tramite.tramite_padre)
-  tramites_derivados!: Tramite[];
+  // =====================================================
+  // 5. ESTADO DEL REGISTRO
+  // =====================================================
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
@@ -295,6 +371,10 @@ export class Tramite {
     default: 'ACTIVO',
   })
   estado!: string;
+
+  // =====================================================
+  // 6. AUDITORÍA
+  // =====================================================
 
   /*
    * Fecha y hora de creación.
@@ -328,72 +408,4 @@ export class Tramite {
     nullable: true,
   })
   deletedAt!: Date | null;
-
-  /*
-   * Identificador del usuario creador.
-   */
-  @Column({
-    type: 'uuid',
-    name: '_user_created',
-  })
-  usuario_creador_id!: string;
-
-  /*
-   * Relación con el usuario creador.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_created',
-    referencedColumnName: 'id',
-  })
-  usuario_creador!: Usuario;
-
-  /*
-   * Identificador del usuario actualizador.
-   */
-  @Column({
-    type: 'uuid',
-    name: '_user_update',
-    nullable: true,
-  })
-  usuario_actualizador_id!: string | null;
-
-  /*
-   * Relación con el usuario actualizador.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_update',
-    referencedColumnName: 'id',
-  })
-  usuario_actualizador!: Usuario | null;
-
-  /*
-   * Identificador del usuario que realizó la baja lógica.
-   */
-  @Column({
-    type: 'uuid',
-    name: '_user_delete',
-    nullable: true,
-  })
-  usuario_eliminador_id!: string | null;
-
-  /*
-   * Relación con el usuario que realizó la baja lógica.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_delete',
-    referencedColumnName: 'id',
-  })
-  usuario_eliminador!: Usuario | null;
 }

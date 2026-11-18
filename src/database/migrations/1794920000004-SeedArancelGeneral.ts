@@ -1,7 +1,62 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedArancelGeneral1794920000008 implements MigrationInterface {
+export class SeedArancelGeneral1794920000004 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1
+          FROM seguridad.usuario
+          WHERE username = 'alvaro.choque'
+            AND estado = 'ACTIVO'
+            AND deleted_at IS NULL
+        ) THEN
+          RAISE EXCEPTION
+            'No existe un usuario activo alvaro.choque para auditar SeedArancelGeneral.';
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1
+          FROM catalogo.dependencia
+          WHERE codigo = 'SEDES'
+            AND estado = 'ACTIVO'
+            AND _deleted_at IS NULL
+        ) THEN
+          RAISE EXCEPTION
+            'Falta la dependencia activa SEDES; ejecuta SeedDependencias primero.';
+        END IF;
+
+        IF EXISTS (
+          SELECT 1
+          FROM (
+            VALUES
+              ('BANCO UNION', '1-4707200'),
+              ('BANCO UNION', '1-4707284'),
+              ('BANCO UNION', '1-4707242'),
+              ('BANCO UNION', '1-4707193'),
+              ('BANCO UNION', '4030003706'),
+              ('BANCO UNION', '1-4707250'),
+              ('NN', 'S/C'),
+              ('BANCO UNION', '1-4696396')
+          ) AS requerida(banco_nombre, nro_cuenta)
+          LEFT JOIN catalogo.banco banco
+            ON UPPER(TRIM(banco.nombre)) = requerida.banco_nombre
+           AND banco.estado = 'ACTIVO'
+           AND banco._deleted_at IS NULL
+          LEFT JOIN catalogo.cuenta_bancaria cuenta
+            ON cuenta.banco_id = banco.id
+           AND cuenta.nro_cuenta = requerida.nro_cuenta
+           AND cuenta.estado = 'ACTIVO'
+           AND cuenta._deleted_at IS NULL
+          WHERE cuenta.id IS NULL
+        ) THEN
+          RAISE EXCEPTION
+            'Faltan bancos o cuentas activas requeridas; ejecuta SeedBancos y SeedCuentasBancarias primero.';
+        END IF;
+      END $$;
+    `);
+
     await queryRunner.query(`
       INSERT INTO arancel.arancel_general (
         dependencia_id,
@@ -78,16 +133,20 @@ export class SeedArancelGeneral1794920000008 implements MigrationInterface {
 
       JOIN catalogo.banco banco
         ON banco.nombre = mapa_cuentas.banco_nombre
+       AND banco.estado = 'ACTIVO'
+       AND banco._deleted_at IS NULL
 
       JOIN catalogo.cuenta_bancaria cuentas
         ON cuentas.banco_id = banco.id
         AND cuentas.nro_cuenta = mapa_cuentas.nro_cuenta
+        AND cuentas.estado = 'ACTIVO'
         AND cuentas._deleted_at IS NULL
 
       CROSS JOIN (
         SELECT id
         FROM catalogo.dependencia
         WHERE codigo = 'SEDES'
+          AND estado = 'ACTIVO'
           AND _deleted_at IS NULL
       ) AS dependencia
 
@@ -95,6 +154,7 @@ export class SeedArancelGeneral1794920000008 implements MigrationInterface {
         SELECT id
         FROM seguridad.usuario
         WHERE username = 'alvaro.choque'
+          AND estado = 'ACTIVO'
           AND deleted_at IS NULL
       ) AS actor
 

@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedBancos1794920000005 implements MigrationInterface {
+export class SeedBancos1794920000001 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Usuario responsable de crear los registros.
     // Debe existir previamente en seguridad.usuario.
@@ -9,6 +9,7 @@ export class SeedBancos1794920000005 implements MigrationInterface {
   SELECT id
   FROM seguridad.usuario
   WHERE username = $1
+    AND estado = 'ACTIVO'
     AND deleted_at IS NULL
   `,
       ['missael.apaza'],
@@ -22,7 +23,7 @@ export class SeedBancos1794920000005 implements MigrationInterface {
 
     if (usuarios.length !== 1) {
       throw new Error(
-        'No se encontró exactamente un usuario activo con username missael.apaza',
+        'No se encontró exactamente un usuario activo y no eliminado con username missael.apaza',
       );
     }
 

@@ -7,7 +7,8 @@
  * una entidad Usuario en su estructura de respuesta.
  *
  * Incluye los nombres de usuario de los responsables
- * de creación, actualización y eliminación lógica.
+ * de creación, actualización y eliminación lógica,
+ * además de la unidad organizacional.
  *
  * Desarrollado por: Missael Apaza - Fecha: 11/11/2026
  */
@@ -18,9 +19,8 @@ import { UsuarioResponse } from '../interfaces/usuario-response.interface';
 /**
  * Transforma una entidad Usuario en su estructura de respuesta.
  *
- * Obtiene los nombres de usuario de las relaciones de auditoría
- * cuando estas se encuentran disponibles.
- *
+ * Obtiene los datos de auditoría y unidad organizacional
+ * cuando las relaciones se encuentran disponibles.
  */
 export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
   return {
@@ -35,8 +35,20 @@ export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
     estado: usuario.estado,
     ultimo_acceso: usuario.ultimoAcceso,
 
+    // Unidad organizacional
+    unidad_organizacional: usuario.unidad_organizacional
+      ? {
+          id: usuario.unidad_organizacional.id,
+          codigo: usuario.unidad_organizacional.codigo,
+          nombre: usuario.unidad_organizacional.nombre,
+        }
+      : null,
+
+    // Responsables de auditoría
     responsable_creacion: usuario.usuario_creador?.username ?? null,
+
     responsable_actualizacion: usuario.usuario_actualizador?.username ?? null,
+
     responsable_eliminacion: usuario.usuario_eliminador?.username ?? null,
   };
 }

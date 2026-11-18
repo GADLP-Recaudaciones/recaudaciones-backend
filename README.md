@@ -73,6 +73,21 @@ También asigna `ADMINISTRADOR` a los tres usuarios. No crea sesiones de ejemplo
 la tabla de sesiones debe llenarse con accesos reales. La migración no configura
 contraseñas; la autenticación se realiza mediante LDAP.
 
+La migración `RepairSecurityUsers` repone esos usuarios si la migración inicial
+ya figura como aplicada pero no hay usuarios activos en la tabla. Luego
+`pnpm migration:run` continuará con las migraciones pendientes, incluido el seed
+de Aranceles.
+
+`SeedArancelGeneral` se ejecuta después de los seeds de bancos, dependencias y
+cuentas que necesita; `SeedArancelDetalle` se ejecuta después de los aranceles
+generales y tipos VUT. El seed de detalles valida esas referencias antes de
+insertar.
+
+Si `migration:show` indica que no hay pendientes, pero las tablas de seed están
+vacías, `RepairEmptySeedData` vuelve a ejecutar los seeds en orden. Solo se
+ejecuta si todas las tablas cubiertas están vacías; si encuentra datos, falla
+sin modificarlos.
+
 La migración `SeedCatalogosAranceles` agrega los módulos `CATALOGOS` y
 `ARANCELES`, sus permisos de consulta y gestión, y los asigna al rol
 `ADMINISTRADOR`. Es idempotente y requiere que la primera migración de seguridad
