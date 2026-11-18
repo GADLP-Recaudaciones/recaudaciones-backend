@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedArancelData1794578768882 implements MigrationInterface {
-  name = 'SeedArancelData1794578768882';
+export class SeedArancelData1794846000011 implements MigrationInterface {
+  name = 'SeedArancelData1794846000011';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     console.log('[SeedArancel] Iniciando migración...');

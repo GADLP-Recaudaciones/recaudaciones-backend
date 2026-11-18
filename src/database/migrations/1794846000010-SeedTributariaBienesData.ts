@@ -11,10 +11,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Idempotente: usa INSERT ... ON CONFLICT DO NOTHING.
  */
-export class SeedTributariaBienesData1794846000000
-  implements MigrationInterface
-{
-  name = 'SeedTributariaBienesData1794846000000';
+export class SeedTributariaBienesData1794846000010 implements MigrationInterface {
+  name = 'SeedTributariaBienesData1794846000010';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     console.log('[SeedTributariaBienes] Iniciando migración...');
