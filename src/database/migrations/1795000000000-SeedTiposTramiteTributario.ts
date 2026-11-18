@@ -4,6 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Migración: SeedRequisitosTributarios
  *
  * Registra:
+ * - Los tipos tributarios requeridos por los trámites sucesorios y de transferencia.
  * - Los subtipos USUCAPIÓN, CESIÓN DE ÁREA y OTROS PROCESOS.
  * - Los requisitos únicos en catalogo.requisito.
  * - Las asociaciones en tributaria.requisito_tributario.
@@ -33,12 +34,65 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     const userId = (usuariosResultado as { id: string }[])[0].id;
 
     // ---------------------------------------------------------------
-    // 1) Recuperar tipos de trámite
+    // 1) Crear o reactivar los tipos requeridos por este seed
+    // ---------------------------------------------------------------
+    const tiposSeed = [
+      ['ACEPTACION_HERENCIA', 'ACEPTACIÓN DE HERENCIA'],
+      ['DECLARATORIA_HEREDEROS', 'DECLARATORIA DE HEREDEROS'],
+      ['TESTAMENTO', 'TESTAMENTO'],
+      ['ANTICIPO_LEGITIMA', 'ANTICIPO DE LEGÍTIMA'],
+      ['USUCAPION', 'USUCAPIÓN'],
+      ['CESION_AREA', 'CESIÓN DE ÁREA'],
+      ['DIVISION_PARTICION', 'DIVISIÓN Y PARTICIÓN'],
+      ['OTROS_PROCESOS', 'OTROS PROCESOS'],
+    ];
+
+    for (const [codigo, nombre] of tiposSeed) {
+      await queryRunner.query(
+        `
+          INSERT INTO tributaria.tipo_tramite_tributario
+            (
+              codigo,
+              nombre,
+              grupo,
+              ocurrencia,
+              descripcion,
+              estado,
+              _created_at,
+              _updated_at,
+              _deleted_at,
+              _user_created,
+              _user_update,
+              _user_delete
+            )
+          VALUES ($1, $2, NULL, NULL, NULL, 'ACTIVO', now(), now(), NULL, $3, NULL, NULL)
+          ON CONFLICT (codigo) DO UPDATE SET
+            nombre = EXCLUDED.nombre,
+            estado = 'ACTIVO',
+            _deleted_at = NULL,
+            _updated_at = now(),
+            _user_update = EXCLUDED._user_created
+        `,
+        [codigo, nombre, userId],
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 2) Recuperar tipos de trámite
     // ---------------------------------------------------------------
     const tiposResultado: unknown = await queryRunner.query(`
       SELECT id, codigo
       FROM tributaria.tipo_tramite_tributario
-      WHERE codigo IN ('USUCAPION', 'CESION_AREA', 'OTROS_PROCESOS')
+      WHERE codigo IN (
+        'ACEPTACION_HERENCIA',
+        'DECLARATORIA_HEREDEROS',
+        'TESTAMENTO',
+        'ANTICIPO_LEGITIMA',
+        'USUCAPION',
+        'CESION_AREA',
+        'DIVISION_PARTICION',
+        'OTROS_PROCESOS'
+      )
         AND estado = 'ACTIVO'
         AND _deleted_at IS NULL
     `);
@@ -51,9 +105,74 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     const tipoMap = new Map(tipos.map((tipo) => [tipo.codigo, tipo.id]));
 
     // ---------------------------------------------------------------
-    // 2) Crear los tres subtipos acordados
+    // 3) Crear los subtipos requeridos por las asociaciones
     // ---------------------------------------------------------------
     const subtiposSeed = [
+      {
+        tipoCodigo: 'ACEPTACION_HERENCIA',
+        codigo: 'HERMANOS',
+        nombre: 'HERMANOS',
+      },
+      {
+        tipoCodigo: 'ACEPTACION_HERENCIA',
+        codigo: 'ASCENDIENTES_DESCENDIENTES',
+        nombre: 'ASCENDIENTES Y DESCENDIENTES',
+      },
+      {
+        tipoCodigo: 'ACEPTACION_HERENCIA',
+        codigo: 'COLATERALES',
+        nombre: 'COLATERALES',
+      },
+      {
+        tipoCodigo: 'ACEPTACION_HERENCIA',
+        codigo: 'CONYUGUES',
+        nombre: 'CÓNYUGES',
+      },
+      {
+        tipoCodigo: 'DECLARATORIA_HEREDEROS',
+        codigo: 'HERMANOS',
+        nombre: 'HERMANOS',
+      },
+      {
+        tipoCodigo: 'DECLARATORIA_HEREDEROS',
+        codigo: 'ASCENDIENTES_DESCENDIENTES',
+        nombre: 'ASCENDIENTES Y DESCENDIENTES',
+      },
+      {
+        tipoCodigo: 'DECLARATORIA_HEREDEROS',
+        codigo: 'COLATERALES',
+        nombre: 'COLATERALES',
+      },
+      {
+        tipoCodigo: 'DECLARATORIA_HEREDEROS',
+        codigo: 'CONYUGUES',
+        nombre: 'CÓNYUGES',
+      },
+      {
+        tipoCodigo: 'TESTAMENTO',
+        codigo: 'HERMANOS',
+        nombre: 'HERMANOS',
+      },
+      {
+        tipoCodigo: 'TESTAMENTO',
+        codigo: 'ASCENDIENTES_DESCENDIENTES',
+        nombre: 'ASCENDIENTES Y DESCENDIENTES',
+      },
+      {
+        tipoCodigo: 'TESTAMENTO',
+        codigo: 'COLATERALES',
+        nombre: 'COLATERALES',
+      },
+      {
+        tipoCodigo: 'TESTAMENTO',
+        codigo: 'CONYUGUES',
+        nombre: 'CÓNYUGES',
+      },
+      {
+        tipoCodigo: 'ANTICIPO_LEGITIMA',
+        codigo: 'ASCENDIENTES_DESCENDIENTES',
+        nombre: 'ASCENDIENTES Y DESCENDIENTES',
+      },
       {
         tipoCodigo: 'USUCAPION',
         codigo: 'USUCAPION',
@@ -68,6 +187,11 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
         tipoCodigo: 'OTROS_PROCESOS',
         codigo: 'OTROS_PROCESOS',
         nombre: 'OTROS PROCESOS',
+      },
+      {
+        tipoCodigo: 'DIVISION_PARTICION',
+        codigo: 'EX_CONYUGUES',
+        nombre: 'EX CÓNYUGES',
       },
     ];
 
@@ -97,7 +221,7 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     }
 
     // ---------------------------------------------------------------
-    // 3) Recuperar todos los subtipos que recibirán requisitos
+    // 4) Recuperar todos los subtipos que recibirán requisitos
     // ---------------------------------------------------------------
     const subtiposResultado: unknown = await queryRunner.query(`
       SELECT subtipo.id, subtipo.codigo, tipo.codigo AS tipo_codigo
@@ -138,7 +262,7 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     );
 
     // ---------------------------------------------------------------
-    // 4) Catálogo de requisitos únicos
+    // 5) Catálogo de requisitos únicos
     // ---------------------------------------------------------------
     const requisitosSeed = [
       {
@@ -369,7 +493,7 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     );
 
     // ---------------------------------------------------------------
-    // 5) Asociaciones subtipo-requisito
+    // 6) Asociaciones subtipo-requisito
     // ---------------------------------------------------------------
     const asociaciones: Array<{
       tipoCodigo: string;
@@ -486,7 +610,7 @@ export class SeedRequisitosTributarios1795100000000 implements MigrationInterfac
     ]);
 
     // ---------------------------------------------------------------
-    // 6) Insertar asociaciones
+    // 7) Insertar asociaciones
     // ---------------------------------------------------------------
     for (const [index, asociacion] of asociaciones.entries()) {
       const subtipoId = subtipoMap.get(
