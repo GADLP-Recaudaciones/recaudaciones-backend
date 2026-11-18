@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
+export class SeedCuentasBancarias1794920000007 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Función para recuperar un ID sin utilizar UUID fijos.
     const obtenerId = async (

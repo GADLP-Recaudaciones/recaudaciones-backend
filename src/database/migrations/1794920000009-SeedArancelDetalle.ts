@@ -14,7 +14,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *   un mensaje claro en vez de insertar datos incompletos o dejar filas fuera.
  * - Idempotente vía ON CONFLICT (nro_arancel_det) DO NOTHING.
  */
-export class SeedArancelDetalle1794920000005 implements MigrationInterface {
+export class SeedArancelDetalle1794920000009 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // ── 1. Usuario ──
     const resultado: unknown = await queryRunner.query(
@@ -95,29 +95,39 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
 
     // ── 3. Validación temprana ──
     const agRows = (await queryRunner.query(
-      `SELECT codigo FROM arancel.arancel_general WHERE codigo = ANY($1)`,
+      `
+  SELECT nro_arancel_gral
+  FROM arancel.arancel_general
+  WHERE nro_arancel_gral = ANY($1)
+    AND _deleted_at IS NULL
+  `,
       [AG_CODIGOS],
-    )) as { codigo: string }[];
-    const agEncontrados = new Set(agRows.map((r) => r.codigo));
+    )) as { nro_arancel_gral: string }[];
+
+    const agEncontrados = new Set(agRows.map((r) => r.nro_arancel_gral));
+
     const agFaltantes = AG_CODIGOS.filter((c) => !agEncontrados.has(c));
+
     if (agFaltantes.length > 0) {
       throw new Error(
-        `Faltan arancel_general.codigo en la BD: ${agFaltantes.join(', ')}`,
+        `Faltan arancel_general.nro_arancel_gral en la BD: ${agFaltantes.join(', ')}`,
       );
     }
 
     const ttRows = (await queryRunner.query(
-      `SELECT tipo FROM arancel.tipo_tramite_catalogo WHERE tipo = ANY($1)`,
+      `SELECT tipo_vut FROM arancel.tipo_tramite_catalogo WHERE tipo_vut = ANY($1)`,
       [TT_TIPOS],
-    )) as { tipo: string }[];
-    const ttEncontrados = new Set(ttRows.map((r) => r.tipo));
+    )) as { tipo_vut: string }[];
+
+    const ttEncontrados = new Set(ttRows.map((r) => r.tipo_vut));
+
     const ttFaltantes = TT_TIPOS.filter((t) => !ttEncontrados.has(t));
+
     if (ttFaltantes.length > 0) {
       throw new Error(
-        `Faltan tipo_tramite_catalogo.tipo en la BD: ${ttFaltantes.join(', ')}`,
+        `Faltan tipo_tramite_catalogo.tipo_vut en la BD: ${ttFaltantes.join(', ')}`,
       );
     }
-
     // ── 4. INSERT con IDs resueltos por JOIN ──
     await queryRunner.query(
       `
@@ -559,8 +569,8 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
           ('42000000','OTR','42000041','VENTA DE SERVICIOS', true,'ACTIVO')
         ) AS v(ag_codigo, tt_tipo, nro, descripcion, monto_variable, estado)
       ) AS seed
-      JOIN arancel.arancel_general      ag ON ag.codigo = seed.ag_codigo
-      JOIN arancel.tipo_tramite_catalogo tt ON tt.tipo   = seed.tt_tipo
+      JOIN arancel.arancel_general ag ON ag.nro_arancel_gral = seed.ag_codigo
+      JOIN arancel.tipo_tramite_catalogo tt ON tt.tipo_vut = seed.tt_tipo
       ON CONFLICT (nro_arancel_det) DO NOTHING
       `,
       [usuarioId],

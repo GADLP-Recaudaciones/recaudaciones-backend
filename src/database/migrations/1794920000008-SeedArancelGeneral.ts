@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedArancelGeneral1794578768882 implements MigrationInterface {
+export class SeedArancelGeneral1794920000008 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       INSERT INTO arancel.arancel_general (
@@ -42,7 +42,7 @@ export class SeedArancelGeneral1794578768882 implements MigrationInterface {
           ('21000130', 'CENTRO EPIDEMIOLOGICO DEPTAL', 4),
           ('24010000', 'P.D.L.A.', 1),
           ('40000000', 'SERVICIO DEPTAL DE SALUD LA PAZ', 4),
-          ('40000100', 'SERVICIO DEPTAL DE SALUD EL ALTO', 4),
+          ('40000001', 'SERVICIO DEPTAL DE SALUD EL ALTO', 4),
           ('41000010', 'SERVICIO DEPTAL DE EDUCACION', 5),
           ('42000020', 'IRI', 6),
           ('42000030', 'IDAI', 6),

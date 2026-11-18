@@ -15,7 +15,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Desarrollado por: Missael Apaza - Fecha: 17/11/2026
  */
-export class SeedTipoTramiteCatalogo1794600000000 implements MigrationInterface {
+export class SeedTipoTramiteCatalogo1794920000001 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     /*
      * Actor por defecto para auditoría.

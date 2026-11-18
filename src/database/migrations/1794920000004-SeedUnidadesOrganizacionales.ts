@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedUnidadesOrganizacionales1794920000000 implements MigrationInterface {
+export class SeedUnidadesOrganizacionales1794920000004 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Usuario responsable de crear los registros.
     // Debe existir previamente en seguridad.usuario.

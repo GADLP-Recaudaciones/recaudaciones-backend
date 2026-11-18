@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SeedBancos1794920000001 implements MigrationInterface {
+export class SeedBancos1794920000005 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Usuario responsable de crear los registros.
     // Debe existir previamente en seguridad.usuario.
@@ -41,7 +41,7 @@ export class SeedBancos1794920000001 implements MigrationInterface {
         _user_delete
       )
       VALUES
-        ('UNION', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL),
+        ('BANCO UNION', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL),
         ('NN', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL)
 
       ON CONFLICT (nombre) DO UPDATE SET
