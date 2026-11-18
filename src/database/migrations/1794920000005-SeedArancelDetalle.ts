@@ -8,8 +8,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * REGLAS:
  * - arancel_detalle.id → lo genera la BD con gen_random_uuid() (NUNCA hardcodeado).
- * - arancel_general_id → se resuelve por JOIN contra arancel.arancel_general.codigo.
- * - tipo_tramite_id   → se resuelve por JOIN contra arancel.tipo_tramite_catalogo.tipo.
+ * - arancel_general_id → se resuelve por JOIN contra arancel_general.nro_arancel_gral.
+ * - tipo_tramite_id   → se resuelve por JOIN contra tipo_tramite_catalogo.tipo_vut.
  * - Validación temprana: si falta alguna clave de negocio, la migración falla con
  *   un mensaje claro en vez de insertar datos incompletos o dejar filas fuera.
  * - Idempotente vía ON CONFLICT (nro_arancel_det) DO NOTHING.
@@ -18,7 +18,8 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // ── 1. Usuario ──
     const resultado: unknown = await queryRunner.query(
-      `SELECT id FROM seguridad.usuario WHERE username = $1 AND deleted_at IS NULL`,
+      `SELECT id FROM seguridad.usuario
+       WHERE username = $1 AND estado = 'ACTIVO' AND deleted_at IS NULL`,
       ['missael.apaza'],
     );
     if (!Array.isArray(resultado))
@@ -26,7 +27,7 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
     const usuarios = resultado as { id: string }[];
     if (usuarios.length !== 1) {
       throw new Error(
-        'No se encontró exactamente un usuario activo con username missael.apaza',
+        'No se encontró exactamente un usuario activo y no eliminado con username missael.apaza',
       );
     }
     const usuarioId = usuarios[0].id;
@@ -60,7 +61,6 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
       '21000130',
       '24010000',
       '40000000',
-      '40000001',
       '40000011',
       // EDUCACION
       '41000010',
@@ -95,26 +95,30 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
 
     // ── 3. Validación temprana ──
     const agRows = (await queryRunner.query(
-      `SELECT codigo FROM arancel.arancel_general WHERE codigo = ANY($1)`,
+      `SELECT nro_arancel_gral FROM arancel.arancel_general
+       WHERE nro_arancel_gral = ANY($1)
+         AND estado = 'ACTIVO' AND _deleted_at IS NULL`,
       [AG_CODIGOS],
-    )) as { codigo: string }[];
-    const agEncontrados = new Set(agRows.map((r) => r.codigo));
+    )) as { nro_arancel_gral: string }[];
+    const agEncontrados = new Set(agRows.map((r) => r.nro_arancel_gral));
     const agFaltantes = AG_CODIGOS.filter((c) => !agEncontrados.has(c));
     if (agFaltantes.length > 0) {
       throw new Error(
-        `Faltan arancel_general.codigo en la BD: ${agFaltantes.join(', ')}`,
+        `Faltan arancel_general.nro_arancel_gral activos en la BD: ${agFaltantes.join(', ')}`,
       );
     }
 
     const ttRows = (await queryRunner.query(
-      `SELECT tipo FROM arancel.tipo_tramite_catalogo WHERE tipo = ANY($1)`,
+      `SELECT tipo_vut FROM arancel.tipo_tramite_catalogo
+       WHERE tipo_vut = ANY($1)
+         AND estado = 'ACTIVO' AND _deleted_at IS NULL`,
       [TT_TIPOS],
-    )) as { tipo: string }[];
-    const ttEncontrados = new Set(ttRows.map((r) => r.tipo));
+    )) as { tipo_vut: string }[];
+    const ttEncontrados = new Set(ttRows.map((r) => r.tipo_vut));
     const ttFaltantes = TT_TIPOS.filter((t) => !ttEncontrados.has(t));
     if (ttFaltantes.length > 0) {
       throw new Error(
-        `Faltan tipo_tramite_catalogo.tipo en la BD: ${ttFaltantes.join(', ')}`,
+        `Faltan tipo_tramite_catalogo.tipo_vut activos en la BD: ${ttFaltantes.join(', ')}`,
       );
     }
 
@@ -559,16 +563,20 @@ export class SeedArancelDetalle1794920000005 implements MigrationInterface {
           ('42000000','OTR','42000041','VENTA DE SERVICIOS', true,'ACTIVO')
         ) AS v(ag_codigo, tt_tipo, nro, descripcion, monto_variable, estado)
       ) AS seed
-      JOIN arancel.arancel_general      ag ON ag.codigo = seed.ag_codigo
-      JOIN arancel.tipo_tramite_catalogo tt ON tt.tipo   = seed.tt_tipo
+      JOIN arancel.arancel_general ag
+        ON ag.nro_arancel_gral = seed.ag_codigo
+       AND ag.estado = 'ACTIVO' AND ag._deleted_at IS NULL
+      JOIN arancel.tipo_tramite_catalogo tt
+        ON tt.tipo_vut = seed.tt_tipo
+       AND tt.estado = 'ACTIVO' AND tt._deleted_at IS NULL
       ON CONFLICT (nro_arancel_det) DO NOTHING
       `,
       [usuarioId],
     );
   }
-  public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`
-    DELETE FROM arancel.arancel_detalle;
-  `);
+  public down(): Promise<void> {
+    throw new Error(
+      'SeedArancelDetalle contiene datos que pueden estar en uso; no se revierte automáticamente.',
+    );
   }
 }

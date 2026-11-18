@@ -11,9 +11,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Idempotente: usa INSERT ... ON CONFLICT DO NOTHING.
  */
-export class SeedTributariaBienesData1794846000000
-  implements MigrationInterface
-{
+export class SeedTributariaBienesData1794846000000 implements MigrationInterface {
   name = 'SeedTributariaBienesData1794846000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -22,12 +20,16 @@ export class SeedTributariaBienesData1794846000000
     // -----------------------------------------------------------------
     // 0) Usuario sistema
     // -----------------------------------------------------------------
-    const users: Array<{ id: string }> = await queryRunner.query(`
+    const usersResultado: unknown = await queryRunner.query(`
       SELECT id FROM seguridad.usuario
-      WHERE estado = 'ACTIVO'
+      WHERE estado = 'ACTIVO' AND deleted_at IS NULL
       ORDER BY created_at ASC
       LIMIT 1
     `);
+    if (!Array.isArray(usersResultado)) {
+      throw new Error('Resultado inesperado al buscar el usuario activo');
+    }
+    const users = usersResultado as { id: string }[];
     if (!users.length) {
       throw new Error(
         'No existe ningún usuario ACTIVO en seguridad.usuario. ' +
@@ -50,7 +52,14 @@ export class SeedTributariaBienesData1794846000000
         INSERT INTO tributaria.tipo_tramite_tributario
           (codigo, nombre, ocurrencia, descripcion, estado, _user_created)
         VALUES ($1, $2, $3, $4, 'ACTIVO', $5)
-        ON CONFLICT (codigo) DO NOTHING
+        ON CONFLICT (codigo) DO UPDATE SET
+          nombre = EXCLUDED.nombre,
+          ocurrencia = EXCLUDED.ocurrencia,
+          descripcion = EXCLUDED.descripcion,
+          estado = 'ACTIVO',
+          _deleted_at = NULL,
+          _updated_at = now(),
+          _user_update = EXCLUDED._user_created
         `,
         [codigo, nombre, ocurrencia, descripcion, userId],
       );
@@ -58,16 +67,22 @@ export class SeedTributariaBienesData1794846000000
     console.log('[SeedTributariaBienes] Tipos trámite tributario OK');
 
     // Recuperar IDs de los tipos (los 2 genéricos)
-    const tiposRows: Array<{ id: string; codigo: string }> =
-      await queryRunner.query(
-        `
+    const tiposResultado: unknown = await queryRunner.query(`
         SELECT id, codigo FROM tributaria.tipo_tramite_tributario
         WHERE codigo IN ('TIPO-GEN-1', 'TIPO-GEN-2')
         ORDER BY codigo
-        `,
+        `);
+    if (!Array.isArray(tiposResultado)) {
+      throw new Error('Resultado inesperado al recuperar tipos tributarios');
+    }
+    const tiposRows = tiposResultado as { id: string; codigo: string }[];
+    const tipoGen1 = tiposRows.find((t) => t.codigo === 'TIPO-GEN-1');
+    const tipoGen2 = tiposRows.find((t) => t.codigo === 'TIPO-GEN-2');
+    if (!tipoGen1 || !tipoGen2) {
+      throw new Error(
+        'No se pudieron recuperar los dos tipos tributarios de demostración.',
       );
-    const tipoGen1 = tiposRows.find((t) => t.codigo === 'TIPO-GEN-1')!;
-    const tipoGen2 = tiposRows.find((t) => t.codigo === 'TIPO-GEN-2')!;
+    }
 
     // -----------------------------------------------------------------
     // 2) Subtipos de trámite (5 genéricos)
@@ -87,7 +102,12 @@ export class SeedTributariaBienesData1794846000000
         INSERT INTO tributaria.subtipo_tramite
           (tipo_tramite_id, codigo, nombre, estado, _user_created)
         VALUES ($1, $2, $3, 'ACTIVO', $4)
-        ON CONFLICT (tipo_tramite_id, codigo) DO NOTHING
+        ON CONFLICT (tipo_tramite_id, codigo) DO UPDATE SET
+          nombre = EXCLUDED.nombre,
+          estado = 'ACTIVO',
+          _deleted_at = NULL,
+          _updated_at = now(),
+          _user_update = EXCLUDED._user_created
         `,
         [tipoId, codigo, nombre, userId],
       );
@@ -95,20 +115,38 @@ export class SeedTributariaBienesData1794846000000
     console.log('[SeedTributariaBienes] Subtipos trámite OK');
 
     // Recuperar IDs de los subtipos
-    const subtiposRows: Array<{ id: string; codigo: string }> =
-      await queryRunner.query(
-        `
-        SELECT id, codigo FROM tributaria.subtipo_tramite
-        WHERE codigo IN ('SUB-GEN-1','SUB-GEN-2','SUB-GEN-3','SUB-GEN-4','SUB-GEN-5')
-        ORDER BY codigo
-        `,
-      );
-    const subMap = new Map(subtiposRows.map((s) => [s.codigo, s.id]));
+    const subtiposResultado: unknown = await queryRunner.query(`
+      SELECT subtipo.id, subtipo.codigo, tipo.codigo AS tipo_codigo
+      FROM tributaria.subtipo_tramite subtipo
+      JOIN tributaria.tipo_tramite_tributario tipo
+        ON tipo.id = subtipo.tipo_tramite_id
+      WHERE tipo.codigo IN ('TIPO-GEN-1', 'TIPO-GEN-2')
+        AND subtipo.codigo IN (
+          'SUB-GEN-1', 'SUB-GEN-2', 'SUB-GEN-3', 'SUB-GEN-4', 'SUB-GEN-5'
+        )
+        AND tipo.estado = 'ACTIVO'
+        AND tipo._deleted_at IS NULL
+        AND subtipo.estado = 'ACTIVO'
+        AND subtipo._deleted_at IS NULL
+      ORDER BY tipo.codigo, subtipo.codigo
+    `);
+    if (!Array.isArray(subtiposResultado)) {
+      throw new Error('Resultado inesperado al recuperar subtipos tributarios');
+    }
+    const subtiposRows = subtiposResultado as {
+      id: string;
+      codigo: string;
+      tipo_codigo: string;
+    }[];
+    const subMap = new Map(
+      subtiposRows.map((s) => [`${s.tipo_codigo}:${s.codigo}`, s.id]),
+    );
 
     // -----------------------------------------------------------------
     // 3) Inmuebles (5 genéricos)
     // -----------------------------------------------------------------
     const inmueblesSeed: Array<{
+      tipoCodigo: string;
       subtipoCodigo: string;
       codigo_catastral: string;
       folio_real: string;
@@ -121,6 +159,7 @@ export class SeedTributariaBienesData1794846000000
       gestion: number;
     }> = [
       {
+        tipoCodigo: 'TIPO-GEN-1',
         subtipoCodigo: 'SUB-GEN-1',
         codigo_catastral: 'CAT-INM-001',
         folio_real: 'FR-INM-001',
@@ -133,6 +172,7 @@ export class SeedTributariaBienesData1794846000000
         gestion: 2026,
       },
       {
+        tipoCodigo: 'TIPO-GEN-1',
         subtipoCodigo: 'SUB-GEN-2',
         codigo_catastral: 'CAT-INM-002',
         folio_real: 'FR-INM-002',
@@ -145,6 +185,7 @@ export class SeedTributariaBienesData1794846000000
         gestion: 2026,
       },
       {
+        tipoCodigo: 'TIPO-GEN-1',
         subtipoCodigo: 'SUB-GEN-3',
         codigo_catastral: 'CAT-INM-003',
         folio_real: 'FR-INM-003',
@@ -157,6 +198,7 @@ export class SeedTributariaBienesData1794846000000
         gestion: 2026,
       },
       {
+        tipoCodigo: 'TIPO-GEN-2',
         subtipoCodigo: 'SUB-GEN-4',
         codigo_catastral: 'CAT-INM-004',
         folio_real: 'FR-INM-004',
@@ -169,6 +211,7 @@ export class SeedTributariaBienesData1794846000000
         gestion: 2026,
       },
       {
+        tipoCodigo: 'TIPO-GEN-2',
         subtipoCodigo: 'SUB-GEN-5',
         codigo_catastral: 'CAT-INM-005',
         folio_real: 'FR-INM-005',
@@ -183,18 +226,23 @@ export class SeedTributariaBienesData1794846000000
     ];
 
     for (const inm of inmueblesSeed) {
-      const subtipoId = subMap.get(inm.subtipoCodigo);
+      const subtipoId = subMap.get(`${inm.tipoCodigo}:${inm.subtipoCodigo}`);
       if (!subtipoId) {
-        console.warn(
-          `[SeedTributariaBienes] Subtipo no encontrado: ${inm.subtipoCodigo}, saltando inmueble ${inm.codigo_catastral}`,
+        throw new Error(
+          `No se encontró el subtipo tributario ${inm.subtipoCodigo}.`,
         );
-        continue;
       }
       // Verificar si ya existe (por codigo_catastral)
-      const existe: Array<{ id: string }> = await queryRunner.query(
+      const existeResultado: unknown = await queryRunner.query(
         `SELECT id FROM tributaria.inmueble WHERE codigo_catastral = $1`,
         [inm.codigo_catastral],
       );
+      if (!Array.isArray(existeResultado)) {
+        throw new Error(
+          `Resultado inesperado al verificar inmueble ${inm.codigo_catastral}.`,
+        );
+      }
+      const existe = existeResultado as { id: string }[];
       if (existe.length) {
         console.log(
           `[SeedTributariaBienes] Inmueble ya existe: ${inm.codigo_catastral}`,
@@ -300,10 +348,16 @@ export class SeedTributariaBienesData1794846000000
     ];
 
     for (const mue of mueblesSeed) {
-      const existe: Array<{ id: string }> = await queryRunner.query(
+      const existeResultado: unknown = await queryRunner.query(
         `SELECT id FROM tributaria.mueble WHERE codigo_catastral = $1`,
         [mue.codigo_catastral],
       );
+      if (!Array.isArray(existeResultado)) {
+        throw new Error(
+          `Resultado inesperado al verificar mueble ${mue.codigo_catastral}.`,
+        );
+      }
+      const existe = existeResultado as { id: string }[];
       if (existe.length) {
         console.log(
           `[SeedTributariaBienes] Mueble ya existe: ${mue.codigo_catastral}`,
@@ -338,26 +392,9 @@ export class SeedTributariaBienesData1794846000000
     console.log('[SeedTributariaBienes] Migración completada ✅');
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
-    // Borrar en orden inverso a las dependencias
-    await queryRunner.query(`
-      DELETE FROM tributaria.mueble
-      WHERE codigo_catastral IN
-        ('CAT-MUE-001','CAT-MUE-002','CAT-MUE-003','CAT-MUE-004','CAT-MUE-005')
-    `);
-    await queryRunner.query(`
-      DELETE FROM tributaria.inmueble
-      WHERE codigo_catastral IN
-        ('CAT-INM-001','CAT-INM-002','CAT-INM-003','CAT-INM-004','CAT-INM-005')
-    `);
-    await queryRunner.query(`
-      DELETE FROM tributaria.subtipo_tramite
-      WHERE codigo IN
-        ('SUB-GEN-1','SUB-GEN-2','SUB-GEN-3','SUB-GEN-4','SUB-GEN-5')
-    `);
-    await queryRunner.query(`
-      DELETE FROM tributaria.tipo_tramite_tributario
-      WHERE codigo IN ('TIPO-GEN-1','TIPO-GEN-2')
-    `);
+  public down(): Promise<void> {
+    throw new Error(
+      'SeedTributariaBienesData contiene datos que pueden estar en uso; no se revierte automáticamente.',
+    );
   }
 }

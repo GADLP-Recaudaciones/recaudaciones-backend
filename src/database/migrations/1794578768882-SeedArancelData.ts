@@ -9,12 +9,16 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
     // -----------------------------------------------------------------
     // 0) Usuario sistema
     // -----------------------------------------------------------------
-    const users: Array<{ id: string }> = await queryRunner.query(`
+    const usersResult: unknown = await queryRunner.query(`
       SELECT id FROM seguridad.usuario
-      WHERE estado = 'ACTIVO'
+      WHERE estado = 'ACTIVO' AND deleted_at IS NULL
       ORDER BY created_at ASC
       LIMIT 1
     `);
+    if (!Array.isArray(usersResult)) {
+      throw new Error('Resultado inesperado al buscar un usuario activo.');
+    }
+    const users = usersResult as { id: string }[];
     if (!users.length) {
       throw new Error(
         'No existe ningún usuario ACTIVO en seguridad.usuario. ' +
@@ -42,10 +46,16 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
         userId,
       ],
     );
-    const depRows: Array<{ id: string }> = await queryRunner.query(
+    const depResult: unknown = await queryRunner.query(
       `SELECT id FROM catalogo.dependencia WHERE codigo = $1`,
       ['DR-GADLP'],
     );
+    if (!Array.isArray(depResult) || depResult.length !== 1) {
+      throw new Error(
+        'No se encontró exactamente una dependencia con código DR-GADLP.',
+      );
+    }
+    const depRows = depResult as { id: string }[];
     const dependenciaId = depRows[0].id;
     console.log(`[SeedArancel] Dependencia: ${dependenciaId}`);
 
@@ -170,7 +180,7 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
     for (let i = 0; i < tarifasSeed.length; i++) {
       const [monto, ref] = tarifasSeed[i];
       const nroDet = detallesSeed[i][0];
-      const existe: Array<{ id: string }> = await queryRunner.query(
+      const existeResult: unknown = await queryRunner.query(
         `
         SELECT t.id FROM arancel.tarifa t
         JOIN arancel.arancel_detalle ad ON ad.id = t.id_arancel_det
@@ -178,6 +188,12 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
         `,
         [nroDet],
       );
+      if (!Array.isArray(existeResult)) {
+        throw new Error(
+          `Resultado inesperado al verificar la tarifa ${nroDet}.`,
+        );
+      }
+      const existe = existeResult as { id: string }[];
       if (!existe.length) {
         await queryRunner.query(
           `
@@ -207,7 +223,7 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
     for (let i = 0; i < rangosSeed.length; i++) {
       const [desde, hasta, baseFija, porcentaje, excedente] = rangosSeed[i];
       const nroDet = detallesSeed[i][0];
-      const existe: Array<{ id: string }> = await queryRunner.query(
+      const existeResult: unknown = await queryRunner.query(
         `
         SELECT ar.id FROM arancel.arancel_rango ar
         JOIN arancel.tarifa t ON t.id = ar.tarifa_id
@@ -216,6 +232,12 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
         `,
         [nroDet, desde],
       );
+      if (!Array.isArray(existeResult)) {
+        throw new Error(
+          `Resultado inesperado al verificar el rango de ${nroDet}.`,
+        );
+      }
+      const existe = existeResult as { id: string }[];
       if (!existe.length) {
         await queryRunner.query(
           `
@@ -255,47 +277,9 @@ export class SeedArancelData1794578768882 implements MigrationInterface {
     console.log('[SeedArancel] Migración completada ✅');
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`
-      DELETE FROM arancel.requisito
-      WHERE tipo_tramite_id IN (
-        SELECT id FROM arancel.tipo_tramite_catalogo
-        WHERE codigo IN ('TT-LIC-FUN','TT-PAT-MUN','TT-CER-NUM','TT-PER-IMP','TT-REG-COM')
-      )
-    `);
-    await queryRunner.query(`
-      DELETE FROM arancel.arancel_rango
-      WHERE tarifa_id IN (
-        SELECT t.id FROM arancel.tarifa t
-        JOIN arancel.arancel_detalle ad ON ad.id = t.id_arancel_det
-        WHERE ad.nro_arancel_det IN ('AD-001','AD-002','AD-003','AD-004','AD-005')
-      )
-    `);
-    await queryRunner.query(`
-      DELETE FROM arancel.tarifa
-      WHERE id_arancel_det IN (
-        SELECT id FROM arancel.arancel_detalle
-        WHERE nro_arancel_det IN ('AD-001','AD-002','AD-003','AD-004','AD-005')
-      )
-    `);
-    await queryRunner.query(`
-      DELETE FROM arancel.arancel_detalle
-      WHERE nro_arancel_det IN ('AD-001','AD-002','AD-003','AD-004','AD-005')
-    `);
-    await queryRunner.query(`
-      DELETE FROM arancel.arancel_general
-      WHERE nro_arancel_gral IN ('AG-001','AG-002','AG-003','AG-004','AG-005')
-    `);
-    await queryRunner.query(`
-      DELETE FROM arancel.tipo_tramite_catalogo
-      WHERE codigo IN ('TT-LIC-FUN','TT-PAT-MUN','TT-CER-NUM','TT-PER-IMP','TT-REG-COM')
-    `);
-    await queryRunner.query(`
-      DELETE FROM catalogo.requisito
-      WHERE codigo IN ('REQ-CI','REQ-FORM','REQ-BOLETA','REQ-PODER','REQ-NIT')
-    `);
-    await queryRunner.query(`
-      DELETE FROM catalogo.dependencia WHERE codigo = 'DR-GADLP'
-    `);
+  public down(): Promise<void> {
+    throw new Error(
+      'SeedArancelData contiene datos que pueden estar en uso; no se revierte automáticamente.',
+    );
   }
 }

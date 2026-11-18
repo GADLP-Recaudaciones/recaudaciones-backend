@@ -2,7 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * Módulo: Arancel
- * Archivo: SeedTipoTramiteCatalogo1794600000000
+ * Archivo: SeedTipoTramiteCatalogo1794600000004
  * Descripción:
  * Carga inicial del catálogo de tipos de trámite del módulo de aranceles.
  *
@@ -15,15 +15,32 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Desarrollado por: Missael Apaza - Fecha: 17/11/2026
  */
-export class SeedTipoTramiteCatalogo1794600000000 implements MigrationInterface {
+export class SeedTipoTramiteCatalogo1794600000004 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    /*
-     * Actor por defecto para auditoría.
-     * Si 'alvaro.choque' no existe, el INSERT no fallará por actor,
-     * pero sí por _user_created NULL (la columna es NOT NULL).
-     * Ajusta el username si tu usuario semilla es otro.
-     */
-    await queryRunner.query(`
+    const resultado: unknown = await queryRunner.query(
+      `
+      SELECT id
+      FROM seguridad.usuario
+      WHERE username = $1
+        AND estado = 'ACTIVO'
+        AND deleted_at IS NULL
+      `,
+      ['alvaro.choque'],
+    );
+
+    if (!Array.isArray(resultado)) {
+      throw new Error('Resultado inesperado al buscar el usuario semilla');
+    }
+
+    const usuarios = resultado as { id: string }[];
+    if (usuarios.length !== 1) {
+      throw new Error(
+        'No se encontró exactamente un usuario activo y no eliminado con username alvaro.choque',
+      );
+    }
+
+    await queryRunner.query(
+      `
       INSERT INTO arancel.tipo_tramite_catalogo (
         id,
         codigo,
@@ -54,7 +71,7 @@ export class SeedTipoTramiteCatalogo1794600000000 implements MigrationInterface 
         now(),
         NULL,
         NULL,
-        actor.id,
+        $1,
         NULL,
         NULL
       FROM (
@@ -80,12 +97,6 @@ export class SeedTipoTramiteCatalogo1794600000000 implements MigrationInterface 
         requiere_hoja_ruta,
         requiere_derivacion
       )
-      CROSS JOIN (
-        SELECT id
-        FROM seguridad.usuario
-        WHERE username = 'alvaro.choque'
-          AND deleted_at IS NULL
-      ) AS actor
       ON CONFLICT (codigo) DO UPDATE SET
         nombre = EXCLUDED.nombre,
         descripcion = EXCLUDED.descripcion,
@@ -96,7 +107,9 @@ export class SeedTipoTramiteCatalogo1794600000000 implements MigrationInterface 
         _deleted_at = NULL,
         _updated_at = now(),
         _user_update = EXCLUDED._user_created;
-    `);
+    `,
+      [usuarios[0].id],
+    );
   }
 
   public down(): Promise<void> {

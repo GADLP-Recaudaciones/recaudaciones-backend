@@ -10,6 +10,7 @@ export class SeedUnidadesOrganizacionales1794920000000 implements MigrationInter
   SELECT id
   FROM seguridad.usuario
   WHERE username = $1
+    AND estado = 'ACTIVO'
     AND deleted_at IS NULL
   `,
       ['missael.apaza'],
@@ -23,7 +24,7 @@ export class SeedUnidadesOrganizacionales1794920000000 implements MigrationInter
 
     if (usuarios.length !== 1) {
       throw new Error(
-        'No se encontró exactamente un usuario activo con username missael.apaza',
+        'No se encontró exactamente un usuario activo y no eliminado con username missael.apaza',
       );
     }
 

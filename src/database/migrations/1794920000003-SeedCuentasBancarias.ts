@@ -31,6 +31,7 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       SELECT id
       FROM seguridad.usuario
       WHERE username = $1
+        AND estado = 'ACTIVO'
         AND deleted_at IS NULL
       `,
       ['missael.apaza'],
@@ -43,6 +44,7 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       SELECT id
       FROM catalogo.banco
       WHERE UPPER(TRIM(nombre)) = 'BANCO UNION'
+        AND estado = 'ACTIVO'
         AND _deleted_at IS NULL
       `,
       [],
@@ -54,6 +56,7 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       SELECT id
       FROM catalogo.banco
       WHERE UPPER(TRIM(nombre)) = 'NN'
+        AND estado = 'ACTIVO'
         AND _deleted_at IS NULL
       `,
       [],
@@ -66,6 +69,7 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       SELECT id
       FROM catalogo.dependencia
       WHERE codigo = $1
+        AND estado = 'ACTIVO'
         AND _deleted_at IS NULL
       `,
       ['SEDES'],

@@ -9,6 +9,7 @@ export class SeedBancos1794920000001 implements MigrationInterface {
   SELECT id
   FROM seguridad.usuario
   WHERE username = $1
+    AND estado = 'ACTIVO'
     AND deleted_at IS NULL
   `,
       ['missael.apaza'],
@@ -22,7 +23,7 @@ export class SeedBancos1794920000001 implements MigrationInterface {
 
     if (usuarios.length !== 1) {
       throw new Error(
-        'No se encontró exactamente un usuario activo con username missael.apaza',
+        'No se encontró exactamente un usuario activo y no eliminado con username missael.apaza',
       );
     }
 
@@ -41,7 +42,7 @@ export class SeedBancos1794920000001 implements MigrationInterface {
         _user_delete
       )
       VALUES
-        ('UNION', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL),
+        ('BANCO UNION', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL),
         ('NN', NULL, 'ACTIVO', now(), NULL, NULL, $1, NULL, NULL)
 
       ON CONFLICT (nombre) DO UPDATE SET
