@@ -117,6 +117,41 @@ export class RequisitoTributarioController {
     return this.requisitoTributarioService.buscarPorId(id);
   }
 
+  @Get('subtipo/:subtipo_tramite_id')
+  @ApiOperation({
+    summary: 'Listar requisitos tributarios por subtipo de trámite',
+    description:
+      'Obtiene los requisitos tributarios activos asociados a un subtipo de trámite, ordenados ascendentemente según su orden configurado.',
+  })
+  @ApiParam({
+    name: 'subtipo_tramite_id',
+    description: 'UUID del subtipo de trámite',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Requisitos tributarios encontrados y ordenados correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'El identificador proporcionado no es un UUID válido.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autorizado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe el subtipo de trámite indicado.',
+  })
+  async listarPorSubtipo(
+    @Param('subtipo_tramite_id', ParseUUIDPipe)
+    subtipo_tramite_id: string,
+  ): Promise<RequisitoTributarioResponse[]> {
+    return this.requisitoTributarioService.listarPorSubtipo(subtipo_tramite_id);
+  }
+
   /*
   Nombre de la ruta: tributaria/requisito-tributario/:id
   Método HTTP: PATCH

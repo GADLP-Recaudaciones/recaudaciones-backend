@@ -112,7 +112,7 @@ export class RequisitoTributarioService {
     const {
       page = 1,
       limit = 10,
-      search,
+      //search,
       subtipo_tramite_id,
       requisito_id,
       obligatorio,
@@ -182,6 +182,40 @@ export class RequisitoTributarioService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Obtiene los requisitos tributarios de un subtipo de trámite,
+   * ordenados según el campo orden.
+   */
+  async listarPorSubtipo(
+    subtipo_tramite_id: string,
+  ): Promise<RequisitoTributarioResponse[]> {
+    const subtipo = await this.subtipoRepository.findOne({
+      where: { id: subtipo_tramite_id },
+    });
+
+    if (!subtipo) {
+      throw new NotFoundException('No existe el subtipo de trámite indicado.');
+    }
+
+    const entidades = await this.requisitoTributarioRepository.find({
+      where: {
+        subtipo_tramite_id,
+        estado: 'ACTIVO',
+      },
+      relations: {
+        subtipo_tramite: true,
+        requisito: true,
+        usuario_creador: true,
+        usuario_actualizador: true,
+      },
+      order: {
+        orden: 'ASC',
+      },
+    });
+
+    return entidades.map((entidad) => mapearRespuesta(entidad));
   }
 
   async buscarPorId(id: string): Promise<RequisitoTributarioResponse> {
