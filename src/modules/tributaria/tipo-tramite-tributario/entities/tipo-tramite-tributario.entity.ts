@@ -32,9 +32,13 @@ export class TipoTramiteTributario {
   @Column({ type: 'varchar', length: 150 })
   nombre!: string;
 
-  /** Indica si el tipo de trámite puede repetirse. */
-  @Column({ type: 'boolean', default: false })
-  ocurrencia!: boolean;
+  /** Grupo al que pertenece el tipo de trámite. */
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  grupo!: string | null;
+
+  /** Campo heredado opcional de ocurrencia. */
+  @Column({ type: 'smallint', nullable: true })
+  ocurrencia!: number | null;
 
   /** Descripción opcional del tipo de trámite. */
   @Column({ type: 'text', nullable: true })

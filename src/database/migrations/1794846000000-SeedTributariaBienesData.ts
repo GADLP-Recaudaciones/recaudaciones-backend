@@ -42,9 +42,9 @@ export class SeedTributariaBienesData1794846000000 implements MigrationInterface
     // -----------------------------------------------------------------
     // 1) Tipos de trámite tributario (2 genéricos)
     // -----------------------------------------------------------------
-    const tiposSeed: Array<[string, string, boolean, string]> = [
-      ['TIPO-GEN-1', 'Tipo Genérico 1', false, 'Tipo genérico de prueba 1'],
-      ['TIPO-GEN-2', 'Tipo Genérico 2', true, 'Tipo genérico de prueba 2'],
+    const tiposSeed: Array<[string, string, number, string]> = [
+      ['TIPO-GEN-1', 'Tipo Genérico 1', 1, 'Tipo genérico de prueba 1'],
+      ['TIPO-GEN-2', 'Tipo Genérico 2', 1, 'Tipo genérico de prueba 2'],
     ];
     for (const [codigo, nombre, ocurrencia, descripcion] of tiposSeed) {
       await queryRunner.query(

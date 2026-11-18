@@ -6,12 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  And,
-  FindOptionsWhere,
-  ILike,
-  Repository,
-} from 'typeorm';
+import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 
 import { TipoTramiteTributario } from './entities/tipo-tramite-tributario.entity';
 import { CreateTipoTramiteTributarioDto } from './dto/create-tipo-tramite-tributario.dto';
@@ -44,6 +39,9 @@ export class TipoTramiteTributarioService {
     private readonly tipoTramiteRepository: Repository<TipoTramiteTributario>,
   ) {}
 
+  /**
+   * Registra un nuevo tipo de trámite tributario.
+   */
   async crear(
     dto: CreateTipoTramiteTributarioDto,
     idUsuario: string,
@@ -67,6 +65,7 @@ export class TipoTramiteTributarioService {
 
     try {
       const guardada = await this.tipoTramiteRepository.save(entidad);
+
       return {
         message: 'Tipo de trámite tributario registrado correctamente.',
         id: guardada.id,
@@ -77,14 +76,19 @@ export class TipoTramiteTributarioService {
           'Ya existe un tipo de trámite tributario con ese código.',
         );
       }
+
       this.logger.error(
         `Error al crear tipo de trámite. Código: ${dto.codigo}`,
         error instanceof Error ? error.stack : String(error),
       );
+
       throw error;
     }
   }
 
+  /**
+   * Lista los tipos de trámite tributario con filtros y paginación.
+   */
   async listar(
     query: QueryTipoTramiteTributarioDto,
   ): Promise<PaginatedResponse<TipoTramiteTributarioResponse>> {
@@ -103,6 +107,7 @@ export class TipoTramiteTributarioService {
       codigo: 'codigo',
       nombre: 'nombre',
     };
+
     const campoOrdenamiento = camposOrdenamiento[sortBy] ?? 'createdAt';
 
     const filtros: FindOptionsWhere<TipoTramiteTributario> = {};
@@ -121,9 +126,11 @@ export class TipoTramiteTributarioService {
 
     if (search?.trim()) {
       const busqueda = ILike(`%${search.trim()}%`);
+
       condiciones.push(
         { ...filtros, codigo: busqueda },
         { ...filtros, nombre: busqueda },
+        { ...filtros, grupo: busqueda },
       );
     } else {
       condiciones.push(filtros);
@@ -144,7 +151,7 @@ export class TipoTramiteTributarioService {
       const totalPages = Math.ceil(total / limit);
 
       return {
-        items: entidades.map((e) => mapearRespuesta(e)),
+        items: entidades.map((entidad) => mapearRespuesta(entidad)),
         pagination: {
           total,
           page,
@@ -159,10 +166,14 @@ export class TipoTramiteTributarioService {
         `Error al listar tipos de trámite. Página: ${page}`,
         error instanceof Error ? error.stack : String(error),
       );
+
       throw error;
     }
   }
 
+  /**
+   * Busca un tipo de trámite tributario por su identificador.
+   */
   async buscarPorId(id: string): Promise<TipoTramiteTributarioResponse> {
     const entidad = await this.tipoTramiteRepository.findOne({
       where: { id },
@@ -181,12 +192,17 @@ export class TipoTramiteTributarioService {
     return mapearRespuesta(entidad);
   }
 
+  /**
+   * Actualiza los datos de un tipo de trámite tributario.
+   */
   async actualizar(
     id: string,
     dto: UpdateTipoTramiteTributarioDto,
     idUsuario: string,
   ): Promise<TipoTramiteTributarioMessageResponse> {
-    const entidad = await this.tipoTramiteRepository.findOne({ where: { id } });
+    const entidad = await this.tipoTramiteRepository.findOne({
+      where: { id },
+    });
 
     if (!entidad) {
       throw new NotFoundException(
@@ -204,6 +220,7 @@ export class TipoTramiteTributarioService {
       const existente = await this.tipoTramiteRepository.findOne({
         where: { codigo: dto.codigo },
       });
+
       if (existente) {
         throw new ConflictException(
           'Ya existe un tipo de trámite tributario con ese código.',
@@ -212,11 +229,13 @@ export class TipoTramiteTributarioService {
     }
 
     Object.assign(entidad, dto);
+
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
 
     try {
       await this.tipoTramiteRepository.save(entidad);
+
       return {
         message: 'Tipo de trámite tributario actualizado correctamente.',
       };
@@ -226,19 +245,26 @@ export class TipoTramiteTributarioService {
           'Ya existe un tipo de trámite tributario con ese código.',
         );
       }
+
       this.logger.error(
         `Error al actualizar tipo de trámite. ID: ${id}`,
         error instanceof Error ? error.stack : String(error),
       );
+
       throw error;
     }
   }
 
+  /**
+   * Activa o inactiva un tipo de trámite tributario.
+   */
   async cambiarEstado(
     id: string,
     idUsuario: string,
   ): Promise<TipoTramiteTributarioMessageResponse> {
-    const entidad = await this.tipoTramiteRepository.findOne({ where: { id } });
+    const entidad = await this.tipoTramiteRepository.findOne({
+      where: { id },
+    });
 
     if (!entidad) {
       throw new NotFoundException(
@@ -247,6 +273,7 @@ export class TipoTramiteTributarioService {
     }
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
     entidad.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {

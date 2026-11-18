@@ -10,7 +10,8 @@ export interface TipoTramiteTributarioResponse {
   id: string;
   codigo: string;
   nombre: string;
-  ocurrencia: boolean;
+  grupo: string | null;
+  ocurrencia: number | null;
   descripcion: string | null;
   estado: string;
   responsable_creacion: string | null;

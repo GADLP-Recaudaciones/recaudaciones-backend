@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 /**
@@ -28,13 +30,28 @@ export class CreateTipoTramiteTributarioDto {
   @MaxLength(150, { message: 'El nombre no debe superar los 150 caracteres' })
   nombre!: string;
 
-  @ApiPropertyOptional({ example: false, default: false })
+  @ApiPropertyOptional({
+    example: 1,
+    type: Number,
+    nullable: true,
+  })
   @IsOptional()
-  @IsBoolean({ message: 'La ocurrencia debe ser un booleano' })
-  ocurrencia?: boolean;
+  @IsInt({ message: 'La ocurrencia debe ser un número entero' })
+  @Min(-32768, { message: 'La ocurrencia está fuera del rango permitido' })
+  @Max(32767, { message: 'La ocurrencia está fuera del rango permitido' })
+  ocurrencia?: number | null;
 
   @ApiPropertyOptional({ example: 'Trámite para transferencia de inmuebles' })
   @IsOptional()
   @IsString({ message: 'La descripción debe ser un texto' })
   descripcion?: string | null;
+
+  @ApiProperty({
+    example: 'SUCESIONES HEREDITARIAS',
+    maxLength: 100,
+  })
+  @IsString({ message: 'El grupo debe ser un texto' })
+  @Matches(/\S/, { message: 'El grupo no puede estar vacío' })
+  @MaxLength(100, { message: 'El grupo no debe superar los 100 caracteres' })
+  grupo!: string;
 }

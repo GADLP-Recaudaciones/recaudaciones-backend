@@ -16,6 +16,7 @@ export function mapearRespuesta(
     id: entidad.id,
     codigo: entidad.codigo,
     nombre: entidad.nombre,
+    grupo: entidad.grupo,
     ocurrencia: entidad.ocurrencia,
     descripcion: entidad.descripcion,
     estado: entidad.estado,
