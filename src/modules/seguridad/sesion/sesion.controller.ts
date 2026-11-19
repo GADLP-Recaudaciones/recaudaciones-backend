@@ -17,8 +17,6 @@ import {
   Param,
   Query,
   UseGuards,
-  Req,
-  UnauthorizedException,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -35,10 +33,7 @@ import {
 import { SesionService } from './sesion.service';
 import { CreateSesionDto } from './dto/create-sesion.dto';
 import { QuerySesionDto } from './dto/query-sesion.dto';
-
-interface UsuarioAutenticado {
-  user?: { username?: string };
-}
+import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 /**
  * Controlador: SesionController
@@ -47,6 +42,8 @@ interface UsuarioAutenticado {
  * de acceso de los usuarios y delega su procesamiento al servicio.
  */
 @ApiTags('Seguridad / Sesión')
+@ApiBearerAuth('JWT')
+@UseGuards(AuthGuard('jwt'))
 @Controller('sesion')
 export class SesionController {
   constructor(private readonly sesionService: SesionService) {}
@@ -87,8 +84,11 @@ export class SesionController {
     status: 500,
     description: 'No se pudo registrar la sesión.',
   })
-  crear(@Body() dto: CreateSesionDto, @Req() req: UsuarioAutenticado) {
-    return this.sesionService.crear(dto, this.username(req));
+  crear(
+    @Body() dto: CreateSesionDto,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ) {
+    return this.sesionService.crear(dto, idUsuario);
   }
 
   /*
@@ -153,9 +153,9 @@ export class SesionController {
   })
   listarMisSesiones(
     @Query() query: QuerySesionDto,
-    @Req() req: UsuarioAutenticado,
+    @IdUsuarioAutenticado() idUsuario: string,
   ) {
-    return this.sesionService.listarPorUsuario(this.username(req), query);
+    return this.sesionService.listarPorUsuario(idUsuario, query);
   }
 
   /*
@@ -237,16 +237,7 @@ export class SesionController {
     status: 409,
     description: 'La sesión ya se encuentra cerrada.',
   })
-  cerrar(@Param('id') id: string, @Req() req: UsuarioAutenticado) {
-    return this.sesionService.cerrar(id, this.username(req));
-  }
-
-  /** Obtiene el username que el JWT deja en `req.user`. */
-  private username(req: UsuarioAutenticado): string {
-    const username = req.user?.username;
-    if (!username) {
-      throw new UnauthorizedException('Usuario no autenticado');
-    }
-    return username;
+  cerrar(@Param('id') id: string, @IdUsuarioAutenticado() idUsuario: string) {
+    return this.sesionService.cerrar(id, idUsuario);
   }
 }
