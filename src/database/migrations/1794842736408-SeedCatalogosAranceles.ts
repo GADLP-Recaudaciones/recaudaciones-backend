@@ -62,7 +62,7 @@ export class SeedCatalogosAranceles1794842736408 implements MigrationInterface {
             'Aranceles',
             'ARANCELES',
             'Tipos de trámite, aranceles, tarifas y requisitos.',
-            '/arancel',
+            '/aranceles',
             'ACTIVO', now(), now(), NULL, v_admin
           ),
           (
