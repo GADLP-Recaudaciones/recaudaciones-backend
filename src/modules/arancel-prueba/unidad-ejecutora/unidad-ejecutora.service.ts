@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { randomUUID } from 'crypto';
 
@@ -28,6 +28,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { mapearRespuesta } from './util/map-response-unidad-ejecutora.util';
+import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
 @Injectable()
 export class UnidadEjecutoraService {
@@ -39,12 +40,27 @@ export class UnidadEjecutoraService {
 
     @InjectRepository(TipoArancel)
     private readonly tipoArancelRepository: Repository<TipoArancel>,
+
+    @InjectRepository(UnidadOrganizacional)
+    private readonly unidadOrganizacionalRepository: Repository<UnidadOrganizacional>,
   ) {}
 
   async crear(
     dto: CreateUnidadEjecutoraDto,
     idUsuario: string,
   ): Promise<UnidadEjecutoraMessageResponse> {
+    const unidadOrganizacional =
+      await this.unidadOrganizacionalRepository.findOne({
+        where: {
+          id: dto.unidad_organizacional_id,
+        },
+      });
+
+    if (!unidadOrganizacional) {
+      throw new NotFoundException(
+        'No existe la unidad organizacional indicada',
+      );
+    }
     const tipoArancel = await this.tipoArancelRepository.findOne({
       where: {
         id: dto.tipo_arancel_id,
@@ -74,6 +90,7 @@ export class UnidadEjecutoraService {
     const unidad = this.unidadRepository.create({
       id: randomUUID(),
       tipo_arancel_id: dto.tipo_arancel_id,
+      unidad_organizacional_id: dto.unidad_organizacional_id,
       nombre: dto.nombre,
       codigo: dto.codigo,
       estado: 'ACTIVO',
@@ -119,47 +136,66 @@ export class UnidadEjecutoraService {
       status,
     } = query;
 
-    const camposOrdenamiento: Record<string, string> = {
+    const camposOrdenamiento = {
       createdAt: 'createdAt',
       nombre: 'nombre',
       codigo: 'codigo',
-    };
+    } as const;
 
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
-
-    if (!campoOrdenamiento) {
+    if (!Object.keys(camposOrdenamiento).includes(sortBy)) {
       throw new BadRequestException(
         'El campo de ordenamiento solicitado no es válido',
       );
     }
 
-    const queryBuilder = this.unidadRepository
-      .createQueryBuilder('unidad')
-      .leftJoinAndSelect('unidad.tipo_arancel', 'tipo_arancel')
-      .leftJoinAndSelect('unidad.usuario_creador', 'usuario_creador')
-      .leftJoinAndSelect('unidad.usuario_actualizador', 'usuario_actualizador');
+    const campoOrdenamiento =
+      camposOrdenamiento[sortBy as keyof typeof camposOrdenamiento];
 
-    if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('unidad.estado = :status', { status });
-    } else if (!status) {
-      queryBuilder.andWhere("unidad.estado = 'ACTIVO'");
-    }
-
-    if (search) {
-      queryBuilder.andWhere(
-        '(LOWER(unidad.nombre) LIKE LOWER(:search) OR LOWER(unidad.codigo) LIKE LOWER(:search))',
-        { search: `%${search}%` },
-      );
-    }
+    const where: FindOptionsWhere<UnidadEjecutora> = {
+      ...(status && status !== 'TODOS'
+        ? { estado: status }
+        : !status
+          ? { estado: 'ACTIVO' }
+          : {}),
+      ...(search
+        ? [
+            {
+              nombre: ILike(`%${search}%`),
+              ...(status && status !== 'TODOS'
+                ? { estado: status }
+                : !status
+                  ? { estado: 'ACTIVO' }
+                  : {}),
+            },
+            {
+              codigo: ILike(`%${search}%`),
+              ...(status && status !== 'TODOS'
+                ? { estado: status }
+                : !status
+                  ? { estado: 'ACTIVO' }
+                  : {}),
+            },
+          ]
+        : {}),
+    };
 
     const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(`unidad.${campoOrdenamiento}`, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] = await this.unidadRepository.findAndCount({
+        where,
+        relations: {
+          tipo_arancel: true,
+          unidad_organizacional: true,
+          usuario_creador: true,
+          usuario_actualizador: true,
+        },
+        order: {
+          [campoOrdenamiento]: sortOrder,
+        },
+        skip,
+        take: limit,
+      });
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
@@ -191,6 +227,7 @@ export class UnidadEjecutoraService {
       where: { id },
       relations: {
         tipo_arancel: true,
+        unidad_organizacional: true,
         usuario_creador: true,
         usuario_actualizador: true,
       },
@@ -242,6 +279,23 @@ export class UnidadEjecutoraService {
       }
 
       unidad.tipo_arancel_id = dto.tipo_arancel_id;
+    }
+
+    if (dto.unidad_organizacional_id) {
+      const unidadOrganizacional =
+        await this.unidadOrganizacionalRepository.findOne({
+          where: {
+            id: dto.unidad_organizacional_id,
+          },
+        });
+
+      if (!unidadOrganizacional) {
+        throw new NotFoundException(
+          'No existe la unidad organizacional indicada',
+        );
+      }
+
+      unidad.unidad_organizacional_id = dto.unidad_organizacional_id;
     }
 
     if (dto.codigo && dto.codigo !== unidad.codigo) {

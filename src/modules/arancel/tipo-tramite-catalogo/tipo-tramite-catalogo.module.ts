@@ -7,7 +7,7 @@ import { DependenciaModule } from 'src/modules/catalogo/dependencia/dependencia.
 
 @Module({
   imports: [TypeOrmModule.forFeature([TipoTramiteCatalogo]), DependenciaModule],
-  controllers: [TipoTramiteCatalogoController],
+  //controllers: [TipoTramiteCatalogoController],
   providers: [TipoTramiteCatalogoService],
   exports: [TipoTramiteCatalogoService],
 })

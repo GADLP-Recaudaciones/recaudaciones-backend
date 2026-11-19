@@ -6,7 +6,7 @@ import { ArancelRango } from './entities/arancel-rango.entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ArancelRango])],
-  controllers: [ArancelRangoController],
+  // controllers: [ArancelRangoController],
   providers: [ArancelRangoService],
 })
 export class ArancelRangoModule {}

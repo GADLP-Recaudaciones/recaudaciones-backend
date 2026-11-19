@@ -12,7 +12,7 @@ import { CuentaBancariaModule } from 'src/modules/catalogo/cuenta-bancaria/cuent
     DependenciaModule,
     CuentaBancariaModule,
   ],
-  controllers: [ArancelGeneralController],
+  //controllers: [ArancelGeneralController],
   providers: [ArancelGeneralService],
   exports: [ArancelGeneralService],
 })

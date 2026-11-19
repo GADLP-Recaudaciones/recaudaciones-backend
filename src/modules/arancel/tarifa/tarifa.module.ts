@@ -7,7 +7,7 @@ import { ArancelDetalleModule } from '../arancel-detalle/arancel-detalle.module'
 
 @Module({
   imports: [TypeOrmModule.forFeature([Tarifa]), ArancelDetalleModule],
-  controllers: [TarifaController],
+  // controllers: [TarifaController],
   providers: [TarifaService],
   exports: [TarifaService],
 })

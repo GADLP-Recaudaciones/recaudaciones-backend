@@ -52,9 +52,7 @@ export class SeedSecurityData1794578768881 implements MigrationInterface {
           ('Módulos', 'MODULOS', 'Catálogo de módulos y rutas de navegación.', '/seguridad/modulos'),
           ('Permisos', 'PERMISOS', 'Catálogo de acciones autorizables.', '/seguridad/permisos'),
           ('Sesiones', 'SESIONES', 'Historial de accesos del usuario autenticado.', '/seguridad/sesiones'),
-          ('Unidades Organizacionales', 'UNIDADES_ORGANIZACIONALES',
- 'Administración de unidades organizacionales de la institución.',
- '/seguridad/unidades-organizacionales')
+          ('Unidades Organizacionales', 'UNIDADES_ORGANIZACIONALES', 'Administración de unidades organizacionales de la institución.', '/seguridad/unidades-organizacionales')
       ) AS seed(nombre, codigo, descripcion, ruta)
       CROSS JOIN (
         SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND deleted_at IS NULL

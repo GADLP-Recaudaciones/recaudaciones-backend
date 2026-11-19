@@ -12,7 +12,7 @@ import { TipoTramiteCatalogoModule } from '../tipo-tramite-catalogo/tipo-tramite
     ArancelGeneralModule,
     TipoTramiteCatalogoModule,
   ],
-  controllers: [ArancelDetalleController],
+  //controllers: [ArancelDetalleController],
   providers: [ArancelDetalleService],
   exports: [ArancelDetalleService],
 })

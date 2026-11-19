@@ -12,6 +12,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { TipoArancel } from '../../tipo-arancel/entities/tipo-arancel.entity';
+import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
 /**
  * Entidad UnidadEjecutora.
@@ -21,7 +22,7 @@ import { TipoArancel } from '../../tipo-arancel/entities/tipo-arancel.entity';
  * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
  */
 
-@Entity({ schema: 'arancel-prueba', name: 'unidad_ejecutora' })
+@Entity({ schema: 'arancel_prueba', name: 'unidad_ejecutora' })
 export class UnidadEjecutora {
   /*
    * Identificador único de la unidad ejecutora.
@@ -39,6 +40,11 @@ export class UnidadEjecutora {
   })
   tipo_arancel_id!: string;
 
+  @Column({
+    type: 'uuid',
+    name: 'unidad_organizacional_id',
+  })
+  unidad_organizacional_id!: string;
   /*
    * Relación con el tipo de arancel.
    */
@@ -51,6 +57,16 @@ export class UnidadEjecutora {
     referencedColumnName: 'id',
   })
   tipo_arancel!: TipoArancel;
+
+  @ManyToOne(() => UnidadOrganizacional, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'unidad_organizacional_id',
+    referencedColumnName: 'id',
+  })
+  unidad_organizacional!: UnidadOrganizacional;
 
   /*
    * Nombre de la unidad ejecutora.

@@ -29,6 +29,7 @@ import {
   TipoArancelMessageResponse,
   TipoArancelResponse,
 } from './interfaces/tipo-arancel-response.interface';
+import { generarCodigo } from './util/generar-codigo.util';
 
 @Injectable()
 export class TipoArancelService {
@@ -39,24 +40,26 @@ export class TipoArancelService {
     private readonly tipoArancelRepository: Repository<TipoArancel>,
   ) {}
 
-  // CREAR
   async crear(
     dto: CreateTipoArancelDto,
     idUsuario: string,
   ): Promise<TipoArancelMessageResponse> {
+    const codigo = generarCodigo(dto.nombre, dto.tipo);
+
     const existe = await this.tipoArancelRepository.findOne({
-      where: { codigo: dto.codigo },
+      where: { codigo },
     });
 
     if (existe) {
       throw new ConflictException(
-        'Ya existe un tipo de arancel con ese código',
+        'Ya existe un tipo de arancel con el mismo nombre y tipo',
       );
     }
 
     const tipoArancel = this.tipoArancelRepository.create({
       id: randomUUID(),
       ...dto,
+      codigo,
       estado: 'ACTIVO',
       createdAt: new Date(),
       usuario_creador: { id: idUsuario },
@@ -66,17 +69,17 @@ export class TipoArancelService {
       await this.tipoArancelRepository.save(tipoArancel);
 
       return {
-        message: 'Tipo de arancel registrado correctamente',
+        message: `Tipo de arancel registrado correctamente. Código: ${codigo}`,
       };
     } catch (error: unknown) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ya existe un tipo de arancel con ese código',
+          'Ya existe un tipo de arancel con el mismo nombre y tipo',
         );
       }
 
       this.logger.error(
-        `Error al crear tipo de arancel. Código: ${dto.codigo}, Usuario: ${idUsuario}`,
+        `Error al crear tipo de arancel. Código: ${codigo}`,
         error instanceof Error ? error.stack : String(error),
       );
 
@@ -256,7 +259,6 @@ export class TipoArancelService {
     return mapearRespuesta(tipoArancel);
   }
 
-  // ACTUALIZAR
   async actualizar(
     id: string,
     dto: UpdateTipoArancelDto,
@@ -278,23 +280,28 @@ export class TipoArancelService {
       );
     }
 
-    // Verificar código duplicado
-    if (dto.codigo && dto.codigo !== tipoArancel.codigo) {
-      const codigoDuplicado = await this.tipoArancelRepository.findOne({
-        where: { codigo: dto.codigo },
-      });
+    const nombre = dto.nombre ?? tipoArancel.nombre;
+    const tipo = dto.tipo ?? tipoArancel.tipo;
 
-      if (codigoDuplicado) {
-        throw new ConflictException(
-          'Ya existe otro tipo de arancel con ese código',
-        );
-      }
+    // Regenerar código automáticamente.
+    const codigo = generarCodigo(nombre, tipo);
+
+    const codigoDuplicado = await this.tipoArancelRepository.findOne({
+      where: { codigo },
+    });
+
+    if (codigoDuplicado && codigoDuplicado.id !== id) {
+      throw new ConflictException(
+        'Ya existe otro tipo de arancel con el mismo nombre y tipo',
+      );
     }
 
-    Object.assign(tipoArancel, dto);
-
-    tipoArancel.updatedAt = new Date();
-    tipoArancel.usuario_actualizador = { id: idUsuario } as Usuario;
+    Object.assign(tipoArancel, {
+      ...dto,
+      codigo,
+      updatedAt: new Date(),
+      usuario_actualizador: { id: idUsuario } as Usuario,
+    });
 
     try {
       await this.tipoArancelRepository.save(tipoArancel);
@@ -305,7 +312,7 @@ export class TipoArancelService {
     } catch (error: unknown) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ya existe otro tipo de arancel con ese código',
+          'Ya existe otro tipo de arancel con el mismo nombre y tipo',
         );
       }
 

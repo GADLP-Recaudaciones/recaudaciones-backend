@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, IsNull, Repository } from 'typeorm';
+import { Brackets, In, IsNull, Repository } from 'typeorm';
 
 import { ArancelRequisito } from './entities/arancel-requisito.entity';
 import { ArancelDetalle } from '../arancel-detalle/entities/arancel-detalle.entity';
@@ -27,6 +27,7 @@ import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { QueryArancelRequisitoDto } from './dto/query-arancel-tarifa.dto';
 import { mapearRespuesta } from './util/map-response-arancel-tarifa.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { CreateArancelRequisitoBulkDto } from './dto/create-arancel-requisito-bulk.dto';
 
 @Injectable()
 export class ArancelRequisitoService {
@@ -151,6 +152,99 @@ export class ArancelRequisitoService {
 
       throw new InternalServerErrorException(
         'No se pudo asociar el requisito al arancel',
+      );
+    }
+  }
+
+  async crearEnBloque(
+    dto: CreateArancelRequisitoBulkDto,
+    idUsuario: string,
+  ): Promise<ArancelRequisitoMessageResponse> {
+    const { arancel_detalle_id, requisitos } = dto;
+
+    // Validar detalle
+    await this.validarDetalle(arancel_detalle_id);
+
+    // Evitar requisitos repetidos dentro del arreglo
+    const idsRequisitos = requisitos.map((r) => r.requisito_id);
+
+    if (new Set(idsRequisitos).size !== idsRequisitos.length) {
+      throw new ConflictException('La lista contiene requisitos duplicados');
+    }
+
+    // Validar requisitos existentes y activos
+    const requisitosActivos = await this.requisitoRepository.find({
+      where: {
+        id: In(idsRequisitos),
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (requisitosActivos.length !== idsRequisitos.length) {
+      throw new NotFoundException(
+        'Uno o más requisitos no existen o están inactivos',
+      );
+    }
+
+    // Validar asociaciones existentes
+    const existentes = await this.arancelRequisitoRepository.find({
+      where: {
+        arancel_detalle_id,
+        requisito_id: In(idsRequisitos),
+      },
+    });
+
+    if (existentes.length > 0) {
+      throw new ConflictException(
+        'Uno o más requisitos ya están asociados a este detalle de arancel',
+      );
+    }
+
+    const ahora = new Date();
+
+    const registros = requisitos.map((requisito) =>
+      this.arancelRequisitoRepository.create({
+        arancel_detalle_id,
+        arancel_detalle: { id: arancel_detalle_id },
+        requisito_id: requisito.requisito_id,
+        requisito: { id: requisito.requisito_id },
+        orden: requisito.orden,
+        estado: 'ACTIVO',
+        createdAt: ahora,
+        updatedAt: null,
+        deletedAt: null,
+        usuario_creador_id: idUsuario,
+        usuario_creador: { id: idUsuario },
+        usuario_actualizador_id: null,
+        usuario_eliminador_id: null,
+      }),
+    );
+
+    try {
+      await this.arancelRequisitoRepository.manager.transaction(
+        async (manager) => {
+          await manager.save(ArancelRequisito, registros);
+        },
+      );
+
+      return {
+        message: `${registros.length} requisito(s) asociado(s) correctamente al arancel`,
+      };
+    } catch (error: unknown) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'Uno o más requisitos ya están asociados a este detalle de arancel',
+        );
+      }
+
+      this.logger.error(
+        `Error al asociar requisitos en bloque. Detalle: ${arancel_detalle_id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'No se pudieron asociar los requisitos al arancel',
       );
     }
   }

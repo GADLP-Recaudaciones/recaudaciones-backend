@@ -11,6 +11,18 @@ export class CreateUnidadEjecutoraDto {
   tipo_arancel_id!: string;
 
   @ApiProperty({
+    example: 'uuid-unidad-organizacional',
+    type: String,
+  })
+  @IsNotEmpty({
+    message: 'La unidad organizacional es obligatoria',
+  })
+  @IsUUID('4', {
+    message: 'La unidad organizacional debe ser un UUID válido',
+  })
+  unidad_organizacional_id!: string;
+
+  @ApiProperty({
     example: 'Unidad Ejecutora Central',
     maxLength: 150,
     type: String,

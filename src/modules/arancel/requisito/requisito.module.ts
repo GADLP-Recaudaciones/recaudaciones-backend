@@ -12,7 +12,7 @@ import { RequisitoService } from './requisito.service';
     RequisitoModuleCatalogo,
     TipoTramiteCatalogoModule,
   ],
-  controllers: [RequisitoController],
+  //controllers: [RequisitoController],
   providers: [RequisitoService],
 })
 export class RequisitoModule {}

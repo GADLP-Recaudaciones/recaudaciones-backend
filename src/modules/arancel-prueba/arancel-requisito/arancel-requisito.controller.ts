@@ -29,6 +29,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiOkResponse,
+  ApiBody,
 } from '@nestjs/swagger';
 
 import { ArancelRequisitoService } from './arancel-requisito.service';
@@ -38,6 +39,8 @@ import { UpdateArancelRequisitoDto } from './dto/update-arancel-requisito.dto';
 
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { QueryArancelRequisitoDto } from './dto/query-arancel-tarifa.dto';
+import { CreateArancelRequisitoBulkDto } from './dto/create-arancel-requisito-bulk.dto';
+import { ArancelRequisitoMessageResponse } from './interface/arancel-requisito-response.interface';
 
 /**
  * Controlador: ArancelRequisitoController
@@ -105,6 +108,52 @@ export class ArancelRequisitoController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.arancelRequisitoService.crear(dto, userId);
+  }
+
+  @Post('bloque')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Registrar requisitos de un detalle de arancel',
+    description:
+      'Permite asociar uno o varios requisitos a un detalle de arancel. ' +
+      'La operación se ejecuta mediante una transacción: si ocurre un error, ' +
+      'ningún requisito será registrado.',
+  })
+  @ApiBody({
+    type: CreateArancelRequisitoBulkDto,
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Requisitos asociados correctamente.',
+    schema: {
+      example: {
+        message: '3 requisito(s) asociado(s) correctamente al arancel',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Los datos enviados no son válidos.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'El detalle de arancel o uno de los requisitos no existe o está inactivo.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Uno o varios requisitos ya están asociados o existen duplicados.',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Error interno al registrar los requisitos.',
+  })
+  crearEnBloque(
+    @Body() dto: CreateArancelRequisitoBulkDto,
+    @IdUsuarioAutenticado() userId: string,
+  ): Promise<ArancelRequisitoMessageResponse> {
+    return this.arancelRequisitoService.crearEnBloque(dto, userId);
   }
 
   /*
