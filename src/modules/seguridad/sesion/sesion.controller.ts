@@ -47,8 +47,6 @@ interface UsuarioAutenticado {
  * de acceso de los usuarios y delega su procesamiento al servicio.
  */
 @ApiTags('Seguridad / Sesión')
-@ApiBearerAuth('JWT')
-@UseGuards(AuthGuard('jwt'))
 @Controller('sesion')
 export class SesionController {
   constructor(private readonly sesionService: SesionService) {}
