@@ -55,7 +55,7 @@ export class CuentaBancariaController {
   /*
   Nombre de la ruta: cuenta-bancaria
   Método HTTP: POST
-  Descripción: Registra una nueva cuenta bancaria validando la existencia del banco y la dependencia, así como la unicidad del número de cuenta por banco.
+  Descripción: Registra una nueva cuenta bancaria validando la existencia del banco y la unidad organizacional, así como la unicidad del número de cuenta por banco.
   Cuerpo de la solicitud (Body):
     - CreateCuentaBancariaDto: Datos de la cuenta bancaria a registrar.
   Respuestas posibles:
@@ -72,7 +72,7 @@ export class CuentaBancariaController {
   @ApiOperation({
     summary: 'Registrar una cuenta bancaria',
     description:
-      'Registra una nueva cuenta bancaria validando banco, dependencia y unicidad.',
+      'Registra una nueva cuenta bancaria validando banco, unidad organizacional y unicidad.',
   })
   @ApiResponse({
     status: 201,

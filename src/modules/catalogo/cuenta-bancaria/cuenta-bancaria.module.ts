@@ -4,15 +4,14 @@ import { CuentaBancariaController } from './cuenta-bancaria.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CuentaBancaria } from './entities/cuenta-bancaria.entity';
 import { Banco } from '../banco/entities/banco.entity';
-import { Dependencia } from '../dependencia/entities/dependencia.entity';
 import { BancoModule } from '../banco/banco.module';
-import { DependenciaModule } from '../dependencia/dependencia.module';
+import { UnidadOrganizacionalModule } from 'src/modules/seguridad/unidad-organizacional/unidad-organizacional.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([CuentaBancaria, Banco, Dependencia]),
+    TypeOrmModule.forFeature([CuentaBancaria, Banco]),
     BancoModule,
-    DependenciaModule,
+    UnidadOrganizacionalModule,
   ],
   controllers: [CuentaBancariaController],
   providers: [CuentaBancariaService],

@@ -42,7 +42,7 @@ import {
 } from './interfaces/cuenta-bancaria-response.interface';
 import { mapearRespuesta } from './util/map-response-cuenta-bancaria.util';
 import { BancoService } from '../banco/banco.service';
-import { DependenciaService } from '../dependencia/dependencia.service';
+import { UnidadOrganizacionalService } from 'src/modules/seguridad/unidad-organizacional/unidad-organizacional.service';
 
 /**
  * Servicio encargado de gestionar las operaciones
@@ -67,21 +67,21 @@ export class CuentaBancariaService {
     @InjectRepository(CuentaBancaria)
     private readonly cuentaBancariaRepository: Repository<CuentaBancaria>,
     private readonly bancoService: BancoService,
-    private readonly dependenciaService: DependenciaService,
+    private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
   ) {}
 
   /*
   Nombre del método: crear
   Descripción: Registra una nueva cuenta bancaria, verificando sus referencias
-               (banco y dependencia opcional) y la unicidad por banco + número.
+               (banco y unidad organizacional opcional) y la unicidad por banco + número.
   Parámetros:
     - dto: CreateCuentaBancariaDto (banco_id, nro_cuenta, nombre_cuenta,
-           dependencia_id?, tipo)
+           unidad_organizacional_id?, tipo)
     - id_usuario: string (usuario que crea)
   Respuestas posibles:
     - 201: La cuenta bancaria fue registrada correctamente.
-    - 400: Banco o dependencia inválidos/inactivos.
-    - 404: No se encontró el banco o la dependencia.
+    - 400: Banco o unidad organizacional inválidos/inactivos.
+    - 404: No se encontró el banco o la unidad organizacional.
     - 409: El número de cuenta ya se encuentra registrado para este banco.
     - 500: Ocurrió un error al registrar la cuenta bancaria.
   Fecha de creación: 2026-11-10
@@ -95,9 +95,11 @@ export class CuentaBancariaService {
     // Valida que el banco exista delegando al BancoService.
     await this.bancoService.validarBanco(dto.banco_id);
 
-    // Valida la dependencia solo si fue enviada.
-    if (dto.dependencia_id) {
-      await this.dependenciaService.validarDependencia(dto.dependencia_id);
+    // Valida la unidad organizacional solo si fue enviada.
+    if (dto.unidad_organizacional_id) {
+      await this.unidadOrganizacionalService.validarUnidadOrganizacional(
+        dto.unidad_organizacional_id,
+      );
     }
 
     // Comprueba duplicidad de la cuenta por banco + número.
@@ -119,7 +121,7 @@ export class CuentaBancariaService {
       banco_id: dto.banco_id,
       nro_cuenta: dto.nro_cuenta,
       nombre_cuenta: dto.nombre_cuenta,
-      dependencia_id: dto.dependencia_id ?? null,
+      unidad_organizacional_id: dto.unidad_organizacional_id ?? null,
       tipo: dto.tipo,
       estado: 'ACTIVO',
       createdAt: new Date(),
@@ -155,11 +157,11 @@ export class CuentaBancariaService {
   /*
   Nombre del método: listar
   Descripción: Obtiene el listado paginado de cuentas bancarias aplicando
-               búsqueda, filtros (estado, banco, dependencia, tipo, fechas) y
+               búsqueda, filtros (estado, banco, unidad organizacional, tipo, fechas) y
                ordenamiento.
   Parámetros:
     - query: QueryCuentaBancariaDto (page, limit, search, status, startDate,
-             endDate, sortBy, sortOrder, banco_id, dependencia_id, tipo)
+             endDate, sortBy, sortOrder, banco_id, unidad_organizacional_id, tipo)
   Respuestas posibles:
     - 200: Listado paginado de cuentas bancarias.
     - 400: Rango de fechas inválido (startDate > endDate).
@@ -180,7 +182,7 @@ export class CuentaBancariaService {
       sortBy,
       sortOrder,
       banco_id,
-      dependencia_id,
+      unidad_organizacional_id,
       tipo,
     } = query;
 
@@ -217,9 +219,9 @@ export class CuentaBancariaService {
       filtros.banco_id = banco_id;
     }
 
-    // Filtro por dependencia
-    if (dependencia_id) {
-      filtros.dependencia_id = dependencia_id;
+    // Filtro por unidad organizacional.
+    if (unidad_organizacional_id) {
+      filtros.unidad_organizacional_id = unidad_organizacional_id;
     }
 
     // Filtro por tipo
@@ -251,6 +253,7 @@ export class CuentaBancariaService {
         { ...filtros, nro_cuenta: busqueda },
         { ...filtros, nombre_cuenta: busqueda },
         { ...filtros, tipo: busqueda },
+        { ...filtros, unidad_organizacional: { nombre: busqueda } },
       );
     } else {
       condiciones.push(filtros);
@@ -264,7 +267,7 @@ export class CuentaBancariaService {
             usuario_creador: true,
             usuario_actualizador: true,
             banco: true,
-            dependencia: true,
+            unidad_organizacional: true,
           },
           order: {
             [campoOrdenamiento]: sortOrder ?? 'DESC',
@@ -314,6 +317,7 @@ export class CuentaBancariaService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        unidad_organizacional: true,
       },
     });
 
@@ -329,17 +333,17 @@ export class CuentaBancariaService {
   /*
   Nombre del método: actualizar
   Descripción: Actualiza la información de una cuenta bancaria. Verifica su
-               estado ACTIVO, referencias (banco/dependencia) y unicidad por
+               estado ACTIVO, referencias (banco/unidad organizacional) y unicidad por
                banco + número cuando corresponda.
   Parámetros:
     - id: string (identificador de la cuenta bancaria)
     - dto: UpdateCuentaBancariaDto (banco_id?, nro_cuenta?, nombre_cuenta?,
-           dependencia_id?, tipo?)
+           unidad_organizacional_id?, tipo?)
     - id_usuario: string (usuario que actualiza)
   Respuestas posibles:
     - 200: La cuenta bancaria fue actualizada correctamente.
     - 400: No se puede actualizar una cuenta bancaria inactiva / referencias inválidas.
-    - 404: No se encontró la cuenta bancaria / banco / dependencia.
+    - 404: No se encontró la cuenta bancaria / banco / unidad organizacional.
     - 409: El número de cuenta ya se encuentra registrado para este banco.
     - 500: Ocurrió un error al actualizar la cuenta bancaria.
   Fecha de creación: 2026-11-10
@@ -373,8 +377,13 @@ export class CuentaBancariaService {
       await this.bancoService.validarBanco(dto.banco_id);
     }
 
-    if (dto.dependencia_id !== undefined && dto.dependencia_id !== null) {
-      await this.dependenciaService.validarDependencia(dto.dependencia_id);
+    if (
+      dto.unidad_organizacional_id !== undefined &&
+      dto.unidad_organizacional_id !== null
+    ) {
+      await this.unidadOrganizacionalService.validarUnidadOrganizacional(
+        dto.unidad_organizacional_id,
+      );
     }
 
     // Solo valida unicidad si cambia banco o número.
@@ -406,8 +415,8 @@ export class CuentaBancariaService {
       cuenta.nombre_cuenta = dto.nombre_cuenta;
     }
 
-    if (dto.dependencia_id !== undefined) {
-      cuenta.dependencia_id = dto.dependencia_id;
+    if (dto.unidad_organizacional_id !== undefined) {
+      cuenta.unidad_organizacional_id = dto.unidad_organizacional_id;
     }
 
     if (dto.tipo !== undefined) {

@@ -16,7 +16,8 @@
 export interface CuentaBancariaResponse {
   id: string;
   banco_id: string;
-  dependencia_id: string | null;
+  unidad_organizacional_id: string | null;
+  unidad_organizacional_nombre: string | null;
   nro_cuenta: string;
   nombre_cuenta: string;
   tipo: string;

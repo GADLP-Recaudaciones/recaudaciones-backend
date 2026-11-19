@@ -34,16 +34,16 @@ export class QueryCuentaBancariaDto extends QueryPaginatedDto {
   banco_id?: string;
 
   /**
-   * Identificador de la dependencia por la cual se filtrarán las cuentas.
+   * Identificador de la unidad organizacional por la cual se filtrarán las cuentas.
    */
   @ApiPropertyOptional({
     example: '646b0b24-4ca2-4cdd-89df-082046f76352',
   })
   @IsOptional()
   @IsUUID('4', {
-    message: 'El identificador de la dependencia no es válido',
+    message: 'El identificador de la unidad organizacional no es válido',
   })
-  dependencia_id?: string;
+  unidad_organizacional_id?: string;
 
   /**
    * Tipo de cuenta bancaria.

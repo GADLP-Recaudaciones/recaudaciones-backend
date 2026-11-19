@@ -44,6 +44,19 @@ export class UnidadOrganizacionalService {
     private readonly unidadRepository: Repository<UnidadOrganizacional>,
   ) {}
 
+  /** Valida que la unidad organizacional exista y esté activa. */
+  async validarUnidadOrganizacional(id: string): Promise<void> {
+    const unidad = await this.unidadRepository.findOne({
+      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+
+    if (!unidad) {
+      throw new NotFoundException(
+        'La unidad organizacional no existe o no se encuentra activa.',
+      );
+    }
+  }
+
   /**
    * Valida que la unidad organizacional superior exista,
    * esté activa y no genere una dependencia circular.

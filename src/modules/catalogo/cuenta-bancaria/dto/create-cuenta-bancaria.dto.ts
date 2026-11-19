@@ -70,18 +70,19 @@ export class CreateCuentaBancariaDto {
   nombre_cuenta!: string;
 
   /**
-   * Identificador de la dependencia asociada a la cuenta.
+   * Identificador de la unidad organizacional asociada a la cuenta.
    */
   @ApiPropertyOptional({
     example: '646b0b24-4ca2-4cdd-89df-082046f76352',
     nullable: true,
-    description: 'Identificador de la dependencia asociada a la cuenta.',
+    description:
+      'Identificador de la unidad organizacional asociada a la cuenta.',
   })
   @IsOptional()
   @IsUUID('4', {
-    message: 'El identificador de la dependencia no es válido',
+    message: 'El identificador de la unidad organizacional no es válido',
   })
-  dependencia_id?: string | null;
+  unidad_organizacional_id?: string | null;
 
   /**
    * Tipo de cuenta bancaria.

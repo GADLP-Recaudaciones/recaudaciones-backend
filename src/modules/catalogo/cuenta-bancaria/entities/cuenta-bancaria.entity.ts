@@ -10,7 +10,7 @@
 
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Banco } from 'src/modules/catalogo/banco/entities/banco.entity';
-import { Dependencia } from 'src/modules/catalogo/dependencia/entities/dependencia.entity';
+import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 import {
   Column,
   Entity,
@@ -22,7 +22,7 @@ import {
 
 /**
  * Entidad CuentaBancaria.
- * Representa la información bancaria, su dependencia asociada
+ * Representa la información bancaria, su unidad organizacional asociada
  * y los datos de auditoría de las cuentas registradas.
  *
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
@@ -53,27 +53,27 @@ export class CuentaBancaria {
   banco!: Banco;
 
   /*
-   * Identificador de la dependencia asociada a la cuenta.
+   * Identificador de la unidad organizacional asociada a la cuenta.
    */
   @Column({
     type: 'uuid',
-    name: 'dependencia_id',
+    name: 'unidad_organizacional_id',
     nullable: true,
   })
-  dependencia_id!: string | null;
+  unidad_organizacional_id!: string | null;
 
   /*
-   * Relación con la dependencia asociada a la cuenta.
+   * Relación con la unidad organizacional asociada a la cuenta.
    */
-  @ManyToOne(() => Dependencia, {
+  @ManyToOne(() => UnidadOrganizacional, {
     nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'dependencia_id',
+    name: 'unidad_organizacional_id',
     referencedColumnName: 'id',
   })
-  dependencia!: Dependencia | null;
+  unidad_organizacional!: UnidadOrganizacional | null;
 
   /*
    * Número de cuenta bancaria.

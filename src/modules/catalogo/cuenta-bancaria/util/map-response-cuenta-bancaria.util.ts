@@ -11,7 +11,8 @@ export function mapearRespuesta(
   return {
     id: cuenta.id,
     banco_id: cuenta.banco_id,
-    dependencia_id: cuenta.dependencia_id,
+    unidad_organizacional_id: cuenta.unidad_organizacional_id,
+    unidad_organizacional_nombre: cuenta.unidad_organizacional?.nombre ?? null,
     nro_cuenta: cuenta.nro_cuenta,
     nombre_cuenta: cuenta.nombre_cuenta,
     tipo: cuenta.tipo,
