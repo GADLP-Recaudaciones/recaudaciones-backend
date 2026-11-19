@@ -56,6 +56,12 @@ import { SujetoTransmisionModule } from './modules/tributaria/sujeto-transmision
 import { RequisitoTransmisionModule } from './modules/tributaria/requisito-transmision/requisito-transmision.module';
 import { CalculoTributarioModule } from './modules/tributaria/calculo-tributario/calculo-tributario.module';
 import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto/tributario-adjunto.module';
+import { TipoArancelModule } from './modules/arancel-prueba/tipo-arancel/tipo-arancel.module';
+import { UnidadEjecutoraModule } from './modules/arancel-prueba/unidad-ejecutora/unidad-ejecutora.module';
+import { ArancelDetalleModule as ArancelDetalleModulePrueba } from './modules/arancel-prueba/arancel-detalle/arancel-detalle.module';
+import { ArancelRequisitoModule as ArancelRequisitoModulePrueba } from './modules/arancel-prueba/arancel-requisito/arancel-requisito.module';
+import { ArancelGeneralModule as ArancelGeneralModulePrueba } from './modules/arancel-prueba/arancel-general/arancel-general.module';
+import { ArancelTarifaModule } from './modules/arancel-prueba/arancel-tarifa/arancel-tarifa.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -120,6 +126,12 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
     RequisitoTransmisionModule,
     CalculoTributarioModule,
     TributarioAdjuntoModule,
+    TipoArancelModule,
+    UnidadEjecutoraModule,
+    ArancelTarifaModule,
+    ArancelRequisitoModulePrueba,
+    ArancelDetalleModulePrueba,
+    ArancelGeneralModulePrueba,
   ],
   controllers: [AppController],
   providers: [
