@@ -9,10 +9,6 @@ export function mapearRespuesta(tarifa: ArancelTarifa): ArancelTarifaResponse {
     nro_arancel: tarifa.arancel_detalle?.nro_arancel ?? null,
     descripcion: tarifa.arancel_detalle?.descripcion ?? null,
 
-    arancel_general: tarifa.arancel_detalle?.arancel_general?.nombre ?? null,
-
-    unidad_ejecutora: tarifa.arancel_detalle?.unidad_ejecutora?.nombre ?? null,
-
     vigente_desde: tarifa.vigente_desde,
     vigente_hasta: tarifa.vigente_hasta,
     monto: String(tarifa.monto),

@@ -9,7 +9,15 @@ import {
 
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { Brackets, Repository } from 'typeorm';
+import {
+  Between,
+  Brackets,
+  FindOptionsWhere,
+  ILike,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 
 import { ArancelTarifa } from './entities/arancel-tarifa.entity';
 import { ArancelDetalle } from '../arancel-detalle/entities/arancel-detalle.entity';
@@ -203,41 +211,29 @@ export class ArancelTarifaService {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       startDate,
       endDate,
       status,
       search,
-      arancel_detalle_id,
-      vigente_desde,
-      vigente_hasta,
-      monto_min,
-      monto_max,
     } = query;
 
+    // Validar rango de fechas
     if (startDate && endDate && startDate > endDate) {
       throw new BadRequestException(
         'La fecha inicial no puede ser mayor que la fecha final.',
       );
     }
 
-    if (
-      monto_min !== undefined &&
-      monto_max !== undefined &&
-      monto_min > monto_max
-    ) {
-      throw new BadRequestException(
-        'El monto mínimo no puede ser mayor al monto máximo.',
-      );
-    }
-
+    // Campos permitidos para ordenar
     const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'tarifa._created_at',
-      vigente_desde: 'tarifa.vigente_desde',
-      vigente_hasta: 'tarifa.vigente_hasta',
-      monto: 'tarifa.monto',
-      estado: 'tarifa.estado',
+      _created_at: '_created_at',
+      createdAt: '_created_at',
+      vigente_desde: 'vigente_desde',
+      vigente_hasta: 'vigente_hasta',
+      monto: 'monto',
+      estado: 'estado',
     };
 
     const campoOrdenamiento = camposOrdenamiento[sortBy];
@@ -248,78 +244,88 @@ export class ArancelTarifaService {
       );
     }
 
-    const qb = this.tarifaRepository
-      .createQueryBuilder('tarifa')
-      .leftJoinAndSelect('tarifa.arancel_detalle', 'detalle')
-      .leftJoinAndSelect('detalle.arancel_general', 'general')
-      .leftJoinAndSelect('detalle.unidad_ejecutora', 'unidad')
-      .leftJoinAndSelect('tarifa._user_created_relacion', 'creador')
-      .leftJoinAndSelect('tarifa._user_update_relacion', 'actualizador')
-      .where('tarifa._deleted_at IS NULL');
-
-    if (status && status !== 'TODOS') {
-      qb.andWhere('tarifa.estado = :status', { status });
-    } else if (!status) {
-      qb.andWhere('tarifa.estado = :status', { status: 'ACTIVO' });
-    }
-
-    if (arancel_detalle_id) {
-      qb.andWhere('tarifa.arancel_detalle_id = :arancel_detalle_id', {
-        arancel_detalle_id,
-      });
-    }
-
-    if (vigente_desde) {
-      qb.andWhere('tarifa.vigente_desde >= :vigente_desde', {
-        vigente_desde,
-      });
-    }
-
-    if (vigente_hasta) {
-      qb.andWhere(
-        '(tarifa.vigente_hasta IS NULL OR tarifa.vigente_hasta <= :vigente_hasta)',
-        { vigente_hasta },
+    // Validar dirección del ordenamiento
+    if (!['ASC', 'DESC'].includes(sortOrder)) {
+      throw new BadRequestException(
+        'La dirección del ordenamiento no es válida.',
       );
     }
 
-    if (startDate) {
-      qb.andWhere('tarifa._created_at >= :startDate', { startDate });
+    // Construir condiciones
+    const where: FindOptionsWhere<ArancelTarifa>[] = [];
+
+    const condiciones: FindOptionsWhere<ArancelTarifa> = {};
+
+    // Filtro por estado
+    if (status && status !== 'TODOS') {
+      condiciones.estado = status;
+    } else if (!status) {
+      condiciones.estado = 'ACTIVO';
     }
 
-    if (endDate) {
-      qb.andWhere('tarifa._created_at <= :endDate', {
-        endDate: `${endDate} 23:59:59`,
-      });
+    // Filtro por fechas
+    if (startDate && endDate) {
+      condiciones._created_at = Between(
+        new Date(`${startDate}T00:00:00.000Z`),
+        new Date(`${endDate}T23:59:59.999Z`),
+      );
+    } else if (startDate) {
+      condiciones._created_at = MoreThanOrEqual(
+        new Date(`${startDate}T00:00:00.000Z`),
+      );
+    } else if (endDate) {
+      condiciones._created_at = LessThanOrEqual(
+        new Date(`${endDate}T23:59:59.999Z`),
+      );
     }
 
-    if (monto_min !== undefined) {
-      qb.andWhere('tarifa.monto >= :monto_min', { monto_min });
-    }
-
-    if (monto_max !== undefined) {
-      qb.andWhere('tarifa.monto <= :monto_max', { monto_max });
-    }
-
+    // Búsqueda general
     if (search) {
-      qb.andWhere(
-        new Brackets((sub) => {
-          sub
-            .where('detalle.nro_arancel ILIKE :search')
-            .orWhere('detalle.descripcion ILIKE :search')
-            .orWhere('general.nombre ILIKE :search')
-            .orWhere('unidad.nombre ILIKE :search');
-        }),
-      ).setParameter('search', `%${search}%`);
+      where.push(
+        {
+          ...condiciones,
+          arancel_detalle: { nro_arancel: ILike(`%${search}%`) },
+        },
+        {
+          ...condiciones,
+          arancel_detalle: { descripcion: ILike(`%${search}%`) },
+        },
+        {
+          ...condiciones,
+          arancel_detalle: {
+            arancel_general: { nombre: ILike(`%${search}%`) },
+          },
+        },
+        {
+          ...condiciones,
+          arancel_detalle: {
+            unidad_ejecutora: { nombre: ILike(`%${search}%`) },
+          },
+        },
+      );
+    } else {
+      where.push(condiciones);
     }
 
     const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await qb
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] = await this.tarifaRepository.findAndCount({
+        where,
+        relations: {
+          arancel_detalle: {
+            arancel_general: true,
+            unidad_ejecutora: true,
+          },
+          _user_created_relacion: true,
+          _user_update_relacion: true,
+        },
+        order: {
+          [campoOrdenamiento]: sortOrder,
+        },
+        skip,
+        take: limit,
+      });
 
       const totalPages = Math.ceil(total / limit);
 
@@ -339,7 +345,10 @@ export class ArancelTarifaService {
         `Error al listar tarifas. Página: ${page}`,
         error instanceof Error ? error.stack : String(error),
       );
-      throw error;
+
+      throw new InternalServerErrorException(
+        'No se pudieron listar las tarifas.',
+      );
     }
   }
 

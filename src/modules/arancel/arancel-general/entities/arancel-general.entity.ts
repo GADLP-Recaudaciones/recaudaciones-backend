@@ -16,7 +16,9 @@ import {
   ManyToOne,
   JoinColumn,
   PrimaryGeneratedColumn,
+  OneToMany,
 } from 'typeorm';
+import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
 
 /**
  * Entidad ArancelGeneral.
@@ -164,4 +166,7 @@ export class ArancelGeneral {
     referencedColumnName: 'id',
   })
   _user_delete_relacion!: Usuario | null;
+
+  @OneToMany(() => ArancelDetalle, (detalle) => detalle.arancel_general)
+  detalles!: ArancelDetalle[];
 }

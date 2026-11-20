@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { ArancelDetalle } from './entities/arancel-detalle.entity';
 import { CreateArancelDetalleDto } from './dto/create-arancel-detalle.dto';
@@ -155,60 +155,85 @@ export class ArancelDetalleService {
       status,
     } = query;
 
-    const camposOrdenamiento: Record<string, string> = {
+    const camposOrdenamiento: Record<string, keyof ArancelDetalle> = {
       _created_at: '_created_at',
       nro_arancel: 'nro_arancel',
       descripcion: 'descripcion',
       estado: 'estado',
     };
 
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
+    const campoOrdenamiento = camposOrdenamiento[String(sortBy)];
 
     if (!campoOrdenamiento) {
       throw new BadRequestException(
         'El campo de ordenamiento solicitado no es válido',
       );
     }
+    const estado =
+      status && status !== 'TODOS' ? status : !status ? 'ACTIVO' : undefined;
 
-    const queryBuilder = this.arancelDetalleRepository
-      .createQueryBuilder('detalle')
-      .leftJoinAndSelect('detalle.arancel_general', 'arancelGeneral')
-      .leftJoinAndSelect('detalle.unidad_ejecutora', 'unidadEjecutora')
-      .leftJoinAndSelect('detalle._user_created_relacion', 'usuarioCreador')
-      .leftJoinAndSelect('detalle._user_update_relacion', 'usuarioActualizador')
-      .leftJoinAndSelect('detalle._user_delete_relacion', 'usuarioEliminador');
+    const relaciones = {
+      arancel_general: true,
+      unidad_ejecutora: true,
+      _user_created_relacion: true,
+      _user_update_relacion: true,
+      _user_delete_relacion: true,
+    };
 
-    if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('detalle.estado = :status', { status });
-    } else if (!status) {
-      queryBuilder.andWhere('detalle.estado = :status', {
-        status: 'ACTIVO',
-      });
+    const where: FindOptionsWhere<ArancelDetalle>[] = [];
+
+    const filtroBase: FindOptionsWhere<ArancelDetalle> = {};
+
+    if (estado) {
+      filtroBase.estado = estado;
     }
 
-    queryBuilder.andWhere('detalle._deleted_at IS NULL');
+    if (search?.trim()) {
+      const busqueda = ILike(`%${search.trim()}%`);
 
-    if (search) {
-      queryBuilder.andWhere(
-        `(
-          detalle.nro_arancel ILIKE :search
-          OR detalle.descripcion ILIKE :search
-          OR arancelGeneral.nombre ILIKE :search
-          OR unidadEjecutora.nombre ILIKE :search
-          OR unidadEjecutora.codigo ILIKE :search
-        )`,
-        { search: `%${search}%` },
+      where.push(
+        {
+          ...filtroBase,
+          nro_arancel: busqueda,
+        },
+        {
+          ...filtroBase,
+          descripcion: busqueda,
+        },
+        {
+          ...filtroBase,
+          arancel_general: {
+            nombre: busqueda,
+          },
+        },
+        {
+          ...filtroBase,
+          unidad_ejecutora: {
+            nombre: busqueda,
+          },
+        },
+        {
+          ...filtroBase,
+          unidad_ejecutora: {
+            codigo: busqueda,
+          },
+        },
       );
+    } else {
+      where.push(filtroBase);
     }
-
-    const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(`detalle.${campoOrdenamiento}`, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] =
+        await this.arancelDetalleRepository.findAndCount({
+          relations: relaciones,
+          where,
+          order: {
+            [campoOrdenamiento]: sortOrder,
+          },
+          skip: (page - 1) * limit,
+          take: limit,
+        });
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
@@ -360,7 +385,6 @@ export class ArancelDetalleService {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
         id,
-        _deleted_at: IsNull(),
       },
     });
 
