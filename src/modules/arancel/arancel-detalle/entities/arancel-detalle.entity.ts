@@ -91,6 +91,15 @@ export class ArancelDetalle {
   })
   nro_arancel!: string;
 
+  /**
+   * Grupo del detalle del arancel.
+   */
+  @Column({
+    name: 'grupo',
+    type: 'varchar',
+  })
+  grupo!: string;
+
   /*
    * Descripción del detalle del arancel.
    */

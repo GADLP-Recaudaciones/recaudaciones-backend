@@ -24,6 +24,12 @@ export class CreateArancelDetalleDto {
   @MaxLength(50)
   nro_arancel!: string;
 
+  @ApiProperty({ example: 'VALORES', maxLength: 50 })
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(50)
+  grupo!: string;
+
   @ApiProperty({
     example: 'Certificación de documentos administrativos',
   })

@@ -2,6 +2,8 @@ export interface UnidadEjecutoraResponse {
   id: string;
   tipo_arancel_id: string;
   tipo_arancel: string | null;
+  unidad_organizacional_id: string;
+  unidad_organizacional: string;
   nombre: string;
   codigo: string;
   estado: string;
