@@ -34,6 +34,16 @@ export class CreateUnidadOrganizacionalDto {
     message: 'El tipo no debe superar los 30 caracteres.',
   })
   tipo!: string;
+  
+  @ApiProperty({
+    example: 2026,
+    maxLength: 20,
+    description: 'Gestión correspondiente a la unidad organizacional.',
+  })
+
+
+@IsNotEmpty({ message: 'La gestión es obligatoria.' })
+gestion!: number;
 
   @ApiPropertyOptional({
     example: '8b461287-8416-412e-84e7-b5c77615ea2a',
