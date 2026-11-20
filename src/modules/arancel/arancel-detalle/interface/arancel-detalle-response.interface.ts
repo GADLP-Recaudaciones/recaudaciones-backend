@@ -5,6 +5,7 @@ export interface ArancelDetalleResponse {
   unidad_ejecutora_id: string;
   unidad_ejecutora: string;
   nro_arancel: string;
+  grupo: string;
   descripcion: string;
   monto_variable: boolean;
   estado: string;

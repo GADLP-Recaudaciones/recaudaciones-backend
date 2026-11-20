@@ -7,7 +7,10 @@ export function mapearRespuesta(
   return {
     id: unidad.id,
     tipo_arancel_id: unidad.tipo_arancel_id,
-    tipo_arancel: unidad.tipo_arancel?.nombre ?? null,
+    tipo_arancel: unidad.tipo_arancel?.nombre ?? '',
+    unidad_organizacional_id: unidad.unidad_organizacional_id,
+    unidad_organizacional: unidad.unidad_organizacional?.nombre ?? '',
+
     nombre: unidad.nombre,
     codigo: unidad.codigo,
     estado: unidad.estado,

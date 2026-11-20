@@ -11,6 +11,7 @@ export function mapearRespuesta(
     unidad_ejecutora_id: detalle.unidad_ejecutora_id,
     unidad_ejecutora: detalle.unidad_ejecutora?.nombre ?? '',
     nro_arancel: detalle.nro_arancel,
+    grupo: detalle.grupo,
     descripcion: detalle.descripcion,
     monto_variable: detalle.monto_variable,
     estado: detalle.estado,
