@@ -3,8 +3,6 @@ export interface ArancelTarifaResponse {
   arancel_detalle_id: string;
   nro_arancel: string | null;
   descripcion: string | null;
-  arancel_general: string | null;
-  unidad_ejecutora: string | null;
   vigente_desde: string;
   vigente_hasta: string | null;
   monto: string;

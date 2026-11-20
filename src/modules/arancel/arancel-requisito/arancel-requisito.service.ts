@@ -254,7 +254,7 @@ export class ArancelRequisitoService {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       search,
       startDate,
@@ -269,10 +269,9 @@ export class ArancelRequisitoService {
     }
 
     const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'ar._created_at',
+      _created_at: 'ar._created_at',
       orden: 'ar.orden',
       estado: 'ar.estado',
-      obligado: 'ar.obligado',
       nro_arancel: 'detalle.nro_arancel',
       codigo_requisito: 'requisito.codigo',
     };
@@ -290,8 +289,7 @@ export class ArancelRequisitoService {
       .leftJoinAndSelect('ar.arancel_detalle', 'detalle')
       .leftJoinAndSelect('ar.requisito', 'requisito')
       .leftJoinAndSelect('ar._user_created_relacion', 'creador')
-      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador')
-      .where('ar._deleted_at IS NULL');
+      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador');
 
     if (status && status !== 'TODOS') {
       queryBuilder.andWhere('ar.estado = :status', { status });

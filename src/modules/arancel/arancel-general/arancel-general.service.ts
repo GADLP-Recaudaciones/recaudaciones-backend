@@ -26,6 +26,8 @@ import { mapearRespuesta } from './util/map-response-arancel-general.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { mapearRespuestaDetalle } from './util/map-response-arancel-general-detalle.util';
+import { ArancelGeneralDetalleResponse } from './interface/arancel-general-detalle-response.interface';
 
 @Injectable()
 export class ArancelGeneralService {
@@ -224,26 +226,47 @@ export class ArancelGeneralService {
     }
   }
 
-  // BUSCAR ARANCEL GENERAL POR ID
-  async buscarPorId(id: string): Promise<ArancelGeneralResponse> {
-    const arancel = await this.arancelGeneralRepository.findOne({
-      where: { id },
-      relations: {
-        _user_created_relacion: true,
-        _user_update_relacion: true,
-        _user_delete_relacion: true,
-      },
-    });
+  // BUSCAR ARANCEL GENERAL POR ID CON SUS DETALLES
+  async buscarPorId(id: string): Promise<ArancelGeneralDetalleResponse> {
+    try {
+      const arancel = await this.arancelGeneralRepository.findOne({
+        where: { id },
+        relations: {
+          _user_created_relacion: true,
+          _user_update_relacion: true,
+          _user_delete_relacion: true,
 
-    if (!arancel) {
-      throw new NotFoundException(
-        'No existe un arancel general con ese identificador',
+          detalles: {
+            unidad_ejecutora: {
+              unidad_organizacional: true,
+              tipo_arancel: true,
+            },
+          },
+        },
+      });
+
+      if (!arancel) {
+        throw new NotFoundException(
+          'No existe un arancel general con ese identificador',
+        );
+      }
+
+      return mapearRespuestaDetalle(arancel);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      this.logger.error(
+        `Error al obtener arancel general con detalles. ID: ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'No se pudo obtener el arancel general con sus detalles',
       );
     }
-
-    return mapearRespuesta(arancel);
   }
-
   // ACTUALIZAR ARANCEL GENERAL
   async actualizar(
     id: string,

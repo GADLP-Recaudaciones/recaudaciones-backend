@@ -106,7 +106,7 @@ export class TipoArancelService {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       startDate,
       endDate,
@@ -121,7 +121,7 @@ export class TipoArancelService {
     }
 
     const camposOrdenamiento = [
-      'createdAt',
+      '_created_at',
       'codigo',
       'nombre',
       'tipo',
