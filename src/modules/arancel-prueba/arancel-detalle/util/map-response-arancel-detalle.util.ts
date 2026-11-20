@@ -14,7 +14,13 @@ export function mapearRespuesta(
     descripcion: detalle.descripcion,
     monto_variable: detalle.monto_variable,
     estado: detalle.estado,
-    responsable_creacion: detalle.usuario_creador?.username ?? null,
-    responsable_actualizacion: detalle.usuario_actualizador?.username ?? null,
+
+    _created_at: detalle._created_at,
+    _updated_at: detalle._updated_at,
+    _deleted_at: detalle._deleted_at,
+
+    _user_created: detalle._user_created_relacion?.username ?? '',
+    _user_update: detalle._user_update_relacion?.username ?? null,
+    _user_delete: detalle._user_delete_relacion?.username ?? null,
   };
 }

@@ -8,8 +8,6 @@
  * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
  */
 
-import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-
 import {
   Entity,
   Column,
@@ -19,6 +17,7 @@ import {
 } from 'typeorm';
 import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 /**
  * Entidad ArancelDetalle.
@@ -124,20 +123,20 @@ export class ArancelDetalle {
    * Fecha y hora de creación.
    */
   @Column({
-    type: 'timestamptz',
+    type: 'timestamp',
     name: '_created_at',
   })
-  createdAt!: Date;
+  _created_at!: Date;
 
   /*
    * Fecha y hora de última actualización.
    */
   @Column({
-    type: 'timestamptz',
+    type: 'timestamp',
     name: '_updated_at',
     nullable: true,
   })
-  updatedAt!: Date | null;
+  _updated_at!: Date | null;
 
   /*
    * Fecha y hora de eliminación lógica.
@@ -147,16 +146,16 @@ export class ArancelDetalle {
     name: '_deleted_at',
     nullable: true,
   })
-  deletedAt!: Date | null;
+  _deleted_at!: Date | null;
 
   /*
    * Identificador del usuario creador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_creador_id',
+    type: 'varchar',
+    name: '_user_created',
   })
-  usuario_creador_id!: string;
+  _user_created!: string;
 
   /*
    * Relación con el usuario creador.
@@ -166,20 +165,20 @@ export class ArancelDetalle {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_creador_id',
-    referencedColumnName: 'id',
+    name: '_user_created',
+    referencedColumnName: 'username',
   })
-  usuario_creador!: Usuario;
+  _user_created_relacion!: Usuario;
 
   /*
    * Identificador del usuario actualizador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_actualizador_id',
+    type: 'varchar',
+    name: '_user_update',
     nullable: true,
   })
-  usuario_actualizador_id!: string | null;
+  _user_update!: string | null;
 
   /*
    * Relación con el usuario actualizador.
@@ -189,20 +188,20 @@ export class ArancelDetalle {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_actualizador_id',
-    referencedColumnName: 'id',
+    name: '_user_update',
+    referencedColumnName: 'username',
   })
-  usuario_actualizador!: Usuario | null;
+  _user_update_relacion!: Usuario | null;
 
   /*
    * Identificador del usuario que realizó la baja lógica.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_eliminador_id',
+    type: 'varchar',
+    name: '_user_delete',
     nullable: true,
   })
-  usuario_eliminador_id!: string | null;
+  _user_delete!: string | null;
 
   /*
    * Relación con el usuario que realizó la baja lógica.
@@ -212,8 +211,8 @@ export class ArancelDetalle {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_eliminador_id',
-    referencedColumnName: 'id',
+    name: '_user_delete',
+    referencedColumnName: 'username',
   })
-  usuario_eliminador!: Usuario | null;
+  _user_delete_relacion!: Usuario | null;
 }

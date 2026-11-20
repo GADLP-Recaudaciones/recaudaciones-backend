@@ -9,7 +9,15 @@ import {
 
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { Brackets, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  ILike,
+  IsNull,
+  LessThan,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 
 import { randomUUID } from 'crypto';
 
@@ -87,7 +95,6 @@ export class TipoArancelService {
     }
   }
 
-  // LISTAR
   async listar(
     query: QueryTipoArancelDto,
   ): Promise<PaginatedResponse<TipoArancelResponse>> {
@@ -108,85 +115,78 @@ export class TipoArancelService {
       );
     }
 
-    const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'ta.createdAt',
-      codigo: 'ta.codigo',
-      nombre: 'ta.nombre',
-      tipo: 'ta.tipo',
-      grupo: 'ta.grupo',
-      estado: 'ta.estado',
-    };
+    const camposOrdenamiento = [
+      'createdAt',
+      'codigo',
+      'nombre',
+      'tipo',
+      'grupo',
+      'estado',
+    ];
 
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
-
-    if (!campoOrdenamiento) {
+    if (!camposOrdenamiento.includes(sortBy)) {
       throw new BadRequestException(
         'El campo de ordenamiento solicitado no es válido',
       );
     }
 
-    const queryBuilder = this.tipoArancelRepository
-      .createQueryBuilder('ta')
-      .leftJoinAndSelect('ta.usuario_creador', 'usuario_creador')
-      .leftJoinAndSelect('ta.usuario_actualizador', 'usuario_actualizador')
-      .leftJoinAndSelect('ta.usuario_eliminador', 'usuario_eliminador');
-
-    // Registros no eliminados lógicamente
-    queryBuilder.andWhere('ta.deletedAt IS NULL');
+    const where: FindOptionsWhere<TipoArancel>[] = [];
 
     // Filtro por estado
+    const estadoWhere: FindOptionsWhere<TipoArancel> = {};
+
     if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('ta.estado = :status', { status });
+      estadoWhere.estado = status;
     } else if (!status) {
-      queryBuilder.andWhere('ta.estado = :status', {
-        status: 'ACTIVO',
-      });
+      estadoWhere.estado = 'ACTIVO';
+    }
+
+    // Filtro por fechas
+    if (startDate && endDate) {
+      estadoWhere.createdAt = Between(
+        new Date(`${startDate}T00:00:00.000Z`),
+        new Date(`${endDate}T23:59:59.999Z`),
+      );
+    } else if (startDate) {
+      estadoWhere.createdAt = MoreThanOrEqual(
+        new Date(`${startDate}T00:00:00.000Z`),
+      );
+    } else if (endDate) {
+      estadoWhere.createdAt = LessThan(
+        new Date(
+          new Date(`${endDate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000,
+        ),
+      );
     }
 
     // Búsqueda general
     if (search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('ta.codigo ILIKE :search', {
-            search: `%${search}%`,
-          })
-            .orWhere('ta.nombre ILIKE :search', {
-              search: `%${search}%`,
-            })
-            .orWhere('ta.tipo ILIKE :search', {
-              search: `%${search}%`,
-            })
-            .orWhere('ta.grupo ILIKE :search', {
-              search: `%${search}%`,
-            });
-        }),
+      where.push(
+        { ...estadoWhere, codigo: ILike(`%${search}%`) },
+        { ...estadoWhere, nombre: ILike(`%${search}%`) },
+        { ...estadoWhere, tipo: ILike(`%${search}%`) },
+        { ...estadoWhere, grupo: ILike(`%${search}%`) },
       );
-    }
-
-    // Filtro por fecha inicial
-    if (startDate) {
-      queryBuilder.andWhere('ta.createdAt >= :startDate', {
-        startDate: new Date(`${startDate}T00:00:00.000Z`),
-      });
-    }
-
-    // Filtro por fecha final
-    if (endDate) {
-      queryBuilder.andWhere('ta.createdAt < :endDate', {
-        endDate: new Date(
-          new Date(`${endDate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000,
-        ),
-      });
+    } else {
+      where.push(estadoWhere);
     }
 
     const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] = await this.tipoArancelRepository.findAndCount({
+        where,
+        relations: {
+          usuario_creador: true,
+          usuario_actualizador: true,
+          usuario_eliminador: true,
+        },
+        order: {
+          [sortBy]: sortOrder,
+        },
+        skip,
+        take: limit,
+      });
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
