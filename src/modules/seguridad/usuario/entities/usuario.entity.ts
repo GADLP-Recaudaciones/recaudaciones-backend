@@ -1,12 +1,10 @@
 import {
   Column,
-  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
-  UpdateDateColumn,
 } from 'typeorm';
 import { UnidadOrganizacional } from '../../unidad-organizacional/entities/unidad-organizacional.entity';
 
@@ -29,6 +27,23 @@ export class Usuario {
   /** Identificador UUID del usuario. */
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  /** Unidad organizacional a la que pertenece el usuario. */
+  @Column({
+    type: 'uuid',
+    name: 'unidad_organizacional_id',
+    nullable: true,
+  })
+  unidad_organizacional_id!: string | null;
+
+  @ManyToOne(() => UnidadOrganizacional, (unidad) => unidad.usuarios, {
+    nullable: true,
+  })
+  @JoinColumn({
+    name: 'unidad_organizacional_id',
+    referencedColumnName: 'id',
+  })
+  unidad_organizacional!: UnidadOrganizacional | null;
 
   /** Nombre de usuario utilizado para identificarlo. */
   @Column({
@@ -111,15 +126,15 @@ export class Usuario {
   ultimoAcceso!: Date | null;
 
   /** Fecha y hora de creación del usuario. */
-  @CreateDateColumn({
-    name: 'created_at',
+  @Column({
+    name: '_created_at',
     type: 'timestamptz',
   })
   createdAt!: Date;
 
   /** Fecha y hora de la última modificación. */
-  @UpdateDateColumn({
-    name: 'updated_at',
+  @Column({
+    name: '_updated_at',
     type: 'timestamptz',
     nullable: true,
   })
@@ -127,20 +142,21 @@ export class Usuario {
 
   /** Fecha de eliminación lógica, si corresponde. */
   @Column({
-    name: 'deleted_at',
+    name: '_deleted_at',
     type: 'timestamptz',
     nullable: true,
   })
   deletedAt!: Date | null;
 
   /**
-   * Identificador del usuario que creó el registro.
+   * Username del usuario que creó el registro.
    * Permite NULL para inicializar el primer usuario
    * administrador del sistema.
    */
   @Column({
-    type: 'uuid',
+    type: 'varchar',
     name: '_user_created',
+    length: 100,
     nullable: true,
   })
   _user_created!: string | null;
@@ -154,14 +170,15 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_created',
-    referencedColumnName: 'id',
+    referencedColumnName: 'username',
   })
   usuario_creador!: Usuario | null;
 
-  /** Identificador del usuario que realizó la actualización. */
+  /** Username del usuario que realizó la actualización. */
   @Column({
-    type: 'uuid',
+    type: 'varchar',
     name: '_user_update',
+    length: 100,
     nullable: true,
   })
   _user_update!: string | null;
@@ -175,14 +192,15 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_update',
-    referencedColumnName: 'id',
+    referencedColumnName: 'username',
   })
   usuario_actualizador!: Usuario | null;
 
-  /** Identificador del usuario que realizó la eliminación lógica. */
+  /** Username del usuario que realizó la eliminación lógica. */
   @Column({
-    type: 'uuid',
+    type: 'varchar',
     name: '_user_delete',
+    length: 100,
     nullable: true,
   })
   _user_delete!: string | null;
@@ -196,23 +214,7 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_delete',
-    referencedColumnName: 'id',
+    referencedColumnName: 'username',
   })
   usuario_eliminador!: Usuario | null;
-
-  @Column({
-    type: 'uuid',
-    name: 'unidad_organizacional_id',
-    nullable: true,
-  })
-  unidad_organizacional_id!: string | null;
-
-  @ManyToOne(() => UnidadOrganizacional, (unidad) => unidad.usuarios, {
-    nullable: true,
-  })
-  @JoinColumn({
-    name: 'unidad_organizacional_id',
-    referencedColumnName: 'id',
-  })
-  unidad_organizacional!: UnidadOrganizacional | null;
 }

@@ -40,6 +40,39 @@ export class UnidadOrganizacional {
   id!: string;
 
   /*
+   * Identificador de la unidad organizacional superior.
+   * Permite establecer la dependencia jerárquica.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'unidad_superior_id',
+    nullable: true,
+  })
+  unidad_superior_id!: string | null;
+
+  /*
+   * Relación con la unidad organizacional superior.
+   */
+  @ManyToOne(
+    () => UnidadOrganizacional,
+    (unidad) => unidad.unidades_dependientes,
+    {
+      nullable: true,
+    },
+  )
+  @JoinColumn({
+    name: 'unidad_superior_id',
+    referencedColumnName: 'id',
+  })
+  unidad_superior!: UnidadOrganizacional | null;
+
+  /*
+   * Relación con las unidades organizacionales dependientes.
+   */
+  @OneToMany(() => UnidadOrganizacional, (unidad) => unidad.unidad_superior)
+  unidades_dependientes!: UnidadOrganizacional[];
+
+  /*
    * Código identificador de la unidad organizacional.
    */
   @Column({
@@ -72,37 +105,13 @@ export class UnidadOrganizacional {
   tipo!: string;
 
   /*
-   * Identificador de la unidad organizacional superior.
-   * Permite establecer la dependencia jerárquica.
+   * Gestión (año) a la que corresponde el registro.
    */
   @Column({
-    type: 'uuid',
-    name: 'unidad_superior_id',
-    nullable: true,
+    type: 'smallint',
+    name: 'gestion',
   })
-  unidad_superior_id!: string | null;
-
-  /*
-   * Relación con la unidad organizacional superior.
-   */
-  @ManyToOne(
-    () => UnidadOrganizacional,
-    (unidad) => unidad.unidades_dependientes,
-    {
-      nullable: true,
-    },
-  )
-  @JoinColumn({
-    name: 'unidad_superior_id',
-    referencedColumnName: 'id',
-  })
-  unidad_superior!: UnidadOrganizacional | null;
-
-  /*
-   * Relación con las unidades organizacionales dependientes.
-   */
-  @OneToMany(() => UnidadOrganizacional, (unidad) => unidad.unidad_superior)
-  unidades_dependientes!: UnidadOrganizacional[];
+  gestion!: number;
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
@@ -147,11 +156,12 @@ export class UnidadOrganizacional {
   deletedAt!: Date | null;
 
   /*
-   * Identificador del usuario creador.
+   * Username del usuario creador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_creador_id',
+    type: 'varchar',
+    name: '_user_created',
+    length: 100,
   })
   usuario_creador_id!: string;
 
@@ -163,17 +173,18 @@ export class UnidadOrganizacional {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_creador_id',
-    referencedColumnName: 'id',
+    name: '_user_created',
+    referencedColumnName: 'username',
   })
   usuario_creador!: Usuario;
 
   /*
-   * Identificador del usuario actualizador.
+   * Username del usuario actualizador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_actualizador_id',
+    type: 'varchar',
+    name: '_user_update',
+    length: 100,
     nullable: true,
   })
   usuario_actualizador_id!: string | null;
@@ -186,17 +197,18 @@ export class UnidadOrganizacional {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_actualizador_id',
-    referencedColumnName: 'id',
+    name: '_user_update',
+    referencedColumnName: 'username',
   })
   usuario_actualizador!: Usuario | null;
 
   /*
-   * Identificador del usuario que realizó la baja lógica.
+   * Username del usuario que realizó la baja lógica.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_eliminador_id',
+    type: 'varchar',
+    name: '_user_delete',
+    length: 100,
     nullable: true,
   })
   usuario_eliminador_id!: string | null;
@@ -209,8 +221,8 @@ export class UnidadOrganizacional {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_eliminador_id',
-    referencedColumnName: 'id',
+    name: '_user_delete',
+    referencedColumnName: 'username',
   })
   usuario_eliminador!: Usuario | null;
 
