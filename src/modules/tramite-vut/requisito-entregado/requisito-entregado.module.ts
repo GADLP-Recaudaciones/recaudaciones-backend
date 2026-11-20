@@ -5,7 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RequisitoEntregado } from './entities/requisito-entregado.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { ArancelRequisito } from 'src/modules/arancel/requisito/entities/requisito.entity';
+import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
 
 @Module({
   imports: [

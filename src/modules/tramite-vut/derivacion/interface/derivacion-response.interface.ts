@@ -1,12 +1,11 @@
 export interface DerivacionResponse {
   id: string;
   tramite_id: string;
-  dependencia_destino_id: string;
-  dependencia_destino: {
+  unidad_organizacional_destino_id: string;
+  unidad_organizacional_destino: {
     id: string;
     codigo: string;
     nombre: string;
-    abreviacion: string | null;
   };
   fecha_derivacion: Date;
   estado_derivacion: string;

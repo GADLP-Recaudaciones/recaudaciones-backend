@@ -10,7 +10,7 @@
 
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
-import { Dependencia } from 'src/modules/catalogo/dependencia/entities/dependencia.entity';
+import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
 import {
   Entity,
@@ -23,7 +23,7 @@ import {
 
 /**
  * Entidad Derivacion.
- * Representa el movimiento de un expediente hacia una dependencia.
+ * Representa el movimiento de un expediente hacia una unidad organizacional.
  *
  * Pueden existir varias derivaciones para un mismo trámite.
  * La vista correspondiente selecciona la última derivación activa.
@@ -54,13 +54,13 @@ export class Derivacion {
   tramite_id!: string;
 
   /*
-   * Identificador de la dependencia de destino.
+   * Identificador de la unidad organizacional de destino.
    */
   @Column({
     type: 'uuid',
-    name: 'dependencia_destino_id',
+    name: 'unidad_organizacional_destino_id',
   })
-  dependencia_destino_id!: string;
+  unidad_organizacional_destino_id!: string;
 
   /*
    * Identificador del usuario creador.
@@ -108,17 +108,17 @@ export class Derivacion {
   tramite!: Tramite;
 
   /*
-   * Relación con la dependencia de destino.
+   * Relación con la unidad organizacional de destino.
    */
-  @ManyToOne(() => Dependencia, {
+  @ManyToOne(() => UnidadOrganizacional, {
     nullable: false,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'dependencia_destino_id',
+    name: 'unidad_organizacional_destino_id',
     referencedColumnName: 'id',
   })
-  dependenciaDestino!: Dependencia;
+  unidadOrganizacionalDestino!: UnidadOrganizacional;
 
   /*
    * Relación con el usuario creador.
@@ -160,7 +160,7 @@ export class Derivacion {
   usuarioEliminador!: Usuario | null;
 
   /*
-   * Fecha y hora de envío a la dependencia destino.
+   * Fecha y hora de envío a la unidad organizacional destino.
    */
   @Column({
     type: 'timestamptz',

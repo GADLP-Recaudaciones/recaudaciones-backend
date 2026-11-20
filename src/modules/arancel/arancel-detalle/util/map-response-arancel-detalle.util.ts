@@ -1,19 +1,20 @@
 import { ArancelDetalle } from '../entities/arancel-detalle.entity';
 import { ArancelDetalleResponse } from '../interface/arancel-detalle-response.interface';
 
-export function mapearRespuestaArancelDetalle(
-  arancel: ArancelDetalle,
+export function mapearRespuesta(
+  detalle: ArancelDetalle,
 ): ArancelDetalleResponse {
   return {
-    id: arancel.id,
-    arancel_general_id: arancel.arancel_general_id,
-    tipo_tramite_id: arancel.tipo_tramite_id,
-    nro_arancel_det: arancel.nro_arancel_det,
-    descripcion: arancel.descripcion,
-    monto_variable: arancel.monto_variable,
-    unidad_calculo: arancel.unidad_calculo,
-    estado: arancel.estado,
-    responsable_creacion: arancel.usuario_creador?.username ?? null,
-    responsable_actualizacion: arancel.usuario_actualizador?.username ?? null,
+    id: detalle.id,
+    arancel_general_id: detalle.arancel_general_id,
+    arancel_general: detalle.arancel_general?.nombre ?? '',
+    unidad_ejecutora_id: detalle.unidad_ejecutora_id,
+    unidad_ejecutora: detalle.unidad_ejecutora?.nombre ?? '',
+    nro_arancel: detalle.nro_arancel,
+    descripcion: detalle.descripcion,
+    monto_variable: detalle.monto_variable,
+    estado: detalle.estado,
+    responsable_creacion: detalle.usuario_creador?.username ?? null,
+    responsable_actualizacion: detalle.usuario_actualizador?.username ?? null,
   };
 }

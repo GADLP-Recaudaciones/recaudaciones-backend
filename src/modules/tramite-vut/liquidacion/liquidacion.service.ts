@@ -27,7 +27,7 @@ import { LiquidacionDetalleService } from '../liquidicacion-detalle/liquidicacio
 import { QueryLiquidacionDetalleDto } from '../liquidicacion-detalle/dto/query-liquidacion-detalle.dto';
 import { DetalleLiquidacionPreparado } from '../liquidicacion-detalle/interface/liquidacion-detalle-response.interface';
 import { ArancelDetalleService } from 'src/modules/arancel/arancel-detalle/arancel-detalle.service';
-import { TarifaService } from 'src/modules/arancel/tarifa/tarifa.service';
+import { ArancelTarifaService as TarifaService } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.service';
 import {
   convertirACentavos,
   convertirAImporte,
@@ -252,8 +252,6 @@ export class LiquidacionService {
         data: liquidacion,
       };
     } catch (error: unknown) {
- 
-
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'El número de liquidación ya se encuentra registrado.',

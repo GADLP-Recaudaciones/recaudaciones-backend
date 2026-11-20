@@ -5,11 +5,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CotizacionDetalle } from './entities/cotizacion-detalle.entity';
 import { Cotizacion } from '../cotizacion/entities/cotizacion.entity';
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
-import { Tarifa } from 'src/modules/arancel/tarifa/entities/tarifa.entity';
+import { ArancelTarifa as Tarifa } from 'src/modules/arancel/arancel-tarifa/entities/arancel-tarifa.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { CotizacionModule } from '../cotizacion/cotizacion.module';
 import { ArancelDetalleModule } from 'src/modules/arancel/arancel-detalle/arancel-detalle.module';
-import { TarifaModule } from 'src/modules/arancel/tarifa/tarifa.module';
+import { ArancelTarifaModule } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.module';
 import { UsuarioModule } from 'src/modules/seguridad/usuario/usuario.module';
 
 @Module({
@@ -23,7 +23,7 @@ import { UsuarioModule } from 'src/modules/seguridad/usuario/usuario.module';
     ]),
     CotizacionModule,
     ArancelDetalleModule,
-    TarifaModule,
+    ArancelTarifaModule,
     UsuarioModule,
   ],
   controllers: [CotizacionDetalleController],

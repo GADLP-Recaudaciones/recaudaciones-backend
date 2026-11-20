@@ -12,7 +12,6 @@ import { PersonaJuridicaModule } from './modules/catalogo/persona-juridica/perso
 import { InteresModule } from './modules/catalogo/interes/interes.module';
 import { CalendarioModule } from './modules/catalogo/calendario/calendario.module';
 import { CuentaBancariaModule } from './modules/catalogo/cuenta-bancaria/cuenta-bancaria.module';
-import { DependenciaModule } from './modules/catalogo/dependencia/dependencia.module';
 import { UsuarioModule } from './modules/seguridad/usuario/usuario.module';
 
 import { RolModule } from './modules/seguridad/rol/rol.module';
@@ -26,12 +25,12 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { BancoModule } from './modules/catalogo/banco/banco.module';
-import { TarifaModule } from './modules/arancel/tarifa/tarifa.module';
-import { RequisitoModule as ArancelRequisitoModule } from './modules/arancel/requisito/requisito.module';
-import { TipoTramiteCatalogoModule } from './modules/arancel/tipo-tramite-catalogo/tipo-tramite-catalogo.module';
+import { ArancelTarifaModule } from './modules/arancel/arancel-tarifa/arancel-tarifa.module';
+import { ArancelRequisitoModule } from './modules/arancel/arancel-requisito/arancel-requisito.module';
+import { TipoArancelModule } from './modules/arancel/tipo-arancel/tipo-arancel.module';
 import { ArancelGeneralModule } from './modules/arancel/arancel-general/arancel-general.module';
 import { ArancelDetalleModule } from './modules/arancel/arancel-detalle/arancel-detalle.module';
-import { ArancelRangoModule } from './modules/arancel/arancel-rango/arancel-rango.module';
+import { UnidadEjecutoraModule } from './modules/arancel/unidad-ejecutora/unidad-ejecutora.module';
 import { EntregaTramiteModule } from './modules/tramite-vut/entrega-tramite/entrega-tramite.module';
 import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detalle/cotizacion-detalle.module';
 import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
@@ -56,12 +55,6 @@ import { SujetoTransmisionModule } from './modules/tributaria/sujeto-transmision
 import { RequisitoTransmisionModule } from './modules/tributaria/requisito-transmision/requisito-transmision.module';
 import { CalculoTributarioModule } from './modules/tributaria/calculo-tributario/calculo-tributario.module';
 import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto/tributario-adjunto.module';
-import { TipoArancelModule } from './modules/arancel-prueba/tipo-arancel/tipo-arancel.module';
-import { UnidadEjecutoraModule } from './modules/arancel-prueba/unidad-ejecutora/unidad-ejecutora.module';
-import { ArancelDetalleModule as ArancelDetalleModulePrueba } from './modules/arancel-prueba/arancel-detalle/arancel-detalle.module';
-import { ArancelRequisitoModule as ArancelRequisitoModulePrueba } from './modules/arancel-prueba/arancel-requisito/arancel-requisito.module';
-import { ArancelGeneralModule as ArancelGeneralModulePrueba } from './modules/arancel-prueba/arancel-general/arancel-general.module';
-import { ArancelTarifaModule } from './modules/arancel-prueba/arancel-tarifa/arancel-tarifa.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -85,7 +78,6 @@ import { ArancelTarifaModule } from './modules/arancel-prueba/arancel-tarifa/ara
     InteresModule,
     CalendarioModule,
     CuentaBancariaModule,
-    DependenciaModule,
     UsuarioModule,
     RolModule,
     PermisoModule,
@@ -97,12 +89,12 @@ import { ArancelTarifaModule } from './modules/arancel-prueba/arancel-tarifa/ara
     BitacoraModule,
     HttpModule,
     BancoModule,
-    TarifaModule,
+    ArancelTarifaModule,
     ArancelRequisitoModule,
-    TipoTramiteCatalogoModule,
+    TipoArancelModule,
     ArancelGeneralModule,
     ArancelDetalleModule,
-    ArancelRangoModule,
+    UnidadEjecutoraModule,
     EntregaTramiteModule,
     CotizacionDetalleModule,
     LiquidacionModule,
@@ -126,12 +118,6 @@ import { ArancelTarifaModule } from './modules/arancel-prueba/arancel-tarifa/ara
     RequisitoTransmisionModule,
     CalculoTributarioModule,
     TributarioAdjuntoModule,
-    TipoArancelModule,
-    UnidadEjecutoraModule,
-    ArancelTarifaModule,
-    ArancelRequisitoModulePrueba,
-    ArancelDetalleModulePrueba,
-    ArancelGeneralModulePrueba,
   ],
   controllers: [AppController],
   providers: [

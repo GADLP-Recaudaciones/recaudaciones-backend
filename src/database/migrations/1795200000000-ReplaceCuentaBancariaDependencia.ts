@@ -32,12 +32,8 @@ export class ReplaceCuentaBancariaDependencia1795200000000 implements MigrationI
         END IF;
       END $$;
     `);
-    // Las dependencias de catálogo no tienen una equivalencia directa y segura
-    // con unidades organizacionales; la nueva asociación comienza sin asignar.
-    await queryRunner.query(`
-      ALTER TABLE catalogo.cuenta_bancaria
-      DROP COLUMN IF EXISTS dependencia_id
-    `);
+    // La asociación anterior se conserva temporalmente para que la migración
+    // que retira catalogo.dependencia pueda trasladarla usando su identificador.
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

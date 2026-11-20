@@ -1,25 +1,54 @@
+/**
+ * Módulo: Catálogo - Gestión de Aranceles
+ * Archivo: arancel-detalle.entity.ts
+ * Descripción:
+ * Define la estructura y las relaciones de la entidad ArancelDetalle,
+ * correspondiente a la tabla arancel_detalle del esquema catalogo.
+ *
+ * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
+ */
+
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+
 import {
-  Column,
   Entity,
-  JoinColumn,
+  Column,
   ManyToOne,
+  JoinColumn,
   PrimaryGeneratedColumn,
-  Unique,
 } from 'typeorm';
+import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
-import { TipoTramiteCatalogo } from '../../tipo-tramite-catalogo/entities/tipo-tramite-catalogo.entity';
+
+/**
+ * Entidad ArancelDetalle.
+ * Representa el detalle de un arancel general asociado a una
+ * unidad ejecutora, incluyendo su número, descripción y monto variable.
+ *
+ * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
+ */
 
 @Entity({ schema: 'arancel', name: 'arancel_detalle' })
-@Unique('UQ_arancel_detalle_id_tipo_tramite', ['id', 'tipo_tramite_id'])
-@Unique('UQ_arancel_detalle_nro_arancel_det', ['nro_arancel_det'])
 export class ArancelDetalle {
+  /*
+   * Identificador único del detalle del arancel.
+   * Generado y administrado desde el backend.
+   */
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ type: 'uuid', name: 'arancel_general_id' })
+  /*
+   * Identificador del arancel general relacionado.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'arancel_general_id',
+  })
   arancel_general_id!: string;
 
+  /*
+   * Relación con el arancel general.
+   */
   @ManyToOne(() => ArancelGeneral, {
     nullable: false,
     onDelete: 'RESTRICT',
@@ -30,110 +59,160 @@ export class ArancelDetalle {
   })
   arancel_general!: ArancelGeneral;
 
-  @Column({ type: 'uuid', name: 'tipo_tramite_id' })
-  tipo_tramite_id!: string;
+  /*
+   * Identificador de la unidad ejecutora relacionada.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'unidad_ejecutora_id',
+  })
+  unidad_ejecutora_id!: string;
 
-  @ManyToOne(() => TipoTramiteCatalogo, {
+  /*
+   * Relación con la unidad ejecutora.
+   */
+  @ManyToOne(() => UnidadEjecutora, {
     nullable: false,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'tipo_tramite_id',
+    name: 'unidad_ejecutora_id',
     referencedColumnName: 'id',
   })
-  tipo_tramite!: TipoTramiteCatalogo;
+  unidad_ejecutora!: UnidadEjecutora;
 
+  /*
+   * Número de identificación del arancel.
+   */
   @Column({
     type: 'varchar',
-    length: 20,
-    name: 'nro_arancel_det',
+    name: 'nro_arancel',
+    length: 50,
   })
-  nro_arancel_det!: string;
+  nro_arancel!: string;
 
-  @Column({ type: 'varchar', length: 250 })
+  /*
+   * Descripción del detalle del arancel.
+   */
+  @Column({
+    type: 'text',
+    name: 'descripcion',
+  })
   descripcion!: string;
 
-  @Column({ type: 'boolean', default: false })
+  /*
+   * Indica si el monto del arancel es variable.
+   */
+  @Column({
+    type: 'boolean',
+    name: 'monto_variable',
+    default: false,
+  })
   monto_variable!: boolean;
 
+  /*
+   * Estado del registro: ACTIVO / INACTIVO.
+   */
   @Column({
     type: 'varchar',
-    length: 80,
-    nullable: true,
-  })
-  unidad_calculo!: string | null;
-
-  @Column({
-    type: 'varchar',
-    length: 50,
-    default: 'ACTIVO',
+    name: 'estado',
+    length: 10,
   })
   estado!: string;
 
+  /*
+   * Fecha y hora de creación.
+   */
   @Column({
-    name: '_created_at',
     type: 'timestamptz',
-    default: () => 'CURRENT_TIMESTAMP',
+    name: '_created_at',
   })
   createdAt!: Date;
 
+  /*
+   * Fecha y hora de última actualización.
+   */
   @Column({
-    name: '_updated_at',
     type: 'timestamptz',
+    name: '_updated_at',
     nullable: true,
   })
   updatedAt!: Date | null;
 
+  /*
+   * Fecha y hora de eliminación lógica.
+   */
   @Column({
-    name: '_deleted_at',
     type: 'timestamptz',
+    name: '_deleted_at',
     nullable: true,
   })
   deletedAt!: Date | null;
 
-  @Column({ name: '_user_created', type: 'uuid' })
-  _user_created!: string;
+  /*
+   * Identificador del usuario creador.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'usuario_creador_id',
+  })
+  usuario_creador_id!: string;
 
+  /*
+   * Relación con el usuario creador.
+   */
   @ManyToOne(() => Usuario, {
     nullable: false,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: '_user_created',
+    name: 'usuario_creador_id',
     referencedColumnName: 'id',
   })
   usuario_creador!: Usuario;
 
+  /*
+   * Identificador del usuario actualizador.
+   */
   @Column({
-    name: '_user_update',
     type: 'uuid',
+    name: 'usuario_actualizador_id',
     nullable: true,
   })
-  _user_update!: string | null;
+  usuario_actualizador_id!: string | null;
 
+  /*
+   * Relación con el usuario actualizador.
+   */
   @ManyToOne(() => Usuario, {
     nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: '_user_update',
+    name: 'usuario_actualizador_id',
     referencedColumnName: 'id',
   })
   usuario_actualizador!: Usuario | null;
 
+  /*
+   * Identificador del usuario que realizó la baja lógica.
+   */
   @Column({
-    name: '_user_delete',
     type: 'uuid',
+    name: 'usuario_eliminador_id',
     nullable: true,
   })
-  _user_delete!: string | null;
+  usuario_eliminador_id!: string | null;
 
+  /*
+   * Relación con el usuario que realizó la baja lógica.
+   */
   @ManyToOne(() => Usuario, {
     nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: '_user_delete',
+    name: 'usuario_eliminador_id',
     referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;

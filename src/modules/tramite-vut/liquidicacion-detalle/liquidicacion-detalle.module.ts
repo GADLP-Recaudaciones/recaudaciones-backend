@@ -4,12 +4,12 @@ import { LiquidacionDetalleController } from './liquidicacion-detalle.controller
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LiquidacionDetalle } from './entities/liquidicacion-detalle.entity';
 import { Liquidacion } from '../liquidacion/entities/liquidacion.entity';
-import { Tarifa } from 'src/modules/arancel/tarifa/entities/tarifa.entity';
-import { TarifaModule } from 'src/modules/arancel/tarifa/tarifa.module';
+import { ArancelTarifa as Tarifa } from 'src/modules/arancel/arancel-tarifa/entities/arancel-tarifa.entity';
+import { ArancelTarifaModule } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([LiquidacionDetalle, Liquidacion, Tarifa]),
-    TarifaModule,
+    ArancelTarifaModule,
   ],
   controllers: [LiquidacionDetalleController],
   providers: [LiquidacionDetalleService],

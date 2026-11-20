@@ -9,7 +9,7 @@
  */
 
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
-import { Tarifa } from 'src/modules/arancel/tarifa/entities/tarifa.entity';
+import { ArancelTarifa as Tarifa } from 'src/modules/arancel/arancel-tarifa/entities/arancel-tarifa.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Cotizacion } from 'src/modules/tramite-vut/cotizacion/entities/cotizacion.entity';
 
@@ -95,26 +95,12 @@ export class CotizacionDetalle {
   })
   arancel_det!: ArancelDetalle;
 
-  /*
-   * Relación con la tarifa.
-   *
-   * FK compuesta:
-   * tarifa_id + arancel_det_id.
-   */
+  /* La tarifa identifica de forma única el detalle asociado. */
   @ManyToOne(() => Tarifa, {
     nullable: false,
     onDelete: 'RESTRICT',
   })
-  @JoinColumn([
-    {
-      name: 'tarifa_id',
-      referencedColumnName: 'id',
-    },
-    {
-      name: 'arancel_det_id',
-      referencedColumnName: 'arancel_det_id',
-    },
-  ])
+  @JoinColumn({ name: 'tarifa_id', referencedColumnName: 'id' })
   tarifa!: Tarifa;
   /*
    * Descripción del concepto conservada al cotizar.

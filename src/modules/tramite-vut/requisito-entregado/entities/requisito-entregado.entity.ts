@@ -1,4 +1,4 @@
-import { ArancelRequisito } from 'src/modules/arancel/requisito/entities/requisito.entity';
+import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 

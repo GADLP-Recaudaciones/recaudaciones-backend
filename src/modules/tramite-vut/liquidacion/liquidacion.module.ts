@@ -7,7 +7,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { LiquidacionDetalle } from '../liquidicacion-detalle/entities/liquidicacion-detalle.entity';
 import { LiquidicacionDetalleModule } from '../liquidicacion-detalle/liquidicacion-detalle.module';
-import { TarifaModule } from 'src/modules/arancel/tarifa/tarifa.module';
+import { ArancelTarifaModule } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.module';
 import { ArancelDetalleModule } from 'src/modules/arancel/arancel-detalle/arancel-detalle.module';
 
 @Module({
@@ -19,7 +19,7 @@ import { ArancelDetalleModule } from 'src/modules/arancel/arancel-detalle/arance
       LiquidacionDetalle,
     ]),
     LiquidicacionDetalleModule,
-    TarifaModule,
+    ArancelTarifaModule,
     ArancelDetalleModule,
   ],
   controllers: [LiquidacionController],

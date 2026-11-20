@@ -64,7 +64,7 @@ SELECT
      AND deleted_at IS NULL)
 FROM seguridad.usuario u
 CROSS JOIN seguridad.rol r
-WHERE u.username IN ('alvaro.choque', 'missael.apaza', 'ronal.quispe')
+WHERE u.username IN ('alvaro.choque', 'missael.apaza', 'ronald.quispe')
   AND u.deleted_at IS NULL
   AND r.codigo = 'ADMINISTRADOR'
   AND r._deleted_at IS NULL
