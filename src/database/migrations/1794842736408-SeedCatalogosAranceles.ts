@@ -138,9 +138,6 @@ export class SeedCatalogosAranceles1794842736408 implements MigrationInterface {
           ('CUENTA_BANCARIA_VER', 'Consultar cuentas bancarias.', 'ACTIVO', now(), now(), NULL, v_admin),
           ('CUENTA_BANCARIA_GESTIONAR', 'Crear, editar y cambiar estado de cuentas.', 'ACTIVO', now(), now(), NULL, v_admin),
 
-          ('DEPENDENCIA_VER', 'Consultar dependencias.', 'ACTIVO', now(), now(), NULL, v_admin),
-          ('DEPENDENCIA_GESTIONAR', 'Crear, editar y cambiar estado de dependencias.', 'ACTIVO', now(), now(), NULL, v_admin),
-
           ('INTERES_VER', 'Consultar intereses.', 'ACTIVO', now(), now(), NULL, v_admin),
           ('INTERES_GESTIONAR', 'Crear, editar y cambiar estado de intereses.', 'ACTIVO', now(), now(), NULL, v_admin),
 
@@ -158,17 +155,6 @@ export class SeedCatalogosAranceles1794842736408 implements MigrationInterface {
 
           ('UFV_VER', 'Consultar valores UFV.', 'ACTIVO', now(), now(), NULL, v_admin),
           ('UFV_GESTIONAR', 'Crear, editar, sincronizar y cambiar estado de UFV.', 'ACTIVO', now(), now(), NULL, v_admin),
-
-          -- ARANCELES ANTIGUOS
-
-          ('TIPO_TRAMITE_VER', 'Consultar tipos de trámite.', 'ACTIVO', now(), now(), NULL, v_admin),
-          ('TIPO_TRAMITE_GESTIONAR', 'Crear, editar y cambiar estado de tipos de trámite.', 'ACTIVO', now(), now(), NULL, v_admin),
-
-          ('TARIFA_VER', 'Consultar tarifas.', 'ACTIVO', now(), now(), NULL, v_admin),
-          ('TARIFA_GESTIONAR', 'Crear, editar y cambiar estado de tarifas.', 'ACTIVO', now(), now(), NULL, v_admin),
-
-          ('ARANCEL_RANGO_VER', 'Consultar rangos de tarifa.', 'ACTIVO', now(), now(), NULL, v_admin),
-          ('ARANCEL_RANGO_GESTIONAR', 'Crear, editar y cambiar estado de rangos.', 'ACTIVO', now(), now(), NULL, v_admin),
 
           -- ARANCEL TIPOS
 
@@ -258,23 +244,12 @@ export class SeedCatalogosAranceles1794842736408 implements MigrationInterface {
               AND (
                 left(p.codigo, char_length('BANCO_')) = 'BANCO_'
                 OR left(p.codigo, char_length('CUENTA_BANCARIA_')) = 'CUENTA_BANCARIA_'
-                OR left(p.codigo, char_length('DEPENDENCIA_')) = 'DEPENDENCIA_'
                 OR left(p.codigo, char_length('INTERES_')) = 'INTERES_'
                 OR left(p.codigo, char_length('CALENDARIO_')) = 'CALENDARIO_'
                 OR left(p.codigo, char_length('PERSONA_NATURAL_')) = 'PERSONA_NATURAL_'
                 OR left(p.codigo, char_length('PERSONA_JURIDICA_')) = 'PERSONA_JURIDICA_'
                 OR left(p.codigo, char_length('REQUISITO_')) = 'REQUISITO_'
                 OR left(p.codigo, char_length('UFV_')) = 'UFV_'
-              )
-            )
-
-            -- ARANCELES ANTIGUOS
-            OR (
-              m.codigo = 'ARANCELES'
-              AND (
-                left(p.codigo, char_length('TIPO_TRAMITE_')) = 'TIPO_TRAMITE_'
-                OR left(p.codigo, char_length('TARIFA_')) = 'TARIFA_'
-                OR left(p.codigo, char_length('ARANCEL_RANGO_')) = 'ARANCEL_RANGO_'
               )
             )
 

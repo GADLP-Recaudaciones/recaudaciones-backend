@@ -5,12 +5,12 @@ export function mapearRespuesta(derivacion: Derivacion): DerivacionResponse {
   return {
     id: derivacion.id,
     tramite_id: derivacion.tramite_id,
-    dependencia_destino_id: derivacion.dependencia_destino_id,
-    dependencia_destino: {
-      id: derivacion.dependenciaDestino.id,
-      codigo: derivacion.dependenciaDestino.codigo,
-      nombre: derivacion.dependenciaDestino.nombre,
-      abreviacion: derivacion.dependenciaDestino.abreviacion,
+    unidad_organizacional_destino_id:
+      derivacion.unidad_organizacional_destino_id,
+    unidad_organizacional_destino: {
+      id: derivacion.unidadOrganizacionalDestino.id,
+      codigo: derivacion.unidadOrganizacionalDestino.codigo,
+      nombre: derivacion.unidadOrganizacionalDestino.nombre,
     },
     fecha_derivacion: derivacion.fecha_derivacion,
     estado_derivacion: derivacion.estado_derivacion,

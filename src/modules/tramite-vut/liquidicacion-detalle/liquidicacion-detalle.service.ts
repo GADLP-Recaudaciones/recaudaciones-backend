@@ -18,7 +18,7 @@ import {
 
 import { LiquidacionDetalle } from './entities/liquidicacion-detalle.entity';
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
-import { TarifaService } from 'src/modules/arancel/tarifa/tarifa.service';
+import { ArancelTarifaService as TarifaService } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 import { QueryLiquidacionDetalleDto } from './dto/query-liquidacion-detalle.dto';
@@ -274,7 +274,6 @@ export class LiquidacionDetalleService {
 
         tarifa: {
           id: detalle.tarifa_id,
-          arancel_det_id: detalle.arancel_det_id,
         },
 
         cantidad: detalle.cantidad,

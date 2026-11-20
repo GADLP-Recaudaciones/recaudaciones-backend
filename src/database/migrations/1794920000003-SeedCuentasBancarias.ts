@@ -63,17 +63,17 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       'banco NN',
     );
 
-    // 3. Recuperar dependencia SEDES por código.
-    const dependenciaSedesId = await obtenerId(
+    // 3. Recuperar la unidad organizacional responsable de recaudaciones.
+    const unidadOrganizacionalId = await obtenerId(
       `
       SELECT id
-      FROM catalogo.dependencia
+      FROM seguridad.unidad_organizacional
       WHERE codigo = $1
         AND estado = 'ACTIVO'
         AND _deleted_at IS NULL
       `,
-      ['SEDES'],
-      'dependencia SEDES',
+      ['UETCPR'],
+      'unidad organizacional UETCPR',
     );
 
     // 4. Insertar cuentas bancarias.
@@ -81,7 +81,7 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
       `
       INSERT INTO catalogo.cuenta_bancaria (
         banco_id,
-        dependencia_id,
+        unidad_organizacional_id,
         nro_cuenta,
         nombre_cuenta,
         tipo,
@@ -160,14 +160,14 @@ export class SeedCuentasBancarias1794920000003 implements MigrationInterface {
         )
 
       ON CONFLICT (banco_id, nro_cuenta) DO UPDATE SET
-        dependencia_id = EXCLUDED.dependencia_id,
+        unidad_organizacional_id = EXCLUDED.unidad_organizacional_id,
         nombre_cuenta = EXCLUDED.nombre_cuenta,
         tipo = EXCLUDED.tipo,
         estado = 'ACTIVO',
         _deleted_at = NULL,
         _updated_at = now()
       `,
-      [bancoUnionId, bancoNnId, dependenciaSedesId, usuarioId],
+      [bancoUnionId, bancoNnId, unidadOrganizacionalId, usuarioId],
     );
   }
 

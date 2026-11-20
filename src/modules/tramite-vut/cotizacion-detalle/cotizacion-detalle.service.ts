@@ -40,7 +40,6 @@ export class CotizacionDetalleService {
         tarifa_id: detalle.tarifa_id,
         tarifa: {
           id: detalle.tarifa_id,
-          arancel_det_id: detalle.arancel_det_id,
         },
         descripcion_aplicada: detalle.descripcion_aplicada,
         cantidad: detalle.cantidad,

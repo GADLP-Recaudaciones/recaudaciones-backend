@@ -38,7 +38,7 @@ import { CotizacionDetalleService } from '../cotizacion-detalle/cotizacion-detal
 
 import { TramiteService } from 'src/modules/tramite/tramite/tramite.service';
 import { ArancelDetalleService } from 'src/modules/arancel/arancel-detalle/arancel-detalle.service';
-import { TarifaService } from 'src/modules/arancel/tarifa/tarifa.service';
+import { ArancelTarifaService as TarifaService } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.service';
 
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
@@ -106,7 +106,7 @@ export class CotizacionService {
       if (!arancel.monto_variable) {
         if (detalleDto.precio_unitario !== undefined) {
           throw new BadRequestException(
-            `El arancel ${arancel.nro_arancel_det} no permite ingresar un precio manual`,
+            `El arancel ${arancel.nro_arancel} no permite ingresar un precio manual`,
           );
         }
 
@@ -114,7 +114,7 @@ export class CotizacionService {
       } else {
         if (detalleDto.precio_unitario === undefined) {
           throw new BadRequestException(
-            `Debe ingresar el precio unitario para el arancel ${arancel.nro_arancel_det}`,
+            `Debe ingresar el precio unitario para el arancel ${arancel.nro_arancel}`,
           );
         }
 

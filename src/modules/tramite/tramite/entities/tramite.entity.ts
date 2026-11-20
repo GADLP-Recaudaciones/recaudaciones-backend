@@ -13,7 +13,7 @@ import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/pe
 import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
-import { TipoTramiteCatalogo } from 'src/modules/arancel/tipo-tramite-catalogo/entities/tipo-tramite-catalogo.entity';
+import { TipoArancel } from 'src/modules/arancel/tipo-arancel/entities/tipo-arancel.entity';
 
 import {
   Entity,
@@ -38,7 +38,6 @@ import {
 @Entity({ schema: 'tramite', name: 'tramite' })
 @Unique('tramite_gestion_correlativo_key', ['gestion', 'correlativo'])
 @Unique('tramite_nro_tramite_key', ['nro_tramite'])
-@Unique('uq_tramite_id_tipo', ['id', 'tipo_tramite_id'])
 export class Tramite {
   /*
    * Identificador único del trámite.
@@ -128,34 +127,24 @@ export class Tramite {
   /*
    * Relación con el catálogo de tipos de trámite.
    */
-  @ManyToOne(() => TipoTramiteCatalogo, {
+  @ManyToOne(() => TipoArancel, {
     nullable: false,
   })
   @JoinColumn({
     name: 'id_tipo_tramite',
     referencedColumnName: 'id',
   })
-  tipo_tramite!: TipoTramiteCatalogo;
+  tipo_tramite!: TipoArancel;
 
   /*
    * Relación con el detalle arancelario.
    *
-   * FK compuesta:
-   * id_arancel_det + id_tipo_tramite.
+   * Relación directa al detalle arancelario del nuevo modelo.
    */
   @ManyToOne(() => ArancelDetalle, {
     nullable: true,
   })
-  @JoinColumn([
-    {
-      name: 'id_arancel_det',
-      referencedColumnName: 'id',
-    },
-    {
-      name: 'id_tipo_tramite',
-      referencedColumnName: 'tipo_tramite_id',
-    },
-  ])
+  @JoinColumn({ name: 'id_arancel_det', referencedColumnName: 'id' })
   arancel_det!: ArancelDetalle | null;
 
   /*

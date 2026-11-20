@@ -40,7 +40,7 @@ export class DerivacionController {
   @ApiOperation({
     summary: 'Registrar una derivación',
     description:
-      'Registra una derivación asociada a un trámite y una dependencia de destino.',
+      'Registra una derivación asociada a un trámite y una unidad organizacional de destino.',
   })
   @ApiBody({ type: CreateDerivacionDto })
   @ApiResponse({
@@ -53,7 +53,7 @@ export class DerivacionController {
   })
   @ApiResponse({
     status: 404,
-    description: 'No existe el trámite o la dependencia indicada.',
+    description: 'No existe el trámite o la unidad organizacional indicada.',
   })
   @ApiResponse({
     status: 409,

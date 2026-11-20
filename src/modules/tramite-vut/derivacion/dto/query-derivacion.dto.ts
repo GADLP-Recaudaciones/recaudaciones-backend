@@ -13,13 +13,13 @@ export class QueryDerivacionDto extends QueryPaginatedDto {
   tramite_id?: string;
 
   @ApiPropertyOptional({
-    description: 'Filtrar por dependencia de destino.',
+    description: 'Filtrar por unidad organizacional de destino.',
     example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     format: 'uuid',
   })
   @IsOptional()
   @IsUUID()
-  dependencia_destino_id?: string;
+  unidad_organizacional_destino_id?: string;
 
   @ApiPropertyOptional({
     description: 'Filtrar por estado de derivación.',

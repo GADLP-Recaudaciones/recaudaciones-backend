@@ -11,12 +11,12 @@ export class CreateDerivacionDto {
   tramite_id!: string;
 
   @ApiProperty({
-    description: 'Identificador UUID de la dependencia de destino.',
+    description: 'Identificador UUID de la unidad organizacional de destino.',
     example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
     format: 'uuid',
   })
   @IsUUID()
-  dependencia_destino_id!: string;
+  unidad_organizacional_destino_id!: string;
 
   @ApiPropertyOptional({
     description: 'Observación inicial de la derivación.',

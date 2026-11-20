@@ -22,7 +22,7 @@ import {
 
 import { mapearRespuesta } from './util/map-response-derivacion.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-import { DependenciaService } from 'src/modules/catalogo/dependencia/dependencia.service';
+import { UnidadOrganizacionalService } from 'src/modules/seguridad/unidad-organizacional/unidad-organizacional.service';
 import { TramiteService } from 'src/modules/tramite/tramite/tramite.service';
 
 @Injectable()
@@ -32,7 +32,7 @@ export class DerivacionService {
   constructor(
     @InjectRepository(Derivacion)
     private readonly derivacionRepository: Repository<Derivacion>,
-    private readonly dependenciaService: DependenciaService,
+    private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
     private readonly tramiteService: TramiteService,
     private readonly dataSource: DataSource,
   ) {}
@@ -48,21 +48,21 @@ export class DerivacionService {
     // Validar que el trámite exista.
     await this.tramiteService.buscarPorId(dto.tramite_id);
 
-    // Validar que la dependencia destino exista y esté activa.
-    await this.dependenciaService.validarDependencia(
-      dto.dependencia_destino_id,
+    // Validar que la unidad organizacional destino exista y esté activa.
+    await this.unidadOrganizacionalService.validarUnidadOrganizacional(
+      dto.unidad_organizacional_destino_id,
     );
 
     const derivacion = this.derivacionRepository.create({
       tramite_id: dto.tramite_id,
-      dependencia_destino_id: dto.dependencia_destino_id,
+      unidad_organizacional_destino_id: dto.unidad_organizacional_destino_id,
       fecha_derivacion: new Date(),
       estado_derivacion: 'PENDIENTE',
       observacion: dto.observacion ?? null,
       estado: 'ACTIVO',
       usuarios_created_id: idUsuario,
       tramite: { id: dto.tramite_id },
-      dependenciaDestino: { id: dto.dependencia_destino_id },
+      unidadOrganizacionalDestino: { id: dto.unidad_organizacional_destino_id },
       usuarioCreador: { id: idUsuario },
     });
 
@@ -94,7 +94,7 @@ export class DerivacionService {
       page = 1,
       limit = 10,
       tramite_id,
-      dependencia_destino_id,
+      unidad_organizacional_destino_id,
       estado_derivacion,
     } = query;
 
@@ -105,8 +105,8 @@ export class DerivacionService {
 
     if (tramite_id) where.tramite_id = tramite_id;
 
-    if (dependencia_destino_id) {
-      where.dependencia_destino_id = dependencia_destino_id;
+    if (unidad_organizacional_destino_id) {
+      where.unidad_organizacional_destino_id = unidad_organizacional_destino_id;
     }
 
     if (estado_derivacion) {
@@ -118,7 +118,7 @@ export class DerivacionService {
         await this.derivacionRepository.findAndCount({
           where,
           relations: {
-            dependenciaDestino: true,
+            unidadOrganizacionalDestino: true,
             usuarioCreador: true,
             usuarioActualizador: true,
           },
@@ -163,7 +163,7 @@ export class DerivacionService {
         deletedAt: IsNull(),
       },
       relations: {
-        dependenciaDestino: true,
+        unidadOrganizacionalDestino: true,
         usuarioCreador: true,
         usuarioActualizador: true,
       },
@@ -187,7 +187,7 @@ export class DerivacionService {
         deletedAt: IsNull(),
       },
       relations: {
-        dependenciaDestino: true,
+        unidadOrganizacionalDestino: true,
         usuarioCreador: true,
         usuarioActualizador: true,
       },

@@ -9,7 +9,7 @@
  */
 
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
-import { Tarifa } from 'src/modules/arancel/tarifa/entities/tarifa.entity';
+import { ArancelTarifa as Tarifa } from 'src/modules/arancel/arancel-tarifa/entities/arancel-tarifa.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 
@@ -79,25 +79,11 @@ export class LiquidacionDetalle {
   })
   arancelDetalle!: ArancelDetalle;
 
-  /*
-   * Relación con tarifa mediante FK compuesta.
-   */
+  /* La tarifa identifica de forma única el detalle asociado. */
   @ManyToOne(() => Tarifa, {
     nullable: false,
   })
-  @ManyToOne(() => Tarifa, {
-    nullable: false,
-  })
-  @JoinColumn([
-    {
-      name: 'tarifa_id',
-      referencedColumnName: 'id',
-    },
-    {
-      name: 'arancel_det_id',
-      referencedColumnName: 'arancel_det_id',
-    },
-  ])
+  @JoinColumn({ name: 'tarifa_id', referencedColumnName: 'id' })
   tarifa!: Tarifa;
 
   // Datos del detalle
