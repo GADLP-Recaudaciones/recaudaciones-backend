@@ -143,6 +143,7 @@ export class UnidadOrganizacionalService {
         codigo: dto.codigo,
         nombre: dto.nombre,
         tipo: dto.tipo,
+        gestion: dto.gestion,
         estado: 'ACTIVO',
         unidad_superior_id: unidadSuperior?.id ?? null,
         unidad_superior: unidadSuperior,
@@ -358,6 +359,9 @@ export class UnidadOrganizacionalService {
           'La unidad organizacional no fue encontrada.',
         );
       }
+        if (dto.gestion !== undefined) {
+           unidad.gestion = dto.gestion;
+        }
 
       // Validar que el código no esté registrado.
       if (dto.codigo !== undefined && dto.codigo !== unidad.codigo) {

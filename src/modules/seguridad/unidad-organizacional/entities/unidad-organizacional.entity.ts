@@ -107,11 +107,12 @@ export class UnidadOrganizacional {
   /*
    * Gestión (año) a la que corresponde el registro.
    */
-  @Column({
-    type: 'smallint',
-    name: 'gestion',
-  })
-  gestion!: number;
+ @Column({
+  type: 'smallint',
+  name: 'gestion',
+  default: () => 'EXTRACT(YEAR FROM now())',
+})
+gestion!: number;
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
