@@ -134,58 +134,65 @@ export class UnidadEjecutoraService {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       search,
-      status,
+      status = 'ACTIVO',
     } = query;
 
-    const camposOrdenamiento = {
-      createdAt: '_created_at',
+    // CAMPOS PERMITIDOS PARA ORDENAMIENTO
+    const camposOrdenamiento: Record<string, keyof UnidadEjecutora> = {
+      _created_at: '_created_at',
       nombre: 'nombre',
       codigo: 'codigo',
-    } as const;
+      estado: 'estado',
+      _updated_at: '_updated_at',
+    };
 
-    if (!Object.keys(camposOrdenamiento).includes(sortBy)) {
+    const campoOrdenamiento = camposOrdenamiento[sortBy];
+
+    if (!campoOrdenamiento) {
       throw new BadRequestException(
         'El campo de ordenamiento solicitado no es válido',
       );
     }
 
-    const campoOrdenamiento =
-      camposOrdenamiento[sortBy as keyof typeof camposOrdenamiento];
-
-    const where: FindOptionsWhere<UnidadEjecutora> = {
-      ...(status && status !== 'TODOS'
-        ? { estado: status }
-        : !status
-          ? { estado: 'ACTIVO' }
-          : {}),
-      ...(search
-        ? [
-            {
-              nombre: ILike(`%${search}%`),
-              ...(status && status !== 'TODOS'
-                ? { estado: status }
-                : !status
-                  ? { estado: 'ACTIVO' }
-                  : {}),
-            },
-            {
-              codigo: ILike(`%${search}%`),
-              ...(status && status !== 'TODOS'
-                ? { estado: status }
-                : !status
-                  ? { estado: 'ACTIVO' }
-                  : {}),
-            },
-          ]
-        : {}),
-    };
-
     const skip = (page - 1) * limit;
 
     try {
+      // CONDICIONES BASE
+      const condicionesBase: FindOptionsWhere<UnidadEjecutora> = {};
+
+      // FILTRO POR ESTADO
+      if (status === 'ACTIVO') {
+        condicionesBase.estado = 'ACTIVO';
+        condicionesBase._deleted_at = IsNull();
+      } else if (status === 'INACTIVO') {
+        condicionesBase.estado = 'INACTIVO';
+      } else if (status === 'TODOS') {
+        // No se aplica filtro de estado.
+      }
+
+      // BÚSQUEDA GENERAL
+      let where:
+        FindOptionsWhere<UnidadEjecutora> | FindOptionsWhere<UnidadEjecutora>[];
+
+      if (search?.trim()) {
+        where = [
+          {
+            ...condicionesBase,
+            nombre: ILike(`%${search.trim()}%`),
+          },
+          {
+            ...condicionesBase,
+            codigo: ILike(`%${search.trim()}%`),
+          },
+        ];
+      } else {
+        where = condicionesBase;
+      }
+
+      // CONSULTA ORM
       const [registros, total] = await this.unidadRepository.findAndCount({
         where,
         relations: {
@@ -193,6 +200,7 @@ export class UnidadEjecutoraService {
           unidad_organizacional: true,
           _user_created_relacion: true,
           _user_update_relacion: true,
+          _user_delete_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder,
@@ -216,13 +224,19 @@ export class UnidadEjecutoraService {
           hasPreviousPage: page > 1,
         },
       };
-    } catch (error) {
+    } catch (error: unknown) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       this.logger.error(
-        'Error al listar unidades ejecutoras',
+        `Error al listar unidades ejecutoras. Página: ${page}, Límite: ${limit}`,
         error instanceof Error ? error.stack : String(error),
       );
 
-      throw error;
+      throw new InternalServerErrorException(
+        'No se pudieron obtener las unidades ejecutoras',
+      );
     }
   }
 
