@@ -120,7 +120,6 @@ export class ArancelRequisitoService {
       arancel_detalle: { id: dto.arancel_detalle_id },
       requisito_id: dto.requisito_id,
       requisito: { id: dto.requisito_id },
-      obligado: dto.obligado ?? true,
       orden: dto.orden,
       estado: 'ACTIVO',
       createdAt: new Date(),

@@ -83,16 +83,6 @@ export class ArancelRequisito {
   requisito!: Requisito;
 
   /*
-   * Indica si el requisito es obligatorio.
-   */
-  @Column({
-    type: 'boolean',
-    name: 'obligado',
-    default: true,
-  })
-  obligado!: boolean;
-
-  /*
    * Orden de presentación del requisito.
    */
   @Column({

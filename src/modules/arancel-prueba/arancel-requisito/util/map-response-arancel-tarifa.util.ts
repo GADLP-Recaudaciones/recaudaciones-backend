@@ -12,7 +12,6 @@ export function mapearRespuesta(
     requisito_id: registro.requisito_id,
     codigo_requisito: registro.requisito?.codigo ?? '',
     descripcion_requisito: registro.requisito?.descripcion ?? '',
-    obligado: registro.obligado,
     orden: registro.orden,
     estado: registro.estado,
     responsable_creacion: registro.usuario_creador?.username ?? null,

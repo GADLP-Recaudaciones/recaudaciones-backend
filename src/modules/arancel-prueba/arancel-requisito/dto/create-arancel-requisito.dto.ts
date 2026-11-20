@@ -1,12 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsInt, IsNotEmpty, IsUUID, Max, Min } from 'class-validator';
 
 export class CreateArancelRequisitoDto {
   @ApiProperty({
@@ -24,14 +17,6 @@ export class CreateArancelRequisitoDto {
   @IsNotEmpty()
   @IsUUID('4')
   requisito_id!: string;
-
-  @ApiProperty({
-    description: 'Indica si el requisito es obligatorio.',
-    example: true,
-    default: true,
-  })
-  @IsBoolean()
-  obligado: boolean = true;
 
   @ApiProperty({
     description: 'Orden de presentación del requisito.',

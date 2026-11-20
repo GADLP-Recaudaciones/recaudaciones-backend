@@ -6,7 +6,6 @@ export interface ArancelRequisitoResponse {
   requisito_id: string;
   codigo_requisito: string;
   descripcion_requisito: string;
-  obligado: boolean;
   orden: number;
   estado: string;
   responsable_creacion: string | null;
