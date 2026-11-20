@@ -1,5 +1,5 @@
 /**
- * Módulo: Arancel Prueba - Tipos de Arancel
+ * Módulo:  Arancel - Tipos de Arancel
  * Archivo: tipo-arancel.controller.ts
  * Descripción:
  * Controlador encargado de exponer los endpoints para el registro,
@@ -47,7 +47,7 @@ import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-aut
  * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
  */
 
-@ApiTags('Arancel Prueba / Tipo de Aranceles')
+@ApiTags(' Arancel / Tipo de Aranceles')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('tipo-arancel')

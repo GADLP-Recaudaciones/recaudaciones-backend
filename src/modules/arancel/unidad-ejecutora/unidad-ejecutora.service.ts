@@ -29,6 +29,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { mapearRespuesta } from './util/map-response-unidad-ejecutora.util';
 import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 @Injectable()
 export class UnidadEjecutoraService {
@@ -65,7 +66,7 @@ export class UnidadEjecutoraService {
       where: {
         id: dto.tipo_arancel_id,
         estado: 'ACTIVO',
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
     });
 
@@ -94,10 +95,13 @@ export class UnidadEjecutoraService {
       nombre: dto.nombre,
       codigo: dto.codigo,
       estado: 'ACTIVO',
-      createdAt: new Date(),
-      updatedAt: null,
-      deletedAt: null,
-      usuario_creador: { id: idUsuario },
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
+      _user_update: null,
+      _user_delete: null,
     });
 
     try {
@@ -137,7 +141,7 @@ export class UnidadEjecutoraService {
     } = query;
 
     const camposOrdenamiento = {
-      createdAt: 'createdAt',
+      createdAt: '_created_at',
       nombre: 'nombre',
       codigo: 'codigo',
     } as const;
@@ -187,8 +191,8 @@ export class UnidadEjecutoraService {
         relations: {
           tipo_arancel: true,
           unidad_organizacional: true,
-          usuario_creador: true,
-          usuario_actualizador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder,
@@ -228,8 +232,8 @@ export class UnidadEjecutoraService {
       relations: {
         tipo_arancel: true,
         unidad_organizacional: true,
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -257,7 +261,7 @@ export class UnidadEjecutoraService {
       );
     }
 
-    if (unidad.estado !== 'ACTIVO' || unidad.deletedAt) {
+    if (unidad.estado !== 'ACTIVO' || unidad._deleted_at) {
       throw new ConflictException(
         'No se puede actualizar una unidad ejecutora inactiva',
       );
@@ -268,7 +272,7 @@ export class UnidadEjecutoraService {
         where: {
           id: dto.tipo_arancel_id,
           estado: 'ACTIVO',
-          deletedAt: IsNull(),
+          _deleted_at: IsNull(),
         },
       });
 
@@ -317,8 +321,9 @@ export class UnidadEjecutoraService {
       codigo: dto.codigo ?? unidad.codigo,
     });
 
-    unidad.usuario_actualizador_id = idUsuario;
-    unidad.updatedAt = new Date();
+    unidad._user_update = idUsuario;
+    unidad._user_update_relacion = { id: idUsuario } as Usuario;
+    unidad._updated_at = new Date();
 
     try {
       await this.unidadRepository.save(unidad);
@@ -363,15 +368,21 @@ export class UnidadEjecutoraService {
     unidad.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      unidad.usuario_eliminador_id = idUsuario;
-      unidad.deletedAt = new Date();
-      unidad.usuario_actualizador_id = null;
-      unidad.updatedAt = null;
+      unidad._user_delete = idUsuario;
+      unidad._user_delete_relacion = { id: idUsuario } as Usuario;
+      unidad._deleted_at = new Date();
+
+      unidad._user_update = null;
+      unidad._user_update_relacion = null;
+      unidad._updated_at = null;
     } else {
-      unidad.usuario_actualizador_id = idUsuario;
-      unidad.updatedAt = new Date();
-      unidad.usuario_eliminador_id = null;
-      unidad.deletedAt = null;
+      unidad._user_update = idUsuario;
+      unidad._user_update_relacion = { id: idUsuario } as Usuario;
+      unidad._updated_at = new Date();
+
+      unidad._user_delete = null;
+      unidad._user_delete_relacion = null;
+      unidad._deleted_at = null;
     }
 
     try {

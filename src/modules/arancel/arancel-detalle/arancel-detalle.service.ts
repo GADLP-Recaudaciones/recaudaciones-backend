@@ -37,8 +37,14 @@ export class ArancelDetalleService {
   /** Compatibilidad para los procesos de trámites que consultan el detalle vigente. */
   async obtenerArancelDetalleActivo(id: string): Promise<ArancelDetalle> {
     const detalle = await this.arancelDetalleRepository.findOne({
-      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
-      relations: { unidad_ejecutora: true },
+      where: {
+        id,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+      relations: {
+        unidad_ejecutora: true,
+      },
     });
 
     if (!detalle) {
@@ -59,9 +65,11 @@ export class ArancelDetalleService {
       where: {
         id: arancelDetalleId,
         estado: 'ACTIVO',
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
-      relations: { unidad_ejecutora: true },
+      relations: {
+        unidad_ejecutora: true,
+      },
     });
 
     if (!detalle) {
@@ -77,6 +85,9 @@ export class ArancelDetalleService {
     }
   }
 
+  /*
+   * Registrar un nuevo arancel detalle.
+   */
   async crear(
     dto: CreateArancelDetalleDto,
     idUsuario: string,
@@ -86,6 +97,7 @@ export class ArancelDetalleService {
         arancel_general_id: dto.arancel_general_id,
         unidad_ejecutora_id: dto.unidad_ejecutora_id,
         nro_arancel: dto.nro_arancel,
+        _deleted_at: IsNull(),
       },
     });
 
@@ -98,8 +110,12 @@ export class ArancelDetalleService {
     const detalle = this.arancelDetalleRepository.create({
       ...dto,
       estado: 'ACTIVO',
-      usuario_creador: { id: idUsuario },
-      createdAt: new Date(),
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_update: null,
+      _user_delete: null,
     });
 
     try {
@@ -124,20 +140,23 @@ export class ArancelDetalleService {
     }
   }
 
+  /*
+   * Listar aranceles detalle con paginación y filtros.
+   */
   async listar(
     query: QueryArancelDetalleDto,
   ): Promise<PaginatedResponse<ArancelDetalleResponse>> {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       search,
       status,
     } = query;
 
     const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'createdAt',
+      _created_at: '_created_at',
       nro_arancel: 'nro_arancel',
       descripcion: 'descripcion',
       estado: 'estado',
@@ -155,8 +174,9 @@ export class ArancelDetalleService {
       .createQueryBuilder('detalle')
       .leftJoinAndSelect('detalle.arancel_general', 'arancelGeneral')
       .leftJoinAndSelect('detalle.unidad_ejecutora', 'unidadEjecutora')
-      .leftJoinAndSelect('detalle.usuario_creador', 'usuarioCreador')
-      .leftJoinAndSelect('detalle.usuario_actualizador', 'usuarioActualizador');
+      .leftJoinAndSelect('detalle._user_created_relacion', 'usuarioCreador')
+      .leftJoinAndSelect('detalle._user_update_relacion', 'usuarioActualizador')
+      .leftJoinAndSelect('detalle._user_delete_relacion', 'usuarioEliminador');
 
     if (status && status !== 'TODOS') {
       queryBuilder.andWhere('detalle.estado = :status', { status });
@@ -166,7 +186,7 @@ export class ArancelDetalleService {
       });
     }
 
-    queryBuilder.andWhere('detalle.deletedAt IS NULL');
+    queryBuilder.andWhere('detalle._deleted_at IS NULL');
 
     if (search) {
       queryBuilder.andWhere(
@@ -215,17 +235,21 @@ export class ArancelDetalleService {
     }
   }
 
+  /*
+   * Buscar un arancel detalle por su identificador.
+   */
   async buscarPorId(id: string): Promise<ArancelDetalleResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
         id,
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
       relations: {
         arancel_general: true,
         unidad_ejecutora: true,
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -238,6 +262,9 @@ export class ArancelDetalleService {
     return mapearRespuesta(detalle);
   }
 
+  /*
+   * Actualizar un arancel detalle.
+   */
   async actualizar(
     id: string,
     dto: UpdateArancelDetalleDto,
@@ -246,7 +273,7 @@ export class ArancelDetalleService {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
         id,
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
     });
 
@@ -282,6 +309,7 @@ export class ArancelDetalleService {
         nroArancel,
       })
       .andWhere('detalle.id != :id', { id })
+      .andWhere('detalle._deleted_at IS NULL')
       .getOne();
 
     if (duplicado) {
@@ -292,8 +320,11 @@ export class ArancelDetalleService {
 
     Object.assign(detalle, dto);
 
-    detalle.usuario_actualizador = { id: idUsuario } as Usuario;
-    detalle.updatedAt = new Date();
+    detalle._user_update = idUsuario;
+    detalle._user_update_relacion = {
+      id: idUsuario,
+    } as Usuario;
+    detalle._updated_at = new Date();
 
     try {
       await this.arancelDetalleRepository.save(detalle);
@@ -319,6 +350,9 @@ export class ArancelDetalleService {
     }
   }
 
+  /*
+   * Cambiar estado de un arancel detalle.
+   */
   async cambiarEstado(
     id: string,
     idUsuario: string,
@@ -326,7 +360,7 @@ export class ArancelDetalleService {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
         id,
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
     });
 
@@ -341,22 +375,30 @@ export class ArancelDetalleService {
     detalle.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      detalle.usuario_eliminador = { id: idUsuario } as Usuario;
-      detalle.deletedAt = new Date();
-      detalle.usuario_actualizador = null;
-      detalle.updatedAt = null;
+      detalle._user_delete = idUsuario;
+      detalle._user_delete_relacion = {
+        id: idUsuario,
+      } as Usuario;
+      detalle._deleted_at = new Date();
     } else {
-      detalle.usuario_actualizador = { id: idUsuario } as Usuario;
-      detalle.updatedAt = new Date();
-      detalle.usuario_eliminador = null;
-      detalle.deletedAt = null;
+      detalle._user_delete = null;
+      detalle._user_delete_relacion = null;
+      detalle._deleted_at = null;
+
+      detalle._user_update = idUsuario;
+      detalle._user_update_relacion = {
+        id: idUsuario,
+      } as Usuario;
+      detalle._updated_at = new Date();
     }
 
     try {
       await this.arancelDetalleRepository.save(detalle);
 
       return {
-        message: `Arancel detalle ${nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente`,
+        message: `Arancel detalle ${
+          nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
+        } correctamente`,
       };
     } catch (error) {
       this.logger.error(

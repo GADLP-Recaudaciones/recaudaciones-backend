@@ -47,7 +47,7 @@ import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-aut
  * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
  */
 
-@ApiTags('Arancel Prueba / Unidad Ejecutora')
+@ApiTags(' Arancel / Unidad Ejecutora')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('unidad-ejecutora')

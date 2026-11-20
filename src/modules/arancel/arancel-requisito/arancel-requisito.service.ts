@@ -50,7 +50,7 @@ export class ArancelRequisitoService {
       where: {
         id,
         estado: 'ACTIVO',
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
     });
 
@@ -122,13 +122,13 @@ export class ArancelRequisitoService {
       requisito: { id: dto.requisito_id },
       orden: dto.orden,
       estado: 'ACTIVO',
-      createdAt: new Date(),
-      updatedAt: null,
-      deletedAt: null,
-      usuario_creador_id: idUsuario,
-      usuario_creador: { id: idUsuario },
-      usuario_actualizador_id: null,
-      usuario_eliminador_id: null,
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
+      _user_update: null,
+      _user_delete: null,
     });
 
     try {
@@ -210,13 +210,13 @@ export class ArancelRequisitoService {
         requisito: { id: requisito.requisito_id },
         orden: requisito.orden,
         estado: 'ACTIVO',
-        createdAt: ahora,
-        updatedAt: null,
-        deletedAt: null,
-        usuario_creador_id: idUsuario,
-        usuario_creador: { id: idUsuario },
-        usuario_actualizador_id: null,
-        usuario_eliminador_id: null,
+        _created_at: ahora,
+        _updated_at: null,
+        _deleted_at: null,
+        _user_created: idUsuario,
+        _user_created_relacion: { id: idUsuario } as Usuario,
+        _user_update: null,
+        _user_delete: null,
       }),
     );
 
@@ -269,7 +269,7 @@ export class ArancelRequisitoService {
     }
 
     const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'ar.createdAt',
+      createdAt: 'ar._created_at',
       orden: 'ar.orden',
       estado: 'ar.estado',
       obligado: 'ar.obligado',
@@ -289,9 +289,9 @@ export class ArancelRequisitoService {
       .createQueryBuilder('ar')
       .leftJoinAndSelect('ar.arancel_detalle', 'detalle')
       .leftJoinAndSelect('ar.requisito', 'requisito')
-      .leftJoinAndSelect('ar.usuario_creador', 'creador')
-      .leftJoinAndSelect('ar.usuario_actualizador', 'actualizador')
-      .where('ar.deletedAt IS NULL');
+      .leftJoinAndSelect('ar._user_created_relacion', 'creador')
+      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador')
+      .where('ar._deleted_at IS NULL');
 
     if (status && status !== 'TODOS') {
       queryBuilder.andWhere('ar.estado = :status', { status });
@@ -302,13 +302,13 @@ export class ArancelRequisitoService {
     }
 
     if (startDate) {
-      queryBuilder.andWhere('ar.createdAt >= :startDate', {
+      queryBuilder.andWhere('ar._created_at >= :startDate', {
         startDate: new Date(`${startDate}T00:00:00.000`),
       });
     }
 
     if (endDate) {
-      queryBuilder.andWhere('ar.createdAt <= :endDate', {
+      queryBuilder.andWhere('ar._created_at <= :endDate', {
         endDate: new Date(`${endDate}T23:59:59.999`),
       });
     }
@@ -374,8 +374,8 @@ export class ArancelRequisitoService {
       relations: {
         arancel_detalle: true,
         requisito: true,
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -400,10 +400,10 @@ export class ArancelRequisitoService {
       .createQueryBuilder('ar')
       .leftJoinAndSelect('ar.arancel_detalle', 'detalle')
       .leftJoinAndSelect('ar.requisito', 'requisito')
-      .leftJoinAndSelect('ar.usuario_creador', 'creador')
-      .leftJoinAndSelect('ar.usuario_actualizador', 'actualizador')
+      .leftJoinAndSelect('ar._user_created_relacion', 'creador')
+      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador')
       .where('ar.arancel_detalle_id = :detalleId', { detalleId })
-      .andWhere('ar.deletedAt IS NULL');
+      .andWhere('ar._deleted_at IS NULL');
 
     if (status && status !== 'TODOS') {
       queryBuilder.andWhere('ar.estado = :status', { status });
@@ -418,7 +418,7 @@ export class ArancelRequisitoService {
     try {
       const [registros, total] = await queryBuilder
         .orderBy('ar.orden', sortOrder)
-        .addOrderBy('ar.createdAt', 'DESC')
+        .addOrderBy('ar._created_at', 'DESC')
         .skip(skip)
         .take(limit)
         .getManyAndCount();
@@ -465,7 +465,7 @@ export class ArancelRequisitoService {
       );
     }
 
-    if (registro.estado !== 'ACTIVO' || registro.deletedAt) {
+    if (registro.estado !== 'ACTIVO' || registro._deleted_at) {
       throw new ConflictException(
         'No se puede actualizar un requisito de arancel inactivo',
       );
@@ -500,9 +500,9 @@ export class ArancelRequisitoService {
       registro.requisito = { id: requisitoId } as Requisito;
     }
 
-    registro.usuario_actualizador_id = idUsuario;
-    registro.usuario_actualizador = { id: idUsuario } as Usuario;
-    registro.updatedAt = new Date();
+    registro._user_update = idUsuario;
+    registro._user_update_relacion = { id: idUsuario } as Usuario;
+    registro._updated_at = new Date();
 
     try {
       await this.arancelRequisitoRepository.save(registro);
@@ -547,21 +547,21 @@ export class ArancelRequisitoService {
     registro.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      registro.usuario_eliminador_id = idUsuario;
-      registro.usuario_eliminador = { id: idUsuario } as Usuario;
-      registro.deletedAt = new Date();
+      registro._user_delete = idUsuario;
+      registro._user_delete_relacion = { id: idUsuario } as Usuario;
+      registro._deleted_at = new Date();
 
-      registro.usuario_actualizador_id = null;
-      registro.usuario_actualizador = null;
-      registro.updatedAt = null;
+      registro._user_update = null;
+      registro._user_update_relacion = null;
+      registro._updated_at = null;
     } else {
-      registro.usuario_actualizador_id = idUsuario;
-      registro.usuario_actualizador = { id: idUsuario } as Usuario;
-      registro.updatedAt = new Date();
+      registro._user_update = idUsuario;
+      registro._user_update_relacion = { id: idUsuario } as Usuario;
+      registro._updated_at = new Date();
 
-      registro.usuario_eliminador_id = null;
-      registro.usuario_eliminador = null;
-      registro.deletedAt = null;
+      registro._user_delete = null;
+      registro._user_delete_relacion = null;
+      registro._deleted_at = null;
     }
 
     try {

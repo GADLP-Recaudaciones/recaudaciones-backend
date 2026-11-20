@@ -102,20 +102,20 @@ export class UnidadEjecutora {
    * Fecha y hora de creación.
    */
   @Column({
-    type: 'timestamptz',
+    type: 'timestamp',
     name: '_created_at',
   })
-  createdAt!: Date;
+  _created_at!: Date;
 
   /*
    * Fecha y hora de última actualización.
    */
   @Column({
-    type: 'timestamptz',
+    type: 'timestamp',
     name: '_updated_at',
     nullable: true,
   })
-  updatedAt!: Date | null;
+  _updated_at!: Date | null;
 
   /*
    * Fecha y hora de eliminación lógica.
@@ -125,16 +125,16 @@ export class UnidadEjecutora {
     name: '_deleted_at',
     nullable: true,
   })
-  deletedAt!: Date | null;
+  _deleted_at!: Date | null;
 
   /*
-   * Identificador del usuario creador.
+   * id del usuario creador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_creador_id',
+    type: 'varchar',
+    name: '_user_created',
   })
-  usuario_creador_id!: string;
+  _user_created!: string;
 
   /*
    * Relación con el usuario creador.
@@ -144,20 +144,20 @@ export class UnidadEjecutora {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_creador_id',
+    name: '_user_created',
     referencedColumnName: 'id',
   })
-  usuario_creador!: Usuario;
+  _user_created_relacion!: Usuario;
 
   /*
-   * Identificador del usuario actualizador.
+   * id del usuario actualizador.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_actualizador_id',
+    type: 'varchar',
+    name: '_user_update',
     nullable: true,
   })
-  usuario_actualizador_id!: string | null;
+  _user_update!: string | null;
 
   /*
    * Relación con el usuario actualizador.
@@ -167,20 +167,20 @@ export class UnidadEjecutora {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_actualizador_id',
+    name: '_user_update',
     referencedColumnName: 'id',
   })
-  usuario_actualizador!: Usuario | null;
+  _user_update_relacion!: Usuario | null;
 
   /*
-   * Identificador del usuario que realizó la baja lógica.
+   * id del usuario que realizó la baja lógica.
    */
   @Column({
-    type: 'uuid',
-    name: 'usuario_eliminador_id',
+    type: 'varchar',
+    name: '_user_delete',
     nullable: true,
   })
-  usuario_eliminador_id!: string | null;
+  _user_delete!: string | null;
 
   /*
    * Relación con el usuario que realizó la baja lógica.
@@ -190,8 +190,8 @@ export class UnidadEjecutora {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'usuario_eliminador_id',
+    name: '_user_delete',
     referencedColumnName: 'id',
   })
-  usuario_eliminador!: Usuario | null;
+  _user_delete_relacion!: Usuario | null;
 }

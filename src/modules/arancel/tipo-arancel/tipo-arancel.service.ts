@@ -69,8 +69,13 @@ export class TipoArancelService {
       ...dto,
       codigo,
       estado: 'ACTIVO',
-      createdAt: new Date(),
-      usuario_creador: { id: idUsuario },
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
+      _user_update: null,
+      _user_delete: null,
     });
 
     try {
@@ -130,6 +135,9 @@ export class TipoArancelService {
       );
     }
 
+    // Mapear la clave pública de ordenamiento a la columna real del entity.
+    const campoOrdenamiento = sortBy === 'createdAt' ? '_created_at' : sortBy;
+
     const where: FindOptionsWhere<TipoArancel>[] = [];
 
     // Filtro por estado
@@ -141,18 +149,18 @@ export class TipoArancelService {
       estadoWhere.estado = 'ACTIVO';
     }
 
-    // Filtro por fechas
+    // Filtro por fechas (columna real _created_at)
     if (startDate && endDate) {
-      estadoWhere.createdAt = Between(
+      estadoWhere._created_at = Between(
         new Date(`${startDate}T00:00:00.000Z`),
         new Date(`${endDate}T23:59:59.999Z`),
       );
     } else if (startDate) {
-      estadoWhere.createdAt = MoreThanOrEqual(
+      estadoWhere._created_at = MoreThanOrEqual(
         new Date(`${startDate}T00:00:00.000Z`),
       );
     } else if (endDate) {
-      estadoWhere.createdAt = LessThan(
+      estadoWhere._created_at = LessThan(
         new Date(
           new Date(`${endDate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000,
         ),
@@ -177,12 +185,12 @@ export class TipoArancelService {
       const [registros, total] = await this.tipoArancelRepository.findAndCount({
         where,
         relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-          usuario_eliminador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
+          _user_delete_relacion: true,
         },
         order: {
-          [sortBy]: sortOrder,
+          [campoOrdenamiento]: sortOrder,
         },
         skip,
         take: limit,
@@ -220,9 +228,9 @@ export class TipoArancelService {
     const tipoArancel = await this.tipoArancelRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
-        usuario_eliminador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -241,12 +249,12 @@ export class TipoArancelService {
       where: {
         codigo,
         estado: 'ACTIVO',
-        deletedAt: IsNull(),
+        _deleted_at: IsNull(),
       },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
-        usuario_eliminador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -274,7 +282,7 @@ export class TipoArancelService {
       );
     }
 
-    if (tipoArancel.estado !== 'ACTIVO' || tipoArancel.deletedAt) {
+    if (tipoArancel.estado !== 'ACTIVO' || tipoArancel._deleted_at) {
       throw new ConflictException(
         'No se puede actualizar un tipo de arancel inactivo',
       );
@@ -299,8 +307,9 @@ export class TipoArancelService {
     Object.assign(tipoArancel, {
       ...dto,
       codigo,
-      updatedAt: new Date(),
-      usuario_actualizador: { id: idUsuario } as Usuario,
+      _updated_at: new Date(),
+      _user_update: idUsuario,
+      _user_update_relacion: { id: idUsuario } as Usuario,
     });
 
     try {
@@ -347,15 +356,23 @@ export class TipoArancelService {
     tipoArancel.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      tipoArancel.deletedAt = new Date();
-      tipoArancel.usuario_eliminador = { id: idUsuario } as Usuario;
-      tipoArancel.usuario_actualizador = null;
-      tipoArancel.updatedAt = null;
+      tipoArancel._deleted_at = new Date();
+      tipoArancel._user_delete = idUsuario;
+      tipoArancel._user_delete_relacion = {
+        id: idUsuario,
+      } as Usuario;
+      tipoArancel._user_update = null;
+      tipoArancel._user_update_relacion = null;
+      tipoArancel._updated_at = null;
     } else {
-      tipoArancel.deletedAt = null;
-      tipoArancel.usuario_eliminador = null;
-      tipoArancel.usuario_actualizador = { id: idUsuario } as Usuario;
-      tipoArancel.updatedAt = new Date();
+      tipoArancel._deleted_at = null;
+      tipoArancel._user_delete = null;
+      tipoArancel._user_delete_relacion = null;
+      tipoArancel._user_update = idUsuario;
+      tipoArancel._user_update_relacion = {
+        id: idUsuario,
+      } as Usuario;
+      tipoArancel._updated_at = new Date();
     }
 
     try {

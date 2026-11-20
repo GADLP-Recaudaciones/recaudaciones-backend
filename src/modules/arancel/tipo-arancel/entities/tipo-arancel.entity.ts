@@ -50,33 +50,100 @@ export class TipoArancel {
   })
   estado!: string;
 
-  @Column({ type: 'timestamptz', name: '_created_at' })
-  createdAt!: Date;
+  /*
+   * Fecha y hora de creación.
+   */
+  @Column({
+    type: 'timestamp',
+    name: '_created_at',
+  })
+  _created_at!: Date;
 
-  @Column({ type: 'timestamptz', name: '_updated_at', nullable: true })
-  updatedAt!: Date | null;
+  /*
+   * Fecha y hora de última actualización.
+   */
+  @Column({
+    type: 'timestamp',
+    name: '_updated_at',
+    nullable: true,
+  })
+  _updated_at!: Date | null;
 
-  @Column({ type: 'timestamptz', name: '_deleted_at', nullable: true })
-  deletedAt!: Date | null;
+  /*
+   * Fecha y hora de eliminación lógica.
+   */
+  @Column({
+    type: 'timestamptz',
+    name: '_deleted_at',
+    nullable: true,
+  })
+  _deleted_at!: Date | null;
 
-  @Column({ type: 'uuid', name: 'usuario_creador_id' })
-  usuario_creador_id!: string;
+  /*
+   * id del usuario creador.
+   */
+  @Column({
+    type: 'varchar',
+    name: '_user_created',
+  })
+  _user_created!: string;
 
-  @ManyToOne(() => Usuario, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'usuario_creador_id', referencedColumnName: 'id' })
-  usuario_creador!: Usuario;
+  /*
+   * Relación con el usuario creador.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_created',
+    referencedColumnName: 'id',
+  })
+  _user_created_relacion!: Usuario;
 
-  @Column({ type: 'uuid', name: 'usuario_actualizador_id', nullable: true })
-  usuario_actualizador_id!: string | null;
+  /*
+   * id del usuario actualizador.
+   */
+  @Column({
+    type: 'varchar',
+    name: '_user_update',
+    nullable: true,
+  })
+  _user_update!: string | null;
 
-  @ManyToOne(() => Usuario, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'usuario_actualizador_id', referencedColumnName: 'id' })
-  usuario_actualizador!: Usuario | null;
+  /*
+   * Relación con el usuario actualizador.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_update',
+    referencedColumnName: 'id',
+  })
+  _user_update_relacion!: Usuario | null;
 
-  @Column({ type: 'uuid', name: 'usuario_eliminador_id', nullable: true })
-  usuario_eliminador_id!: string | null;
+  /*
+   * id del usuario que realizó la baja lógica.
+   */
+  @Column({
+    type: 'varchar',
+    name: '_user_delete',
+    nullable: true,
+  })
+  _user_delete!: string | null;
 
-  @ManyToOne(() => Usuario, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'usuario_eliminador_id', referencedColumnName: 'id' })
-  usuario_eliminador!: Usuario | null;
+  /*
+   * Relación con el usuario que realizó la baja lógica.
+   */
+  @ManyToOne(() => Usuario, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: '_user_delete',
+    referencedColumnName: 'id',
+  })
+  _user_delete_relacion!: Usuario | null;
 }

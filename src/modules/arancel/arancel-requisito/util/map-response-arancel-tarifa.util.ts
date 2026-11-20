@@ -14,7 +14,12 @@ export function mapearRespuesta(
     descripcion_requisito: registro.requisito?.descripcion ?? '',
     orden: registro.orden,
     estado: registro.estado,
-    responsable_creacion: registro.usuario_creador?.username ?? null,
-    responsable_actualizacion: registro.usuario_actualizador?.username ?? null,
+    _created_at: registro._created_at,
+    _updated_at: registro._updated_at,
+    _deleted_at: registro._deleted_at,
+
+    _user_created: registro._user_created_relacion?.username ?? null,
+    _user_update: registro._user_update_relacion?.username ?? null,
+    _user_delete: registro._user_delete_relacion?.username ?? null,
   };
 }

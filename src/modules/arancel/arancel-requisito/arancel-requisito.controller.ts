@@ -52,7 +52,7 @@ import { ArancelRequisitoMessageResponse } from './interface/arancel-requisito-r
  * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
  */
 
-@ApiTags('Arancel Prueba / Arancel Requisito')
+@ApiTags(' Arancel / Arancel Requisito')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('arancel-requisito')

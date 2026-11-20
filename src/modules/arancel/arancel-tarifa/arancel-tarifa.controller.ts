@@ -28,7 +28,7 @@ import { QueryArancelTarifaDto } from './dto/query-arancel-tarifa.dto';
 
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
-@ApiTags('Arancel Prueba / Arancel Tarifa')
+@ApiTags(' Arancel / Arancel Tarifa')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('arancel-tarifa')

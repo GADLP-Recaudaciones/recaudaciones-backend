@@ -11,7 +11,12 @@ export function mapearRespuesta(
     nombre: unidad.nombre,
     codigo: unidad.codigo,
     estado: unidad.estado,
-    responsable_creacion: unidad.usuario_creador?.username ?? null,
-    responsable_actualizacion: unidad.usuario_actualizador?.username ?? null,
+    _created_at: unidad._created_at,
+    _updated_at: unidad._updated_at,
+    _deleted_at: unidad._deleted_at,
+
+    _user_created: unidad._user_created_relacion?.username ?? null,
+    _user_update: unidad._user_update_relacion?.username ?? null,
+    _user_delete: unidad._user_delete_relacion?.username ?? null,
   };
 }

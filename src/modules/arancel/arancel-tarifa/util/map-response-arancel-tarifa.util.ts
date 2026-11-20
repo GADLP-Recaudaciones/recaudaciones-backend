@@ -17,9 +17,12 @@ export function mapearRespuesta(tarifa: ArancelTarifa): ArancelTarifaResponse {
     vigente_hasta: tarifa.vigente_hasta,
     monto: String(tarifa.monto),
     estado: tarifa.estado,
+    _created_at: tarifa._created_at,
+    _updated_at: tarifa._updated_at,
+    _deleted_at: tarifa._deleted_at,
 
-    responsable_creacion: tarifa.usuario_creador?.username ?? null,
-
-    responsable_actualizacion: tarifa.usuario_actualizador?.username ?? null,
+    _user_created: tarifa._user_created_relacion?.username ?? null,
+    _user_update: tarifa._user_update_relacion?.username ?? null,
+    _user_delete: tarifa._user_delete_relacion?.username ?? null,
   };
 }

@@ -100,10 +100,8 @@ export class ArancelTarifa {
     length: 10,
   })
   estado!: string;
-
   /*
    * Fecha y hora de creación.
-   * Administrada desde el backend.
    */
   @Column({
     type: 'timestamp',
@@ -113,7 +111,6 @@ export class ArancelTarifa {
 
   /*
    * Fecha y hora de última actualización.
-   * Administrada desde el backend.
    */
   @Column({
     type: 'timestamp',
@@ -133,7 +130,7 @@ export class ArancelTarifa {
   _deleted_at!: Date | null;
 
   /*
-   * Identificador del usuario creador.
+   * id del usuario creador.
    */
   @Column({
     type: 'varchar',
@@ -150,12 +147,12 @@ export class ArancelTarifa {
   })
   @JoinColumn({
     name: '_user_created',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   _user_created_relacion!: Usuario;
 
   /*
-   * Identificador del usuario actualizador.
+   * id del usuario actualizador.
    */
   @Column({
     type: 'varchar',
@@ -173,12 +170,12 @@ export class ArancelTarifa {
   })
   @JoinColumn({
     name: '_user_update',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   _user_update_relacion!: Usuario | null;
 
   /*
-   * Identificador del usuario que realizó la baja lógica.
+   * id del usuario que realizó la baja lógica.
    */
   @Column({
     type: 'varchar',
@@ -196,7 +193,7 @@ export class ArancelTarifa {
   })
   @JoinColumn({
     name: '_user_delete',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   _user_delete_relacion!: Usuario | null;
 }

@@ -10,15 +10,12 @@ export function mapearRespuesta(tipoArancel: TipoArancel): TipoArancelResponse {
     grupo: tipoArancel.grupo,
     estado: tipoArancel.estado,
 
-    responsable_creacion: tipoArancel.usuario_creador?.username ?? null,
+    _created_at: tipoArancel._created_at,
+    _updated_at: tipoArancel._updated_at,
+    _deleted_at: tipoArancel._deleted_at,
 
-    responsable_actualizacion:
-      tipoArancel.usuario_actualizador?.username ?? null,
-
-    responsable_eliminacion: tipoArancel.usuario_eliminador?.username ?? null,
-
-    createdAt: tipoArancel.createdAt,
-    updatedAt: tipoArancel.updatedAt,
-    deletedAt: tipoArancel.deletedAt,
+    _user_created: tipoArancel._user_created_relacion?.username ?? null,
+    _user_update: tipoArancel._user_update_relacion?.username ?? null,
+    _user_delete: tipoArancel._user_delete_relacion?.username ?? null,
   };
 }

@@ -8,10 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-
 import { Brackets, Repository } from 'typeorm';
-
-import { randomUUID } from 'crypto';
 
 import { ArancelGeneral } from './entities/arancel-general.entity';
 
@@ -45,16 +42,22 @@ export class ArancelGeneralService {
     idUsuario: string,
   ): Promise<ArancelGeneralMessageResponse> {
     const arancel = this.arancelGeneralRepository.create({
-      id: randomUUID(),
       nombre: dto.nombre,
       descripcion: dto.descripcion ?? null,
       estado: 'ACTIVO',
-      createdAt: new Date(),
-      updatedAt: null,
-      deletedAt: null,
-      usuario_creador: { id: idUsuario },
-      usuario_actualizador: null,
-      usuario_eliminador: null,
+
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+
+      _user_created: idUsuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
+
+      _user_update: null,
+      _user_update_relacion: null,
+
+      _user_delete: null,
+      _user_delete_relacion: null,
     });
 
     try {
@@ -88,7 +91,7 @@ export class ArancelGeneralService {
     const {
       page = 1,
       limit = 10,
-      sortBy = 'createdAt',
+      sortBy = '_created_at',
       sortOrder = 'DESC',
       startDate,
       endDate,
@@ -96,19 +99,17 @@ export class ArancelGeneralService {
       search,
     } = query;
 
-    // Validar rango de fechas.
     if (startDate && endDate && startDate > endDate) {
       throw new BadRequestException(
         'La fecha inicial no puede ser mayor que la fecha final.',
       );
     }
 
-    // Campos permitidos para ordenar.
     const camposOrdenamiento: Record<string, string> = {
-      createdAt: 'arancel.createdAt',
+      _created_at: 'arancel._created_at',
       nombre: 'arancel.nombre',
       estado: 'arancel.estado',
-      updatedAt: 'arancel.updatedAt',
+      _updated_at: 'arancel._updated_at',
     };
 
     const campoOrdenamiento = camposOrdenamiento[sortBy];
@@ -124,16 +125,22 @@ export class ArancelGeneralService {
     try {
       const qb = this.arancelGeneralRepository
         .createQueryBuilder('arancel')
-        .leftJoinAndSelect('arancel.usuario_creador', 'creador')
-        .leftJoinAndSelect('arancel.usuario_actualizador', 'actualizador')
-        .leftJoinAndSelect('arancel.usuario_eliminador', 'eliminador');
+        .leftJoinAndSelect('arancel._user_created_relacion', 'usuarioCreador')
+        .leftJoinAndSelect(
+          'arancel._user_update_relacion',
+          'usuarioActualizador',
+        )
+        .leftJoinAndSelect(
+          'arancel._user_delete_relacion',
+          'usuarioEliminador',
+        );
 
-      // Filtro por estado.
+      // FILTRO POR ESTADO
       if (status === 'ACTIVO') {
         qb.andWhere('arancel.estado = :status', {
           status: 'ACTIVO',
         });
-        qb.andWhere('arancel.deletedAt IS NULL');
+        qb.andWhere('arancel._deleted_at IS NULL');
       } else if (status === 'INACTIVO') {
         qb.andWhere('arancel.estado = :status', {
           status: 'INACTIVO',
@@ -142,12 +149,10 @@ export class ArancelGeneralService {
         qb.andWhere('arancel.estado = :status', {
           status: 'ACTIVO',
         });
-        qb.andWhere('arancel.deletedAt IS NULL');
+        qb.andWhere('arancel._deleted_at IS NULL');
       }
 
-      // Cuando status es TODOS no se aplica filtro de estado.
-
-      // Búsqueda general por nombre y descripción.
+      // BÚSQUEDA GENERAL
       if (search?.trim()) {
         qb.andWhere(
           new Brackets((subQuery) => {
@@ -165,19 +170,19 @@ export class ArancelGeneralService {
         );
       }
 
-      // Filtro por fecha inicial.
+      // FECHA INICIAL
       if (startDate) {
-        qb.andWhere('arancel.createdAt >= :startDate', {
+        qb.andWhere('arancel._created_at >= :startDate', {
           startDate: new Date(`${startDate}T00:00:00`),
         });
       }
 
-      // Filtro por fecha final, incluyendo todo el día.
+      // FECHA FINAL
       if (endDate) {
         const fechaFinal = new Date(`${endDate}T00:00:00`);
         fechaFinal.setDate(fechaFinal.getDate() + 1);
 
-        qb.andWhere('arancel.createdAt < :endDate', {
+        qb.andWhere('arancel._created_at < :endDate', {
           endDate: fechaFinal,
         });
       }
@@ -188,9 +193,7 @@ export class ArancelGeneralService {
         .take(limit)
         .getManyAndCount();
 
-      const items: ArancelGeneralResponse[] = registros.map((registro) =>
-        mapearRespuesta(registro),
-      );
+      const items = registros.map((registro) => mapearRespuesta(registro));
 
       const totalPages = Math.ceil(total / limit);
 
@@ -226,9 +229,9 @@ export class ArancelGeneralService {
     const arancel = await this.arancelGeneralRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
-        usuario_eliminador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -237,8 +240,6 @@ export class ArancelGeneralService {
         'No existe un arancel general con ese identificador',
       );
     }
-
-    this.logger.log(`Arancel general encontrado. ID: ${id}`);
 
     return mapearRespuesta(arancel);
   }
@@ -259,19 +260,20 @@ export class ArancelGeneralService {
       );
     }
 
-    // Impide modificar registros inactivos o eliminados.
-    if (arancel.estado !== 'ACTIVO' || arancel.deletedAt) {
+    if (arancel.estado !== 'ACTIVO' || arancel._deleted_at) {
       throw new ConflictException(
         'No se puede actualizar un arancel general inactivo',
       );
     }
 
-    // Aplica únicamente los campos recibidos.
     Object.assign(arancel, dto);
 
-    // Actualiza los datos de auditoría.
-    arancel.usuario_actualizador = { id: idUsuario } as Usuario;
-    arancel.updatedAt = new Date();
+    arancel._user_update = idUsuario;
+    arancel._user_update_relacion = {
+      id: idUsuario,
+    } as Usuario;
+
+    arancel._updated_at = new Date();
 
     try {
       await this.arancelGeneralRepository.save(arancel);
@@ -317,23 +319,32 @@ export class ArancelGeneralService {
     arancel.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      // Registrar la baja lógica.
-      arancel.usuario_eliminador = { id: idUsuario } as Usuario;
-      arancel.deletedAt = new Date();
-    } else {
-      // Reactivar y limpiar los datos de eliminación.
-      arancel.usuario_eliminador = null;
-      arancel.deletedAt = null;
+      arancel._user_delete = idUsuario;
+      arancel._user_delete_relacion = {
+        id: idUsuario,
+      } as Usuario;
 
-      arancel.usuario_actualizador = { id: idUsuario } as Usuario;
-      arancel.updatedAt = new Date();
+      arancel._deleted_at = new Date();
+    } else {
+      arancel._user_delete = null;
+      arancel._user_delete_relacion = null;
+      arancel._deleted_at = null;
+
+      arancel._user_update = idUsuario;
+      arancel._user_update_relacion = {
+        id: idUsuario,
+      } as Usuario;
+
+      arancel._updated_at = new Date();
     }
 
     try {
       await this.arancelGeneralRepository.save(arancel);
 
       return {
-        message: `Arancel general ${nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente`,
+        message: `Arancel general ${
+          nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
+        } correctamente`,
       };
     } catch (error: unknown) {
       this.logger.error(

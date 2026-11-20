@@ -80,8 +80,8 @@ export class ArancelTarifaService {
       arancel_general: true,
       unidad_ejecutora: true,
     },
-    usuario_creador: true,
-    usuario_actualizador: true,
+    _user_created_relacion: true,
+    _user_update_relacion: true,
   };
 
   private validarPeriodo(
@@ -166,7 +166,13 @@ export class ArancelTarifaService {
       vigente_hasta: dto.vigente_hasta ?? null,
       estado: 'ACTIVO',
       arancel_detalle: { id: dto.arancel_detalle_id } as ArancelDetalle,
-      usuario_creador: { id: idUsuario } as Usuario,
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
+      _user_update: null,
+      _user_delete: null,
     });
 
     try {
@@ -247,8 +253,8 @@ export class ArancelTarifaService {
       .leftJoinAndSelect('tarifa.arancel_detalle', 'detalle')
       .leftJoinAndSelect('detalle.arancel_general', 'general')
       .leftJoinAndSelect('detalle.unidad_ejecutora', 'unidad')
-      .leftJoinAndSelect('tarifa.usuario_creador', 'creador')
-      .leftJoinAndSelect('tarifa.usuario_actualizador', 'actualizador')
+      .leftJoinAndSelect('tarifa._user_created_relacion', 'creador')
+      .leftJoinAndSelect('tarifa._user_update_relacion', 'actualizador')
       .where('tarifa._deleted_at IS NULL');
 
     if (status && status !== 'TODOS') {
@@ -343,7 +349,7 @@ export class ArancelTarifaService {
       relations: this.relaciones,
     });
 
-    if (!tarifa || tarifa.deletedAt) {
+    if (!tarifa || tarifa._deleted_at) {
       throw new NotFoundException(
         'No existe una tarifa con ese identificador.',
       );
@@ -361,7 +367,7 @@ export class ArancelTarifaService {
       where: { id },
     });
 
-    if (!tarifa || tarifa.deletedAt) {
+    if (!tarifa || tarifa._deleted_at) {
       throw new NotFoundException(
         'No existe una tarifa con ese identificador.',
       );
@@ -410,8 +416,9 @@ export class ArancelTarifaService {
       } as ArancelDetalle;
     }
 
-    tarifa.updatedAt = new Date();
-    tarifa.usuario_actualizador_id = idUsuario;
+    tarifa._updated_at = new Date();
+    tarifa._user_update = idUsuario;
+    tarifa._user_update_relacion = { id: idUsuario } as Usuario;
 
     try {
       await this.tarifaRepository.save(tarifa);
@@ -443,7 +450,7 @@ export class ArancelTarifaService {
       where: { id },
     });
 
-    if (!tarifa || tarifa.deletedAt) {
+    if (!tarifa || tarifa._deleted_at) {
       throw new NotFoundException(
         'No existe una tarifa con ese identificador.',
       );
@@ -463,15 +470,21 @@ export class ArancelTarifaService {
     tarifa.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      tarifa.usuario_eliminador_id = idUsuario;
-      tarifa.deletedAt = new Date();
-      tarifa.usuario_actualizador_id = null;
-      tarifa.updatedAt = null;
+      tarifa._user_delete = idUsuario;
+      tarifa._user_delete_relacion = { id: idUsuario } as Usuario;
+      tarifa._deleted_at = new Date();
+
+      tarifa._user_update = null;
+      tarifa._user_update_relacion = null;
+      tarifa._updated_at = null;
     } else {
-      tarifa.usuario_eliminador_id = null;
-      tarifa.deletedAt = null;
-      tarifa.usuario_actualizador_id = idUsuario;
-      tarifa.updatedAt = new Date();
+      tarifa._user_delete = null;
+      tarifa._user_delete_relacion = null;
+      tarifa._deleted_at = null;
+
+      tarifa._user_update = idUsuario;
+      tarifa._user_update_relacion = { id: idUsuario } as Usuario;
+      tarifa._updated_at = new Date();
     }
 
     try {
