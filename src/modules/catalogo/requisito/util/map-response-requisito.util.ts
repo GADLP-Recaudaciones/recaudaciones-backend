@@ -23,6 +23,7 @@ export function mapearRespuesta(requisito: Requisito): RequisitoResponse {
   return {
     id: requisito.id,
     codigo: requisito.codigo,
+    nombre: requisito.nombre,
     descripcion: requisito.descripcion,
     estado: requisito.estado,
     responsable_creacion: requisito.usuario_creador?.username ?? null,

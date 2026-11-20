@@ -30,6 +30,7 @@ import {
  */
 @Entity({ schema: 'catalogo', name: 'requisito' })
 @Unique('requisito_codigo_key', ['codigo'])
+@Unique('requisito_nombre_key', ['nombre'])
 export class Requisito {
   /*
    * Identificador único del requisito.
@@ -46,6 +47,13 @@ export class Requisito {
     length: 50,
   })
   codigo!: string;
+
+  /** Nombre único y visible del requisito. */
+  @Column({
+    type: 'varchar',
+    length: 300,
+  })
+  nombre!: string;
 
   /*
    * Descripción del documento requerido.

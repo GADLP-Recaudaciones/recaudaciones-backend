@@ -84,7 +84,6 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         ('PERSONA_JURIDICA_GESTIONAR', 'Gestionar personas jurídicas.'),
         ('UFV_VER', 'Consultar valores UFV.'), ('UFV_GESTIONAR', 'Gestionar valores UFV.'),
         ('CALENDARIO_VER', 'Consultar calendario.'), ('CALENDARIO_GESTIONAR', 'Gestionar calendario.'),
-        ('INTERES_VER', 'Consultar intereses.'), ('INTERES_GESTIONAR', 'Gestionar intereses.'),
         ('ARANCEL_TIPO_VER', 'Consultar tipos de arancel.'), ('ARANCEL_TIPO_GESTIONAR', 'Gestionar tipos de arancel.'),
         ('UNIDAD_EJECUTORA_VER', 'Consultar unidades ejecutoras.'), ('UNIDAD_EJECUTORA_GESTIONAR', 'Gestionar unidades ejecutoras.'),
         ('ARANCEL_GENERAL_VER', 'Consultar aranceles generales.'), ('ARANCEL_GENERAL_GESTIONAR', 'Gestionar aranceles generales.'),

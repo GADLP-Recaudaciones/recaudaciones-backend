@@ -8,9 +8,22 @@
  */
 
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 
 export class CreateRequisitoDtocat {
+  /** Nombre único y visible del requisito. */
+  @ApiProperty({
+    description: 'Nombre único y visible del requisito.',
+    example: 'CÉDULA DE IDENTIDAD',
+    maxLength: 300,
+    type: String,
+  })
+  @IsNotEmpty({ message: 'El nombre no puede estar vacío' })
+  @IsString({ message: 'El nombre debe ser un texto' })
+  @Matches(/\S/, { message: 'El nombre no puede estar vacío' })
+  @MaxLength(300, { message: 'El nombre no debe superar los 300 caracteres' })
+  nombre!: string;
+
   /**
    * Código único de identificación del requisito.
    */

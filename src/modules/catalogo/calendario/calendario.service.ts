@@ -269,6 +269,7 @@ export class CalendarioService {
       page = 1,
       limit = 10,
       search,
+      fecha,
       status,
       habil,
       startDate,
@@ -276,6 +277,10 @@ export class CalendarioService {
       sortBy,
       sortOrder,
     } = query;
+
+    if (fecha) {
+      validarFecha(fecha);
+    }
 
     // Validar fechas
     if (startDate) {
@@ -320,7 +325,9 @@ export class CalendarioService {
     }
 
     // Filtro por rango de fechas
-    if (startDate && endDate) {
+    if (fecha) {
+      filtros.fecha = fecha;
+    } else if (startDate && endDate) {
       filtros.fecha = Between(startDate, endDate);
     } else if (startDate) {
       filtros.fecha = MoreThanOrEqual(startDate);
@@ -333,11 +340,7 @@ export class CalendarioService {
 
     if (search?.trim()) {
       const busqueda = ILike(`%${search.trim()}%`);
-
-      condiciones.push(
-        { ...filtros, descripcion: busqueda },
-        { ...filtros, fecha: ILike(`%${search.trim()}%`) },
-      );
+      condiciones.push({ ...filtros, descripcion: busqueda });
     } else {
       condiciones.push(filtros);
     }

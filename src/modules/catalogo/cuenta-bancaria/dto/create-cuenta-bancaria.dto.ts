@@ -8,13 +8,12 @@
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
 
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsString,
   IsUUID,
   MaxLength,
   Matches,
-  IsOptional,
 } from 'class-validator';
 
 /**
@@ -44,8 +43,8 @@ export class CreateCuentaBancariaDto {
     description: 'Número de cuenta bancaria.',
   })
   @IsString({ message: 'El número de cuenta debe ser un texto' })
-  @Matches(/\S/, {
-    message: 'El número de cuenta no puede estar vacío',
+  @Matches(/^\d+$/, {
+    message: 'El número de cuenta solo debe contener dígitos',
   })
   @MaxLength(50, {
     message: 'El número de cuenta no debe superar los 50 caracteres',
@@ -72,17 +71,15 @@ export class CreateCuentaBancariaDto {
   /**
    * Identificador de la unidad organizacional asociada a la cuenta.
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: '646b0b24-4ca2-4cdd-89df-082046f76352',
-    nullable: true,
     description:
       'Identificador de la unidad organizacional asociada a la cuenta.',
   })
-  @IsOptional()
   @IsUUID('4', {
     message: 'El identificador de la unidad organizacional no es válido',
   })
-  unidad_organizacional_id?: string | null;
+  unidad_organizacional_id!: string;
 
   /**
    * Tipo de cuenta bancaria.

@@ -245,10 +245,11 @@ export class SeedCatalogo1795400000001 implements MigrationInterface {
     for (const requisito of requisitosSeed) {
       await queryRunner.query(
         `INSERT INTO catalogo.requisito (
-           codigo, descripcion, estado, _user_created
+           codigo, nombre, descripcion, estado, _user_created
          )
-         VALUES ($1, $2, 'ACTIVO', $3)
+         VALUES ($1, $2, $2, 'ACTIVO', $3)
          ON CONFLICT (codigo) DO UPDATE SET
+           nombre = EXCLUDED.nombre,
            descripcion = EXCLUDED.descripcion,
            estado = 'ACTIVO',
            _deleted_at = NULL,

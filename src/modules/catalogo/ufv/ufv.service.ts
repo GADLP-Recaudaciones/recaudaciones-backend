@@ -199,6 +199,7 @@ export class UfvService {
       limit = 10,
       sortBy = 'createdAt',
       sortOrder = 'DESC',
+      fecha,
       startDate,
       endDate,
       status,
@@ -236,13 +237,17 @@ export class UfvService {
       where.estado = 'ACTIVO';
     }
 
-    // Filtro por fechas
-    if (startDate) {
-      where.fecha = MoreThanOrEqual(startDate);
-    }
+    // La fecha elegida en el listado es una coincidencia exacta.
+    if (fecha) {
+      where.fecha = fecha;
+    } else {
+      if (startDate) {
+        where.fecha = MoreThanOrEqual(startDate);
+      }
 
-    if (endDate) {
-      where.fecha = LessThanOrEqual(endDate);
+      if (endDate) {
+        where.fecha = LessThanOrEqual(endDate);
+      }
     }
 
     // Paginación

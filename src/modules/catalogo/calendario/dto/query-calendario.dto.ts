@@ -10,7 +10,7 @@
 
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsDateString, IsOptional } from 'class-validator';
 
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
@@ -23,6 +23,15 @@ import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
 export class QueryCalendarioDto extends QueryPaginatedDto {
+  /** Filtra por una fecha exacta en formato YYYY-MM-DD. */
+  @ApiPropertyOptional({
+    example: '2026-11-20',
+    description: 'Fecha exacta que se desea consultar.',
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'La fecha debe tener formato YYYY-MM-DD.' })
+  fecha?: string;
+
   /**
    * Filtra los registros según su condición de día hábil.
    */

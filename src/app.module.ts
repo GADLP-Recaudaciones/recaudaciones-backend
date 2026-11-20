@@ -9,7 +9,6 @@ import { UfvModule } from './modules/catalogo/ufv/ufv.module';
 import { RequisitoModule } from './modules/catalogo/requisito/requisito.module';
 import { PersonaNaturalModule } from './modules/catalogo/persona-natural/persona-natural.module';
 import { PersonaJuridicaModule } from './modules/catalogo/persona-juridica/persona-juridica.module';
-import { InteresModule } from './modules/catalogo/interes/interes.module';
 import { CalendarioModule } from './modules/catalogo/calendario/calendario.module';
 import { CuentaBancariaModule } from './modules/catalogo/cuenta-bancaria/cuenta-bancaria.module';
 import { UsuarioModule } from './modules/seguridad/usuario/usuario.module';
@@ -75,7 +74,6 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
     RequisitoModule,
     PersonaNaturalModule,
     PersonaJuridicaModule,
-    InteresModule,
     CalendarioModule,
     CuentaBancariaModule,
     UsuarioModule,

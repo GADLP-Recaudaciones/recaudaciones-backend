@@ -9,7 +9,12 @@
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
@@ -50,7 +55,7 @@ export class UfvApiService {
    *
    * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
    */
-  async sincronizar() {
+  async sincronizar(userId: string) {
     // Obtiene la dirección de la API desde las variables de entorno.
     const url = this.configService.get<string>('UFV_API_URL');
 
@@ -58,13 +63,12 @@ export class UfvApiService {
       this.logger.error(
         'No se puede sincronizar UFV: UFV_API_URL no está configurada',
       );
-      throw new Error('UFV_API_URL no está configurada');
+      throw new InternalServerErrorException(
+        'Falta configurar UFV_API_URL en el backend.',
+      );
     }
 
     this.logger.log(`Iniciando consulta a la API externa de UFV. URL: ${url}`);
-
-    // Usuario técnico temporal responsable del registro.
-    const userId = '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee';
 
     // Realiza la solicitud HTTP con un tiempo máximo de espera de 15 segundos.
     let response: AxiosResponse<UfvApiResponse>;
@@ -84,7 +88,9 @@ export class UfvApiService {
         `Error al consultar la API externa de UFV. URL: ${url}`,
         error instanceof Error ? error.stack : String(error),
       );
-      throw error;
+      throw new BadGatewayException(
+        'No se pudo consultar la fuente externa de UFV.',
+      );
     }
 
     const resultado = response.data;
@@ -94,7 +100,9 @@ export class UfvApiService {
       this.logger.error(
         `La API de UFV no devolvió datos válidos. ok: ${resultado.ok}, datos: ${resultado.datos ? 'presente' : 'ausente'}`,
       );
-      throw new Error('La API no devolvió datos válidos');
+      throw new BadGatewayException(
+        'La fuente externa de UFV devolvió una respuesta inválida.',
+      );
     }
 
     const { fecha_ufv, ufv_bob } = resultado.datos;
@@ -108,7 +116,9 @@ export class UfvApiService {
       this.logger.error(
         `Datos de UFV incompletos desde la API. Fecha: ${fecha_ufv ?? 'N/A'}, Valor: ${ufv_bob ?? 'N/A'}`,
       );
-      throw new Error('Los datos de UFV están incompletos');
+      throw new BadGatewayException(
+        'La fuente externa de UFV devolvió datos incompletos.',
+      );
     }
 
     // Convierte la fecha recibida al formato AAAA-MM-DD.
@@ -150,7 +160,15 @@ export class UfvApiService {
     const inicio = Date.now();
 
     try {
-      const resultado = await this.sincronizar();
+      const userId = this.configService.get<string>('UFV_SYNC_USER_ID');
+      if (!userId) {
+        this.logger.warn(
+          'Se omite el cron de UFV: falta configurar UFV_SYNC_USER_ID.',
+        );
+        return;
+      }
+
+      const resultado = await this.sincronizar(userId);
 
       const duracion = Date.now() - inicio;
 

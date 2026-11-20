@@ -60,11 +60,11 @@ export class RequisitoController {
     Método HTTP: POST
     Descripción: Registra un nuevo requisito en el catálogo.
     Body:
-      - CreateRequisitoDto (codigo, descripcion)
+      - CreateRequisitoDto (nombre, codigo, descripcion)
     Respuestas posibles:
       - 201: Requisito registrado correctamente.
       - 400: Datos inválidos.
-      - 409: Ya existe un Requisito con ese código.
+      - 409: Ya existe un Requisito con ese código o nombre.
       - 500: No se pudo guardar el registro.
     Fecha de creación: 2026-11-10
     Autor: Missael Apaza
@@ -73,7 +73,7 @@ export class RequisitoController {
   @ApiOperation({
     summary: 'Registrar un requisito',
     description:
-      'Registra un nuevo requisito validando la unicidad del código.',
+      'Registra un nuevo requisito validando la unicidad del código y nombre.',
   })
   @ApiBody({ type: CreateRequisitoDtocat })
   @ApiResponse({
@@ -218,12 +218,12 @@ export class RequisitoController {
     Parámetros de ruta (Param):
       - id: Identificador del requisito.
     Body:
-      - UpdateRequisitoDto (codigo?, descripcion?)
+      - UpdateRequisitoDto (nombre?, codigo?, descripcion?)
     Respuestas posibles:
       - 200: Requisito actualizado correctamente.
       - 400: Datos inválidos / requisito inactivo.
       - 404: No se encontró el Requisito solicitado.
-      - 409: Ya existe otro Requisito con ese código.
+      - 409: Ya existe otro Requisito con ese código o nombre.
     Fecha de creación: 2026-11-10
     Autor: Missael Apaza
   */
@@ -231,7 +231,7 @@ export class RequisitoController {
   @ApiOperation({
     summary: 'Actualizar requisito',
     description:
-      'Actualiza parcialmente un requisito verificando unicidad de código y estado ACTIVO.',
+      'Actualiza parcialmente un requisito verificando unicidad de código, nombre y estado ACTIVO.',
   })
   @ApiParam({
     name: 'id',
@@ -253,7 +253,7 @@ export class RequisitoController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Ya existe otro Requisito con ese código.',
+    description: 'Ya existe otro Requisito con ese código o nombre.',
   })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,

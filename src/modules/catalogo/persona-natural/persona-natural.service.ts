@@ -42,6 +42,7 @@ import {
 } from './interface/persona-natural-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
+import { normalizarTextoMayusculas } from 'src/shared/util/normalizar-texto.util';
 import { mapearRespuesta } from './util/map-response-persona-natural.utill';
 
 /**
@@ -90,13 +91,28 @@ export class PersonaNaturalService {
     dto: CreatePersonaNaturalDto,
     idUsuario: string,
   ): Promise<PersonaNaturalCreateResponse> {
-    const complemento = dto.complemento ?? '';
-    const expedido = dto.expedido ?? '';
+    const datos = {
+      ...dto,
+      tipo_documento: normalizarTextoMayusculas(dto.tipo_documento)!,
+      numero_documento: normalizarTextoMayusculas(dto.numero_documento)!,
+      complemento: normalizarTextoMayusculas(dto.complemento) ?? '',
+      expedido: normalizarTextoMayusculas(dto.expedido) ?? '',
+      nombres: normalizarTextoMayusculas(dto.nombres)!,
+      apellido_paterno: normalizarTextoMayusculas(dto.apellido_paterno),
+      apellido_materno: normalizarTextoMayusculas(dto.apellido_materno),
+      apellido_casada: normalizarTextoMayusculas(dto.apellido_casada),
+      domicilio: normalizarTextoMayusculas(dto.domicilio),
+      telefono: normalizarTextoMayusculas(dto.telefono),
+      email: normalizarTextoMayusculas(dto.email),
+      estado_civil: normalizarTextoMayusculas(dto.estado_civil),
+    };
+    const complemento = datos.complemento;
+    const expedido = datos.expedido;
 
     const existente = await this.personaNaturalRepository.findOne({
       where: {
-        tipo_documento: dto.tipo_documento,
-        numero_documento: dto.numero_documento,
+        tipo_documento: datos.tipo_documento,
+        numero_documento: datos.numero_documento,
         complemento,
         expedido,
       },
@@ -118,7 +134,7 @@ export class PersonaNaturalService {
     }
 
     const persona = this.personaNaturalRepository.create({
-      ...dto,
+      ...datos,
       complemento,
       expedido,
       estado: 'ACTIVO',
@@ -306,16 +322,16 @@ export class PersonaNaturalService {
     dto: BuscarPersonaNaturalDto,
   ): Promise<BuscarPersonaNaturalResponse> {
     const where: FindOptionsWhere<PersonaNatural> = {
-      tipo_documento: dto.tipo_documento,
-      numero_documento: dto.numero_documento,
+      tipo_documento: normalizarTextoMayusculas(dto.tipo_documento)!,
+      numero_documento: normalizarTextoMayusculas(dto.numero_documento)!,
     };
 
     if (dto.complemento !== undefined) {
-      where.complemento = dto.complemento;
+      where.complemento = normalizarTextoMayusculas(dto.complemento)!;
     }
 
     if (dto.expedido !== undefined) {
-      where.expedido = dto.expedido;
+      where.expedido = normalizarTextoMayusculas(dto.expedido)!;
     }
 
     const personas = await this.personaNaturalRepository.find({
@@ -386,6 +402,21 @@ export class PersonaNaturalService {
     dto: UpdatePersonaNaturalDto,
     idUsuario: string,
   ): Promise<PersonaNaturalMessageResponse> {
+    const datos = {
+      ...dto,
+      tipo_documento: normalizarTextoMayusculas(dto.tipo_documento),
+      numero_documento: normalizarTextoMayusculas(dto.numero_documento),
+      complemento: normalizarTextoMayusculas(dto.complemento),
+      expedido: normalizarTextoMayusculas(dto.expedido),
+      nombres: normalizarTextoMayusculas(dto.nombres),
+      apellido_paterno: normalizarTextoMayusculas(dto.apellido_paterno),
+      apellido_materno: normalizarTextoMayusculas(dto.apellido_materno),
+      apellido_casada: normalizarTextoMayusculas(dto.apellido_casada),
+      domicilio: normalizarTextoMayusculas(dto.domicilio),
+      telefono: normalizarTextoMayusculas(dto.telefono),
+      email: normalizarTextoMayusculas(dto.email),
+      estado_civil: normalizarTextoMayusculas(dto.estado_civil),
+    };
     const persona = await this.personaNaturalRepository.findOne({
       where: { id: id },
     });
@@ -414,17 +445,17 @@ export class PersonaNaturalService {
     }
 
     const identidadCambio =
-      dto.tipo_documento !== undefined ||
-      dto.numero_documento !== undefined ||
-      dto.complemento !== undefined ||
-      dto.expedido !== undefined;
+      datos.tipo_documento !== undefined ||
+      datos.numero_documento !== undefined ||
+      datos.complemento !== undefined ||
+      datos.expedido !== undefined;
 
     if (identidadCambio) {
       const identidad = {
-        tipo_documento: dto.tipo_documento ?? persona.tipo_documento,
-        numero_documento: dto.numero_documento ?? persona.numero_documento,
-        complemento: dto.complemento ?? persona.complemento,
-        expedido: dto.expedido ?? persona.expedido,
+        tipo_documento: datos.tipo_documento ?? persona.tipo_documento,
+        numero_documento: datos.numero_documento ?? persona.numero_documento,
+        complemento: datos.complemento ?? persona.complemento,
+        expedido: datos.expedido ?? persona.expedido,
       };
 
       const existente = await this.personaNaturalRepository.findOne({
@@ -444,7 +475,7 @@ export class PersonaNaturalService {
       }
     }
 
-    Object.assign(persona, dto);
+    Object.assign(persona, datos);
     persona.updatedAt = new Date();
     persona._user_update = idUsuario;
     persona.usuario_actualizador = { id: idUsuario } as Usuario;

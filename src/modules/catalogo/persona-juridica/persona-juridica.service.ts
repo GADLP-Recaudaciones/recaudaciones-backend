@@ -43,6 +43,7 @@ import {
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
+import { normalizarTextoMayusculas } from 'src/shared/util/normalizar-texto.util';
 import { mapearRespuesta } from './util/map-response-personajuridica.util';
 
 /**
@@ -89,8 +90,16 @@ export class PersonaJuridicaService {
     dto: CreatePersonaJuridicaDto,
     idUsuario: string,
   ): Promise<PersonaJuridicaCreateResponse> {
+    const datos = {
+      ...dto,
+      nit: normalizarTextoMayusculas(dto.nit)!,
+      razon_social: normalizarTextoMayusculas(dto.razon_social)!,
+      domicilio: normalizarTextoMayusculas(dto.domicilio),
+      telefono: normalizarTextoMayusculas(dto.telefono),
+      email: normalizarTextoMayusculas(dto.email),
+    };
     const existente = await this.personaJuridicaRepository.findOne({
-      where: { nit: dto.nit },
+      where: { nit: datos.nit },
     });
 
     if (existente) {
@@ -100,7 +109,7 @@ export class PersonaJuridicaService {
     }
 
     const persona = this.personaJuridicaRepository.create({
-      ...dto,
+      ...datos,
       estado: 'ACTIVO',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -268,7 +277,7 @@ export class PersonaJuridicaService {
     dto: BuscarPersonaJuridicaDto,
   ): Promise<BuscarPersonaJuridicaResponse> {
     const persona = await this.personaJuridicaRepository.findOne({
-      where: { nit: dto.nit },
+      where: { nit: normalizarTextoMayusculas(dto.nit)! },
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
@@ -339,6 +348,14 @@ export class PersonaJuridicaService {
     dto: UpdatePersonaJuridicaDto,
     idUsuario: string,
   ): Promise<PersonaJuridicaMessageResponse> {
+    const datos = {
+      ...dto,
+      nit: normalizarTextoMayusculas(dto.nit),
+      razon_social: normalizarTextoMayusculas(dto.razon_social),
+      domicilio: normalizarTextoMayusculas(dto.domicilio),
+      telefono: normalizarTextoMayusculas(dto.telefono),
+      email: normalizarTextoMayusculas(dto.email),
+    };
     const persona = await this.personaJuridicaRepository.findOne({
       where: { id: id },
     });
@@ -355,10 +372,10 @@ export class PersonaJuridicaService {
       );
     }
 
-    if (dto.nit !== undefined && dto.nit !== persona.nit) {
+    if (datos.nit !== undefined && datos.nit !== persona.nit) {
       const existente = await this.personaJuridicaRepository.findOne({
         where: {
-          nit: dto.nit,
+          nit: datos.nit,
           id: Not(id),
         },
       });
@@ -370,13 +387,13 @@ export class PersonaJuridicaService {
       }
     }
 
-    if (dto.nit !== undefined) persona.nit = dto.nit;
-    if (dto.razon_social !== undefined) {
-      persona.razon_social = dto.razon_social;
+    if (datos.nit !== undefined) persona.nit = datos.nit;
+    if (datos.razon_social !== undefined) {
+      persona.razon_social = datos.razon_social;
     }
-    if (dto.domicilio !== undefined) persona.domicilio = dto.domicilio;
-    if (dto.telefono !== undefined) persona.telefono = dto.telefono;
-    if (dto.email !== undefined) persona.email = dto.email;
+    if (datos.domicilio !== undefined) persona.domicilio = datos.domicilio;
+    if (datos.telefono !== undefined) persona.telefono = datos.telefono;
+    if (datos.email !== undefined) persona.email = datos.email;
 
     persona.updatedAt = new Date();
     persona._user_update = idUsuario;

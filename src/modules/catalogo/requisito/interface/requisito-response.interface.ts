@@ -16,6 +16,7 @@
 export interface RequisitoResponse {
   id: string;
   codigo: string;
+  nombre: string;
   descripcion: string;
   estado: string;
   responsable_creacion: string | null;

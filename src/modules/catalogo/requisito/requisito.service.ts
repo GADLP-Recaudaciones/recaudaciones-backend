@@ -68,13 +68,13 @@ export class RequisitoService {
   /*
     Nombre del método: crear
     Descripción: Registra manualmente un nuevo Requisito. Verifica duplicidad
-                 por código y asocia al usuario creador.
+                 por código y nombre, y asocia al usuario creador.
     Parámetros:
-      - dto: CreateRequisitoDto (codigo, descripcion)
+      - dto: CreateRequisitoDto (codigo, nombre, descripcion)
       - idUsuario: string (usuario que crea)
     Respuestas posibles:
       - 201: Requisito registrado correctamente (con id).
-      - 409: Ya existe un Requisito con ese código.
+      - 409: Ya existe un Requisito con ese código o nombre.
       - 500: No se pudo guardar el registro.
     Fecha de creación: 2026-11-10
     Autor: Missael Apaza
@@ -83,6 +83,7 @@ export class RequisitoService {
     dto: CreateRequisitoDtocat,
     idUsuario: string,
   ): Promise<RequisitoCreateResponse> {
+    const nombre = dto.nombre.trim();
     // Comprueba si ya existe un registro con el código proporcionado.
     const existe = await this.requisitoRepository.findOne({
       where: { codigo: dto.codigo },
@@ -92,9 +93,21 @@ export class RequisitoService {
       throw new ConflictException('Ya existe un Requisito con ese código');
     }
 
+    const nombreExiste = await this.requisitoRepository
+      .createQueryBuilder('requisito')
+      .where('LOWER(BTRIM(requisito.nombre)) = LOWER(BTRIM(:nombre))', {
+        nombre,
+      })
+      .getOne();
+
+    if (nombreExiste) {
+      throw new ConflictException('Ya existe un Requisito con ese nombre');
+    }
+
     // Prepara la entidad asociando los datos del usuario creador.
     const requisito = this.requisitoRepository.create({
       codigo: dto.codigo,
+      nombre,
       descripcion: dto.descripcion,
       estado: 'ACTIVO',
       createdAt: new Date(),
@@ -111,7 +124,9 @@ export class RequisitoService {
       };
     } catch (error: unknown) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un Requisito con ese código');
+        throw new ConflictException(
+          'Ya existe un Requisito con ese código o nombre',
+        );
       }
 
       this.logger.error(
@@ -198,6 +213,7 @@ export class RequisitoService {
 
       condiciones.push(
         { ...filtros, codigo: busqueda },
+        { ...filtros, nombre: busqueda },
         { ...filtros, descripcion: busqueda },
       );
     } else {
@@ -331,6 +347,7 @@ export class RequisitoService {
     dto: UpdateRequisitoDtoCat,
     idUsuario: string,
   ): Promise<RequisitoMessageResponse> {
+    const nombre = dto.nombre?.trim();
     const requisito = await this.requisitoRepository.findOne({
       where: { id },
     });
@@ -358,7 +375,24 @@ export class RequisitoService {
       }
     }
 
+    if (nombre !== undefined && nombre !== requisito.nombre) {
+      const nombreDuplicado = await this.requisitoRepository
+        .createQueryBuilder('requisito')
+        .where('LOWER(BTRIM(requisito.nombre)) = LOWER(BTRIM(:nombre))', {
+          nombre,
+        })
+        .andWhere('requisito.id <> :id', { id })
+        .getOne();
+
+      if (nombreDuplicado) {
+        throw new ConflictException(
+          'Ya existe otro Requisito registrado con ese nombre',
+        );
+      }
+    }
+
     if (dto.codigo !== undefined) requisito.codigo = dto.codigo;
+    if (nombre !== undefined) requisito.nombre = nombre;
     if (dto.descripcion !== undefined) {
       requisito.descripcion = dto.descripcion;
     }
@@ -375,7 +409,9 @@ export class RequisitoService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un Requisito con ese código');
+        throw new ConflictException(
+          'Ya existe un Requisito con ese código o nombre',
+        );
       }
 
       this.logger.error(

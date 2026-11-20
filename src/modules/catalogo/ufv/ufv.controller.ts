@@ -108,9 +108,12 @@ export class UfvController {
     description: 'Sincronización ejecutada correctamente.',
   })
   @ApiResponse({ status: 403, description: 'Acceso denegado' })
-  @ApiResponse({ status: 500, description: 'Error durante la sincronización.' })
-  sincronizar() {
-    return this.ufvApiService.sincronizar();
+  @ApiResponse({
+    status: 500,
+    description: 'Falta configuración o error durante la sincronización.',
+  })
+  sincronizar(@IdUsuarioAutenticado() userId: string) {
+    return this.ufvApiService.sincronizar(userId);
   }
 
   /*
