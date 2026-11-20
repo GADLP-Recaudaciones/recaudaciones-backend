@@ -1,13 +1,11 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import {
   Column,
-  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
-  UpdateDateColumn,
 } from 'typeorm';
 
 /**
@@ -72,26 +70,29 @@ export class Modulo {
   estado!: string;
 
   /** Fecha de creación. */
-  @CreateDateColumn({
-    name: 'created_at',
+  @Column({
+    name: '_created_at',
     type: 'timestamptz',
+    default: () => 'CURRENT_TIMESTAMP',
   })
   createdAt!: Date;
 
   /** Fecha de última actualización. */
-  @UpdateDateColumn({
-    name: 'updated_at',
+  @Column({
+    name: '_updated_at',
     type: 'timestamptz',
+    nullable: true,
   })
-  updatedAt!: Date;
+  updatedAt!: Date | null;
 
   /** Fecha de eliminación lógica. */
   @Column({
-    name: 'deleted_at',
+    name: '_deleted_at',
     type: 'timestamptz',
     nullable: true,
   })
   deletedAt!: Date | null;
+
   // Identificador del usuario que creó el registro.
   @Column({
     type: 'uuid',

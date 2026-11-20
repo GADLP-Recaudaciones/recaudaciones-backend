@@ -1,11 +1,9 @@
 import {
   Column,
-  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 import { Usuario } from '../../usuario/entities/usuario.entity';
@@ -88,18 +86,20 @@ export class Sesion {
   estado!: string;
 
   /** Fecha de creación. */
-  @CreateDateColumn({
+  @Column({
     name: '_created_at',
     type: 'timestamptz',
+    default: () => 'CURRENT_TIMESTAMP',
   })
   createdAt!: Date;
 
   /** Fecha de actualización. */
-  @UpdateDateColumn({
+  @Column({
     name: '_updated_at',
     type: 'timestamptz',
+    nullable: true,
   })
-  updatedAt!: Date;
+  updatedAt!: Date | null;
 
   /** Fecha de eliminación lógica. */
   @Column({
