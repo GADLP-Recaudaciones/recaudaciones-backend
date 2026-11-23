@@ -164,7 +164,7 @@ export class ArancelGeneralController {
     description: 'Arancel general no encontrado.',
   })
   obtenerPorId(@Param('id') id: string) {
-    return this.arancelGeneralService.buscarPorId(id);
+    return this.arancelGeneralService.BuscarPorId(id);
   }
 
   /*

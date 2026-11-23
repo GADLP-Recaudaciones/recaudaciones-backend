@@ -14,6 +14,7 @@ import {
   ManyToOne,
   JoinColumn,
   PrimaryGeneratedColumn,
+  Index,
 } from 'typeorm';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
@@ -30,6 +31,11 @@ import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.e
  */
 
 @Entity({ schema: 'arancel', name: 'arancel_tarifa' })
+@Index(
+  'UQ_arancel_tarifa_detalle_vigente_desde',
+  ['arancel_detalle_id', 'vigente_desde'],
+  { unique: true },
+)
 export class ArancelTarifa {
   /*
    * Identificador único de la tarifa.

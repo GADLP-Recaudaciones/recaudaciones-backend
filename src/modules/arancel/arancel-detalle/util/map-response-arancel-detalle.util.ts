@@ -14,6 +14,7 @@ export function mapearRespuesta(
     grupo: detalle.grupo,
     descripcion: detalle.descripcion,
     monto_variable: detalle.monto_variable,
+    monto: detalle.monto,
     estado: detalle.estado,
 
     _created_at: detalle._created_at,

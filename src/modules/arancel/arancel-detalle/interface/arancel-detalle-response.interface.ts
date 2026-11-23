@@ -8,6 +8,7 @@ export interface ArancelDetalleResponse {
   grupo: string;
   descripcion: string;
   monto_variable: boolean;
+  monto: string | null;
   estado: string;
   _created_at: Date;
   _updated_at: Date | null;

@@ -16,10 +16,13 @@ import {
   ManyToOne,
   JoinColumn,
   PrimaryGeneratedColumn,
+  Unique,
+  OneToMany,
 } from 'typeorm';
 
 import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
+import { ArancelTarifa } from '../../arancel-tarifa/entities/arancel-tarifa.entity';
 
 /**
  * Entidad ArancelDetalle.
@@ -30,6 +33,11 @@ import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.e
  */
 
 @Entity({ schema: 'arancel', name: 'arancel_detalle' })
+@Unique('UQ_arancel_detalle_general_unidad_nro', [
+  'arancel_general_id',
+  'unidad_ejecutora_id',
+  'nro_arancel',
+])
 export class ArancelDetalle {
   /*
    * Identificador único del detalle del arancel.
@@ -118,6 +126,15 @@ export class ArancelDetalle {
     default: false,
   })
   monto_variable!: boolean;
+
+  @Column({
+    type: 'numeric',
+    name: 'monto',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  monto!: string | null;
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
@@ -225,4 +242,7 @@ export class ArancelDetalle {
     referencedColumnName: 'id',
   })
   _user_delete_relacion!: Usuario | null;
+
+  @OneToMany(() => ArancelTarifa, (tarifa) => tarifa.arancel_detalle)
+  tarifas!: ArancelTarifa[];
 }

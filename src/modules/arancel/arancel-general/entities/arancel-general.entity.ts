@@ -17,6 +17,7 @@ import {
   JoinColumn,
   PrimaryGeneratedColumn,
   OneToMany,
+  Unique,
 } from 'typeorm';
 import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
 
@@ -32,6 +33,7 @@ import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.e
  */
 
 @Entity({ schema: 'arancel', name: 'arancel_general' })
+@Unique('UQ_arancel_general_codigo', ['codigo'])
 export class ArancelGeneral {
   /*
    * Identificador único del arancel general.
@@ -49,6 +51,16 @@ export class ArancelGeneral {
     length: 150,
   })
   nombre!: string;
+
+  /*
+   * codigo del arancel general.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'codigo',
+    length: 150,
+  })
+  codigo!: string;
 
   /*
    * Descripción general del arancel.

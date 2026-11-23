@@ -14,6 +14,7 @@ import {
   Brackets,
   FindOptionsWhere,
   ILike,
+  IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
   Repository,
@@ -153,6 +154,7 @@ export class ArancelTarifaService {
       where: {
         id: dto.arancel_detalle_id,
         estado: 'ACTIVO',
+        _deleted_at: IsNull(),
       },
     });
 
@@ -399,7 +401,11 @@ export class ArancelTarifaService {
 
     if (dto.arancel_detalle_id) {
       const detalle = await this.detalleRepository.findOne({
-        where: { id: dto.arancel_detalle_id, estado: 'ACTIVO' },
+        where: {
+          id: dto.arancel_detalle_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
       });
 
       if (!detalle) {
