@@ -23,6 +23,7 @@ import {
 import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
 import { ArancelTarifa } from '../../arancel-tarifa/entities/arancel-tarifa.entity';
+import { ArancelRequisito } from '../../arancel-requisito/entities/arancel-requisito.entity';
 
 /**
  * Entidad ArancelDetalle.
@@ -245,4 +246,10 @@ export class ArancelDetalle {
 
   @OneToMany(() => ArancelTarifa, (tarifa) => tarifa.arancel_detalle)
   tarifas!: ArancelTarifa[];
+
+  @OneToMany(
+    () => ArancelRequisito,
+    (arancelRequisito) => arancelRequisito.arancel_detalle,
+  )
+  requisitos!: ArancelRequisito[];
 }

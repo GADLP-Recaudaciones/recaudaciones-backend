@@ -135,9 +135,6 @@ export class ArancelGeneralService {
         condicionesBase._deleted_at = IsNull();
       } else if (status === 'INACTIVO') {
         condicionesBase.estado = 'INACTIVO';
-      } else {
-        condicionesBase.estado = 'ACTIVO';
-        condicionesBase._deleted_at = IsNull();
       }
 
       // FILTRO POR FECHAS

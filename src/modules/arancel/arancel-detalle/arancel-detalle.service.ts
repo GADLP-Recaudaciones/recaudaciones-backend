@@ -18,6 +18,7 @@ import { QueryArancelDetalleDto } from './dto/query-arancel-detalle.dto';
 import {
   ArancelDetalleResponse,
   ArancelDetalleMessageResponse,
+  ArancelDetalleIdResponse,
 } from './interface/arancel-detalle-response.interface';
 
 import { mapearRespuesta } from './util/map-response-arancel-detalle.util';
@@ -439,5 +440,61 @@ export class ArancelDetalleService {
         'No se pudo cambiar el estado del registro',
       );
     }
+  }
+
+  async findById(id: string): Promise<ArancelDetalleIdResponse> {
+    const detalle = await this.arancelDetalleRepository.findOne({
+      where: {
+        id,
+      },
+      relations: {
+        arancel_general: true,
+        unidad_ejecutora: true,
+        requisitos: {
+          requisito: true,
+        },
+      },
+      order: {
+        requisitos: {
+          orden: 'ASC',
+        },
+      },
+    });
+
+    if (!detalle) {
+      throw new NotFoundException('No se encontró el detalle del arancel.');
+    }
+
+    return {
+      id: detalle.id,
+      nro_arancel: detalle.nro_arancel,
+      grupo: detalle.grupo,
+      descripcion: detalle.descripcion,
+      monto_variable: detalle.monto_variable,
+      monto: detalle.monto,
+      estado: detalle.estado,
+      _created_at: detalle._created_at,
+      _updated_at: detalle._updated_at,
+      _deleted_at: detalle._deleted_at,
+      _user_created: detalle._user_created,
+      _user_update: detalle._user_update,
+      _user_delete: detalle._user_delete,
+
+      requisitos: detalle.requisitos
+        .filter(
+          (item) =>
+            item.estado === 'ACTIVO' &&
+            item._deleted_at === null &&
+            item.requisito.estado === 'ACTIVO' &&
+            item.requisito.deletedAt === null,
+        )
+        .sort((a, b) => a.orden - b.orden)
+        .map((item) => ({
+          requisito_id: item.requisito_id,
+          codigo: item.requisito.codigo,
+          descripcion: item.requisito.descripcion,
+          orden: item.orden,
+        })),
+    };
   }
 }
