@@ -1,12 +1,14 @@
-export function generarCodigo(nombre: string, tipo: string): string {
-  const normalizar = (valor: string): string =>
+export function generarCodigo(
+  nombre: string,
+  tipo: string,
+  grupo: string,
+): string {
+  const normalizar = (valor: string) =>
     valor
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .trim()
       .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+      .replace(/[^A-Z0-9]/g, '');
 
-  return `${normalizar(nombre)}-${normalizar(tipo)}`;
+  return `${normalizar(nombre)}-${normalizar(tipo)}-${normalizar(grupo)}`;
 }

@@ -49,7 +49,7 @@ export class TipoArancelService {
     dto: CreateTipoArancelDto,
     idUsuario: string,
   ): Promise<TipoArancelMessageResponse> {
-    const codigo = generarCodigo(dto.nombre, dto.tipo);
+    const codigo = generarCodigo(dto.nombre, dto.tipo, dto.grupo);
 
     const existe = await this.tipoArancelRepository.findOne({
       where: { codigo },
@@ -287,8 +287,9 @@ export class TipoArancelService {
     const nombre = dto.nombre ?? tipoArancel.nombre;
     const tipo = dto.tipo ?? tipoArancel.tipo;
 
-    // Regenerar código automáticamente.
-    const codigo = generarCodigo(nombre, tipo);
+    const grupo = dto.grupo ?? tipoArancel.grupo;
+
+    const codigo = generarCodigo(nombre, tipo, grupo);
 
     const codigoDuplicado = await this.tipoArancelRepository.findOne({
       where: { codigo },
