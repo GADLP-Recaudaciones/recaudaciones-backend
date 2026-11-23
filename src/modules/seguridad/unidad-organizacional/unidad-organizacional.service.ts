@@ -39,7 +39,7 @@ import { Usuario } from '../usuario/entities/usuario.entity';
 export class UnidadOrganizacionalService {
   private readonly logger = new Logger(UnidadOrganizacionalService.name);
 
-  constructor(
+    constructor(
     @InjectRepository(UnidadOrganizacional)
     private readonly unidadRepository: Repository<UnidadOrganizacional>,
   ) {}
@@ -148,7 +148,6 @@ export class UnidadOrganizacionalService {
         unidad_superior_id: unidadSuperior?.id ?? null,
         unidad_superior: unidadSuperior,
         usuario_creador_id: idUsuario,
-        usuario_creador: { id: idUsuario } as Usuario,
         createdAt: new Date(),
         updatedAt: null,
         deletedAt: null,
@@ -403,7 +402,7 @@ export class UnidadOrganizacionalService {
         unidad.tipo = dto.tipo;
       }
 
-      // Auditoría.
+            // Auditoría.
       unidad.usuario_actualizador_id = idUsuario;
       unidad.updatedAt = new Date();
 

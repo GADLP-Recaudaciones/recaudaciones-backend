@@ -107,12 +107,14 @@ export class UnidadOrganizacional {
   /*
    * Gestión (año) a la que corresponde el registro.
    */
- @Column({
-  type: 'smallint',
+@Column({
+  type: 'varchar',
   name: 'gestion',
-  default: () => 'EXTRACT(YEAR FROM now())',
+  length: 10,
+  default: () => `'${new Date().getFullYear()}'`,
 })
-gestion!: number;
+gestion!: string;
+
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
@@ -157,12 +159,11 @@ gestion!: number;
   deletedAt!: Date | null;
 
   /*
-   * Username del usuario creador.
+   * UUID del usuario creador.
    */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_created',
-    length: 100,
   })
   usuario_creador_id!: string;
 
@@ -175,17 +176,16 @@ gestion!: number;
   })
   @JoinColumn({
     name: '_user_created',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_creador!: Usuario;
 
   /*
-   * Username del usuario actualizador.
+   * UUID del usuario actualizador.
    */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_update',
-    length: 100,
     nullable: true,
   })
   usuario_actualizador_id!: string | null;
@@ -199,17 +199,16 @@ gestion!: number;
   })
   @JoinColumn({
     name: '_user_update',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_actualizador!: Usuario | null;
 
   /*
-   * Username del usuario que realizó la baja lógica.
+   * UUID del usuario que realizó la baja lógica.
    */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_delete',
-    length: 100,
     nullable: true,
   })
   usuario_eliminador_id!: string | null;
@@ -223,7 +222,7 @@ gestion!: number;
   })
   @JoinColumn({
     name: '_user_delete',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
 

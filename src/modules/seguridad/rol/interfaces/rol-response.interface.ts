@@ -26,6 +26,9 @@ export interface RolResponse {
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
   responsable_eliminacion: string | null;
+
+  fecha_creacion: Date | null;
+  fecha_actualizacion: Date | null;
 }
 
 /**

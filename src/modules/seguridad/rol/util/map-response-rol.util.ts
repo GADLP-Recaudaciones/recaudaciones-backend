@@ -31,5 +31,8 @@ export function mapearRespuesta(rol: Rol): RolResponse {
     responsable_creacion: rol.usuario_creador?.username ?? null,
     responsable_actualizacion: rol.usuario_actualizador?.username ?? null,
     responsable_eliminacion: rol.usuario_eliminador?.username ?? null,
+
+    fecha_creacion: rol.createdAt ?? null,
+    fecha_actualizacion: rol.updatedAt ?? null,
   };
 }
