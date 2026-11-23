@@ -1,14 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
 export class CreateUnidadOrganizacionalDto {
-  @ApiProperty({ example: 'DIRECCION-001', maxLength: 30 })
+    @ApiProperty({ example: 'DIRECCION-001', maxLength: 30 })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString({ message: 'El código debe ser un texto.' })
   @IsNotEmpty({ message: 'El código es obligatorio.' })
   @MaxLength(30, {
@@ -20,6 +25,9 @@ export class CreateUnidadOrganizacionalDto {
     example: 'Dirección de Recaudaciones',
     maxLength: 200,
   })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString({ message: 'El nombre debe ser un texto.' })
   @IsNotEmpty({ message: 'El nombre es obligatorio.' })
   @MaxLength(200, {
@@ -35,15 +43,19 @@ export class CreateUnidadOrganizacionalDto {
   })
   tipo!: string;
   
-  @ApiProperty({
-    example: 2026,
-    maxLength: 20,
+      @ApiProperty({
+    example: '2026',
     description: 'Gestión correspondiente a la unidad organizacional.',
   })
-
-
-@IsNotEmpty({ message: 'La gestión es obligatoria.' })
-gestion!: number;
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'La gestión debe ser un texto.' })
+  @IsNotEmpty({ message: 'La gestión es obligatoria.' })
+  @Matches(/^\d{4}$/, {
+    message: 'La gestión debe ser un año de 4 dígitos.',
+  })
+  gestion!: string;
 
   @ApiPropertyOptional({
     example: '8b461287-8416-412e-84e7-b5c77615ea2a',

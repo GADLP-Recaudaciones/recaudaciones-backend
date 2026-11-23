@@ -17,6 +17,9 @@ export interface SesionResponse {
 
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
+
+  fecha_creacion: Date | null;
+  fecha_actualizacion: Date | null;
 }
 
 export interface SesionMessageResponse {

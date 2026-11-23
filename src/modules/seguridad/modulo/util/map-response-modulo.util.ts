@@ -19,5 +19,8 @@ export function mapearRespuesta(modulo: Modulo): ModuloResponse {
 
     responsable_creacion: modulo.usuario_creador?.username ?? null,
     responsable_actualizacion: modulo.usuario_actualizador?.username ?? null,
+
+    fecha_creacion: modulo.createdAt ?? null,
+    fecha_actualizacion: modulo.updatedAt ?? null,
   };
 }

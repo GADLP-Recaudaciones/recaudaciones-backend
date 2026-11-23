@@ -28,5 +28,8 @@ export function mapearRespuesta(sesion: Sesion): SesionResponse {
 
     responsable_creacion: sesion.usuario_creador?.username ?? null,
     responsable_actualizacion: sesion.usuario_actualizador?.username ?? null,
+
+    fecha_creacion: sesion.createdAt ?? null,
+    fecha_actualizacion: sesion.updatedAt ?? null,
   };
 }

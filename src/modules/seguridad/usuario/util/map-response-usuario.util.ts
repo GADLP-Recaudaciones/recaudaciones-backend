@@ -50,5 +50,9 @@ export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
     responsable_actualizacion: usuario.usuario_actualizador?.username ?? null,
 
     responsable_eliminacion: usuario.usuario_eliminador?.username ?? null,
+
+    // Fechas de auditoría
+    fecha_creacion: usuario.createdAt ?? null,
+    fecha_actualizacion: usuario.updatedAt ?? null,
   };
 }

@@ -9,6 +9,7 @@ export function mapearRespuesta(
     codigo: unidad.codigo,
     nombre: unidad.nombre,
     tipo: unidad.tipo,
+    gestion: unidad.gestion,
     unidad_superior_id: unidad.unidad_superior?.id ?? null,
     unidad_superior: unidad.unidad_superior
       ? {
@@ -20,5 +21,9 @@ export function mapearRespuesta(
     estado: unidad.estado,
     responsable_creacion: unidad.usuario_creador?.username ?? null,
     responsable_actualizacion: unidad.usuario_actualizador?.username ?? null,
+    fecha_creacion: unidad.createdAt ? unidad.createdAt.toISOString() : null,
+    fecha_actualizacion: unidad.updatedAt
+      ? unidad.updatedAt.toISOString()
+      : null,
   };
 }

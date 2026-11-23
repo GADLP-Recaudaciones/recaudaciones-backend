@@ -16,5 +16,8 @@ export function mapearRespuesta(permiso: Permiso): PermisoResponse {
     estado: permiso.estado,
     responsable_creacion: permiso.usuario_creador?.username ?? null,
     responsable_actualizacion: permiso.usuario_actualizador?.username ?? null,
+
+    fecha_creacion: permiso.createdAt ?? null,
+    fecha_actualizacion: permiso.updatedAt ?? null,
   };
 }
