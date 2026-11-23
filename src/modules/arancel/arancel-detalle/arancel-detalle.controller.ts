@@ -149,10 +149,26 @@ export class ArancelDetalleController {
   Fecha de creación: 2026-11-19
   Autor: Missael Apaza
   */
+
+  /*
+  Nombre de la ruta: arancel-detalle/:id
+  Método HTTP: GET
+  Descripción: Obtiene un detalle de arancel mediante su identificador
+  único, incluyendo todos sus requisitos activos ordenados.
+  Parámetros de ruta (Param):
+    - id: Identificador UUID del detalle de arancel.
+  Respuestas posibles:
+    - 200: Registro encontrado.
+    - 403: Acceso denegado.
+    - 404: Registro no encontrado.
+  Fecha de creación: 2026-11-19
+  Autor: Missael Apaza
+  */
   @Get(':id')
   @ApiOperation({
     summary: 'Obtener detalle de arancel por ID',
-    description: 'Busca un detalle de arancel mediante su identificador único.',
+    description:
+      'Obtiene un detalle de arancel mediante su identificador único, incluyendo sus requisitos activos ordenados por número de presentación.',
   })
   @ApiParam({
     name: 'id',
@@ -161,7 +177,7 @@ export class ArancelDetalleController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Registro encontrado.',
+    description: 'Detalle de arancel y sus requisitos obtenidos correctamente.',
   })
   @ApiResponse({
     status: 403,
@@ -172,7 +188,7 @@ export class ArancelDetalleController {
     description: 'Detalle de arancel no encontrado.',
   })
   obtenerPorId(@Param('id') id: string) {
-    return this.arancelDetalleService.buscarPorId(id);
+    return this.arancelDetalleService.findById(id);
   }
 
   /*

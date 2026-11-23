@@ -465,7 +465,7 @@ export class ArancelTarifaService {
       where: { id },
     });
 
-    if (!tarifa || tarifa._deleted_at) {
+    if (!tarifa) {
       throw new NotFoundException(
         'No existe una tarifa con ese identificador.',
       );
@@ -473,6 +473,7 @@ export class ArancelTarifaService {
 
     const nuevoEstado = tarifa.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
+    // Verificar solapamiento cuando se vuelve a activar.
     if (nuevoEstado === 'ACTIVO') {
       await this.verificarSolapamiento(
         tarifa.arancel_detalle_id,
@@ -486,19 +487,21 @@ export class ArancelTarifaService {
 
     if (nuevoEstado === 'INACTIVO') {
       tarifa._user_delete = idUsuario;
-      tarifa._user_delete_relacion = { id: idUsuario } as Usuario;
-      tarifa._deleted_at = new Date();
+      tarifa._user_delete_relacion = {
+        id: idUsuario,
+      } as Usuario;
 
-      tarifa._user_update = null;
-      tarifa._user_update_relacion = null;
-      tarifa._updated_at = null;
+      tarifa._deleted_at = new Date();
     } else {
       tarifa._user_delete = null;
       tarifa._user_delete_relacion = null;
       tarifa._deleted_at = null;
 
       tarifa._user_update = idUsuario;
-      tarifa._user_update_relacion = { id: idUsuario } as Usuario;
+      tarifa._user_update_relacion = {
+        id: idUsuario,
+      } as Usuario;
+
       tarifa._updated_at = new Date();
     }
 
@@ -506,7 +509,9 @@ export class ArancelTarifaService {
       await this.tarifaRepository.save(tarifa);
 
       return {
-        message: `Tarifa ${nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'} correctamente.`,
+        message: `Tarifa ${
+          nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'
+        } correctamente.`,
       };
     } catch (error: unknown) {
       this.logger.error(
