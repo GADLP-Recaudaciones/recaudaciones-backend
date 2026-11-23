@@ -132,7 +132,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
 
     const resultado: unknown = await queryRunner.query(
       `
-  SELECT username
+  SELECT id
   FROM seguridad.usuario
   WHERE username = $1
     AND estado = 'ACTIVO'
@@ -145,7 +145,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
       throw new Error('Resultado inesperado al buscar el usuario');
     }
 
-    const usuarios = resultado as { username: string }[];
+    const usuarios = resultado as { id: string }[];
 
     if (usuarios.length !== 1) {
       throw new Error(
@@ -153,7 +153,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
       );
     }
 
-    const usuarioUsername = usuarios[0].username;
+    const usuarioId = usuarios[0].id;
 
     // 1. Insertar las unidades organizacionales.
     // Los códigos corresponden a las siglas originales.
@@ -275,7 +275,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         _deleted_at = NULL,
         _updated_at = now()
       `,
-      [usuarioUsername],
+      [usuarioId],
     );
 
     // 2. Establecer las relaciones jerárquicas.
