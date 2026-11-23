@@ -97,7 +97,6 @@ export class ArancelDetalleService {
         arancel_general_id: dto.arancel_general_id,
         unidad_ejecutora_id: dto.unidad_ejecutora_id,
         nro_arancel: dto.nro_arancel,
-        _deleted_at: IsNull(),
       },
     });
 
@@ -109,6 +108,7 @@ export class ArancelDetalleService {
 
     const detalle = this.arancelDetalleRepository.create({
       ...dto,
+      monto: dto.monto_variable && dto.monto != null ? String(dto.monto) : null,
       estado: 'ACTIVO',
       _created_at: new Date(),
       _updated_at: null,
@@ -334,7 +334,6 @@ export class ArancelDetalleService {
         nroArancel,
       })
       .andWhere('detalle.id != :id', { id })
-      .andWhere('detalle._deleted_at IS NULL')
       .getOne();
 
     if (duplicado) {
@@ -343,7 +342,13 @@ export class ArancelDetalleService {
       );
     }
 
-    Object.assign(detalle, dto);
+    const montoVariable = dto.monto_variable ?? detalle.monto_variable;
+    const monto = dto.monto ?? detalle.monto;
+
+    Object.assign(detalle, {
+      ...dto,
+      monto: montoVariable ? monto : null,
+    });
 
     detalle._user_update = idUsuario;
     detalle._user_update_relacion = {

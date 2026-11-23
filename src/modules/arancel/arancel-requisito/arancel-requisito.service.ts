@@ -8,7 +8,14 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, IsNull, Repository } from 'typeorm';
+import {
+  Brackets,
+  FindOptionsWhere,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 
 import { ArancelRequisito } from './entities/arancel-requisito.entity';
 import { ArancelDetalle } from '../arancel-detalle/entities/arancel-detalle.entity';
@@ -78,26 +85,23 @@ export class ArancelRequisitoService {
     }
   }
 
-  // Impide asociar dos veces el mismo requisito al mismo detalle.
   private async validarDuplicado(
     arancelDetalleId: string,
     requisitoId: string,
     idExcluir?: string,
   ): Promise<void> {
-    const query = this.arancelRequisitoRepository
-      .createQueryBuilder('ar')
-      .where('ar.arancel_detalle_id = :arancelDetalleId', {
-        arancelDetalleId,
-      })
-      .andWhere('ar.requisito_id = :requisitoId', {
-        requisitoId,
-      });
+    const where: FindOptionsWhere<ArancelRequisito> = {
+      arancel_detalle_id: arancelDetalleId,
+      requisito_id: requisitoId,
+    };
 
     if (idExcluir) {
-      query.andWhere('ar.id != :idExcluir', { idExcluir });
+      where.id = Not(idExcluir);
     }
 
-    const existe = await query.getOne();
+    const existe = await this.arancelRequisitoRepository.findOne({
+      where,
+    });
 
     if (existe) {
       throw new ConflictException(
@@ -105,7 +109,6 @@ export class ArancelRequisitoService {
       );
     }
   }
-
   async crear(
     dto: CreateArancelRequisitoDto,
     idUsuario: string,
@@ -541,6 +544,14 @@ export class ArancelRequisitoService {
     }
 
     const nuevoEstado = registro.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+    if (nuevoEstado === 'ACTIVO') {
+      await this.validarDuplicado(
+        registro.arancel_detalle_id,
+        registro.requisito_id,
+        registro.id,
+      );
+    }
 
     registro.estado = nuevoEstado;
 

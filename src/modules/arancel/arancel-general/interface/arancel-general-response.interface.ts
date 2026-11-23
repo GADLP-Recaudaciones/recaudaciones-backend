@@ -3,6 +3,7 @@ export interface ArancelGeneralResponse {
   nombre: string;
   descripcion: string | null;
   estado: string;
+  codigo: string;
 
   _created_at: Date;
   _updated_at: Date | null;

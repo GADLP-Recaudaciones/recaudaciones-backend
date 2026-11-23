@@ -9,7 +9,7 @@ export function mapearRespuesta(
     nombre: arancel.nombre,
     descripcion: arancel.descripcion ?? null,
     estado: arancel.estado,
-
+    codigo: arancel.codigo,
     _created_at: arancel._created_at,
     _updated_at: arancel._updated_at,
     _deleted_at: arancel._deleted_at,

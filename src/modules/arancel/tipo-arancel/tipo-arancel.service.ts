@@ -18,9 +18,6 @@ import {
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
-
-import { randomUUID } from 'crypto';
-
 import { TipoArancel } from './entities/tipo-arancel.entity';
 
 import { CreateTipoArancelDto } from './dto/create-tipo-arancel.dto';
@@ -65,7 +62,6 @@ export class TipoArancelService {
     }
 
     const tipoArancel = this.tipoArancelRepository.create({
-      id: randomUUID(),
       ...dto,
       codigo,
       estado: 'ACTIVO',

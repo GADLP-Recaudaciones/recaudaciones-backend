@@ -16,6 +16,7 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
 import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.entity';
@@ -30,6 +31,11 @@ import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.ent
  */
 
 @Entity({ schema: 'arancel', name: 'arancel_requisito' })
+@Index(
+  'UQ_arancel_requisito_detalle_requisito',
+  ['arancel_detalle_id', 'requisito_id'],
+  { unique: true },
+)
 export class ArancelRequisito {
   /*
    * Identificador único del requisito del arancel.

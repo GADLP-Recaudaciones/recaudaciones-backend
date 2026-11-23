@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateUnidadEjecutoraDto {
@@ -23,10 +24,13 @@ export class CreateUnidadEjecutoraDto {
   unidad_organizacional_id!: string;
 
   @ApiProperty({
-    example: 'Unidad Ejecutora Central',
+    example: 'UNIDAD EJECUTORA CENTRAL',
     maxLength: 150,
     type: String,
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsNotEmpty({ message: 'El nombre no puede estar vacío' })
   @IsString({ message: 'El nombre debe ser un texto' })
   @MaxLength(150, {
@@ -39,6 +43,9 @@ export class CreateUnidadEjecutoraDto {
     maxLength: 30,
     type: String,
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsNotEmpty({ message: 'El código no puede estar vacío' })
   @IsString({ message: 'El código debe ser un texto' })
   @MaxLength(30, {

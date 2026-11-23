@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Between, FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { ArancelGeneral } from './entities/arancel-general.entity';
 
@@ -26,8 +26,8 @@ import { mapearRespuesta } from './util/map-response-arancel-general.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { mapearRespuestaDetalle } from './util/map-response-arancel-general-detalle.util';
-import { ArancelGeneralDetalleResponse } from './interface/arancel-general-detalle-response.interface';
+import { mapearArancelCompleto } from './util/map-response-arancel-general-detalle.util';
+import { ArancelGeneralCompletoResponse } from './interface/arancel-general-detalle-response.interface';
 
 @Injectable()
 export class ArancelGeneralService {
@@ -47,7 +47,7 @@ export class ArancelGeneralService {
       nombre: dto.nombre,
       descripcion: dto.descripcion ?? null,
       estado: 'ACTIVO',
-
+      codigo: dto.codigo,
       _created_at: new Date(),
       _updated_at: null,
       _deleted_at: null,
@@ -107,11 +107,11 @@ export class ArancelGeneralService {
       );
     }
 
-    const camposOrdenamiento: Record<string, string> = {
-      _created_at: 'arancel._created_at',
-      nombre: 'arancel.nombre',
-      estado: 'arancel.estado',
-      _updated_at: 'arancel._updated_at',
+    const camposOrdenamiento: Record<string, keyof ArancelGeneral> = {
+      _created_at: '_created_at',
+      nombre: 'nombre',
+      estado: 'estado',
+      _updated_at: '_updated_at',
     };
 
     const campoOrdenamiento = camposOrdenamiento[sortBy];
@@ -125,75 +125,80 @@ export class ArancelGeneralService {
     const skip = (page - 1) * limit;
 
     try {
-      const qb = this.arancelGeneralRepository
-        .createQueryBuilder('arancel')
-        .leftJoinAndSelect('arancel._user_created_relacion', 'usuarioCreador')
-        .leftJoinAndSelect(
-          'arancel._user_update_relacion',
-          'usuarioActualizador',
-        )
-        .leftJoinAndSelect(
-          'arancel._user_delete_relacion',
-          'usuarioEliminador',
-        );
+      const where: FindOptionsWhere<ArancelGeneral>[] = [];
+
+      const condicionesBase: FindOptionsWhere<ArancelGeneral> = {};
 
       // FILTRO POR ESTADO
       if (status === 'ACTIVO') {
-        qb.andWhere('arancel.estado = :status', {
-          status: 'ACTIVO',
-        });
-        qb.andWhere('arancel._deleted_at IS NULL');
+        condicionesBase.estado = 'ACTIVO';
+        condicionesBase._deleted_at = IsNull();
       } else if (status === 'INACTIVO') {
-        qb.andWhere('arancel.estado = :status', {
-          status: 'INACTIVO',
-        });
-      } else if (!status) {
-        qb.andWhere('arancel.estado = :status', {
-          status: 'ACTIVO',
-        });
-        qb.andWhere('arancel._deleted_at IS NULL');
+        condicionesBase.estado = 'INACTIVO';
+      } else {
+        condicionesBase.estado = 'ACTIVO';
+        condicionesBase._deleted_at = IsNull();
       }
 
-      // BÚSQUEDA GENERAL
-      if (search?.trim()) {
-        qb.andWhere(
-          new Brackets((subQuery) => {
-            subQuery
-              .where('LOWER(arancel.nombre) LIKE LOWER(:search)', {
-                search: `%${search.trim()}%`,
-              })
-              .orWhere(
-                "LOWER(COALESCE(arancel.descripcion, '')) LIKE LOWER(:search)",
-                {
-                  search: `%${search.trim()}%`,
-                },
-              );
-          }),
+      // FILTRO POR FECHAS
+      if (startDate || endDate) {
+        const fechaInicio = startDate
+          ? new Date(`${startDate}T00:00:00`)
+          : undefined;
+
+        const fechaFin = endDate
+          ? new Date(`${endDate}T23:59:59.999`)
+          : undefined;
+
+        condicionesBase._created_at = Between(
+          fechaInicio ?? new Date('1970-01-01T00:00:00'),
+          fechaFin ?? new Date('9999-12-31T23:59:59.999'),
         );
       }
 
-      // FECHA INICIAL
-      if (startDate) {
-        qb.andWhere('arancel._created_at >= :startDate', {
-          startDate: new Date(`${startDate}T00:00:00`),
-        });
+      // BÚSQUEDA
+      if (search?.trim()) {
+        const termino = `%${search.trim()}%`;
+
+        where.push(
+          {
+            ...condicionesBase,
+            nombre: ILike(termino),
+          },
+          {
+            ...condicionesBase,
+            codigo: ILike(termino),
+          },
+          {
+            ...condicionesBase,
+            descripcion: ILike(termino),
+          },
+          {
+            ...condicionesBase,
+            detalles: {
+              nro_arancel: ILike(termino),
+              _deleted_at: IsNull(),
+            },
+          },
+        );
+      } else {
+        where.push(condicionesBase);
       }
 
-      // FECHA FINAL
-      if (endDate) {
-        const fechaFinal = new Date(`${endDate}T00:00:00`);
-        fechaFinal.setDate(fechaFinal.getDate() + 1);
-
-        qb.andWhere('arancel._created_at < :endDate', {
-          endDate: fechaFinal,
+      const [registros, total] =
+        await this.arancelGeneralRepository.findAndCount({
+          where,
+          relations: {
+            _user_created_relacion: true,
+            _user_update_relacion: true,
+            _user_delete_relacion: true,
+          },
+          order: {
+            [campoOrdenamiento]: sortOrder,
+          },
+          skip,
+          take: limit,
         });
-      }
-
-      const [registros, total] = await qb
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
@@ -227,46 +232,73 @@ export class ArancelGeneralService {
   }
 
   // BUSCAR ARANCEL GENERAL POR ID CON SUS DETALLES
-  async buscarPorId(id: string): Promise<ArancelGeneralDetalleResponse> {
+  async BuscarPorId(
+    id: string,
+    search?: string,
+  ): Promise<ArancelGeneralCompletoResponse> {
     try {
       const arancel = await this.arancelGeneralRepository.findOne({
-        where: { id },
+        where: {
+          id,
+          _deleted_at: IsNull(),
+        },
         relations: {
-          _user_created_relacion: true,
-          _user_update_relacion: true,
-          _user_delete_relacion: true,
-
           detalles: {
             unidad_ejecutora: {
-              unidad_organizacional: true,
               tipo_arancel: true,
             },
+            tarifas: true,
           },
         },
       });
 
       if (!arancel) {
-        throw new NotFoundException(
-          'No existe un arancel general con ese identificador',
-        );
+        throw new NotFoundException('No se encontró el arancel general');
       }
 
-      return mapearRespuestaDetalle(arancel);
+      // FILTRAR DETALLES ELIMINADOS
+      let detalles = (arancel.detalles ?? []).filter(
+        (detalle) => detalle._deleted_at === null,
+      );
+
+      // FILTRAR POR SEARCH
+      if (search?.trim()) {
+        const termino = search.trim().toLowerCase();
+
+        detalles = detalles.filter((detalle) => {
+          const campos = [
+            detalle.nro_arancel,
+            detalle.grupo,
+            detalle.descripcion,
+            detalle.unidad_ejecutora?.nombre,
+            detalle.unidad_ejecutora?.codigo,
+            detalle.unidad_ejecutora?.tipo_arancel?.nombre,
+            detalle.unidad_ejecutora?.tipo_arancel?.codigo,
+          ];
+
+          return campos.some((campo) => campo?.toLowerCase().includes(termino));
+        });
+      }
+
+      arancel.detalles = detalles;
+
+      return mapearArancelCompleto(arancel);
     } catch (error: unknown) {
       if (error instanceof NotFoundException) {
         throw error;
       }
 
       this.logger.error(
-        `Error al obtener arancel general con detalles. ID: ${id}`,
+        `Error al buscar arancel general. ID: ${id}`,
         error instanceof Error ? error.stack : String(error),
       );
 
       throw new InternalServerErrorException(
-        'No se pudo obtener el arancel general con sus detalles',
+        'No se pudo obtener el arancel general',
       );
     }
   }
+
   // ACTUALIZAR ARANCEL GENERAL
   async actualizar(
     id: string,
