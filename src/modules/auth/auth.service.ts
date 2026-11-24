@@ -20,6 +20,7 @@ import { UsuarioRol } from '../seguridad/usuario-rol/entities/usuario-rol.entity
 import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-modulo-permiso.entity';
 import { construirDatosAutorizacion } from './authorization-data.util';
 import type { DatosAutorizacionLogin } from './authorization-data.util';
+import { SesionService } from '../seguridad/sesion/sesion.service';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -31,7 +32,7 @@ export class AuthService implements OnModuleInit {
   private readonly MAX_RECONNECT_ATTEMPTS = 5;
   private reconnectAttempts = 0;
 
-  constructor(
+    constructor(
     private jwtService: JwtService,
     private configService: ConfigService,
     @InjectRepository(Usuario)
@@ -40,6 +41,7 @@ export class AuthService implements OnModuleInit {
     private readonly usuarioRolRepository: Repository<UsuarioRol>,
     @InjectRepository(RolModuloPermiso)
     private readonly rolModuloPermisoRepository: Repository<RolModuloPermiso>,
+    private readonly sesionService: SesionService,
   ) {}
 
   private getServiceUserCandidates(): string[] {
@@ -625,7 +627,10 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async login(user: any) {
+    async login(
+    user: any,
+    contextoConexion: { ipAddress?: string | null; userAgent?: string | null } = {},
+  ) {
     this.logger.log(`🔐 Generando token para: ${user.username}`);
 
     const autorizacion = await this.obtenerAutorizacion(user.username);
@@ -660,8 +665,26 @@ export class AuthService implements OnModuleInit {
         : null,
     };
 
-    const token = this.jwtService.sign(payload);
+        const token = this.jwtService.sign(payload);
     await this.actualizarUltimoAcceso(user.username);
+
+    // Registro de la sesión. Es best-effort: un fallo de escritura no debe
+    // impedir que el usuario inicie sesión.
+    try {
+      await this.sesionService.crear(
+        {
+          ipAddress: contextoConexion.ipAddress ?? undefined,
+          userAgent: contextoConexion.userAgent ?? undefined,
+        },
+        user.username,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo registrar la sesión de ${user.username}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
 
     const decoded = this.jwtService.decode(token) as any;
     const expiresAt = new Date(decoded.exp * 1000);

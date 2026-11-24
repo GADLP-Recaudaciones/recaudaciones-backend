@@ -40,8 +40,8 @@ class AdGroupsQueryDto extends PaginationDto {
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
-  
-  constructor(private authService: AuthService) {}
+
+  constructor(private authService: AuthService) { }
 
   // ✅ Login SIN UseGuards - autenticación manual
 
@@ -61,13 +61,13 @@ export class AuthController {
   Autor: Alvaro Choque
   Notas adicionales: Esta ruta no utiliza guards de NestJS para la autenticación, sino que realiza la validación de las credenciales de manera manual dentro del método. Esto permite un control más detallado sobre el proceso de autenticación y la generación del token JWT.
   */
-  @ApiResponse({ status: 201, description: 'Usuario autenticado y token generado exitosamente' })  
-  @ApiResponse({ status: 400, description: 'Credenciales inválidas' })  
-  @ApiResponse({ status: 403, description: 'Acceso denegado' })  
+  @ApiResponse({ status: 201, description: 'Usuario autenticado y token generado exitosamente' })
+  @ApiResponse({ status: 400, description: 'Credenciales inválidas' })
+  @ApiResponse({ status: 403, description: 'Acceso denegado' })
   @ApiOperation({ summary: 'Autenticación de usuario y generación de token JWT' })
   @ApiBody({ type: LoginDto })
   @Post('login')
-  async login(@Body() body: LoginDto) {
+  async login(@Body() body: LoginDto, @Request() req) {
     this.logger.log(`📥 Body recibido: ${JSON.stringify(body)}`);
 
     try {
@@ -89,7 +89,21 @@ export class AuthController {
 
       this.logger.log(`✅ Usuario autenticado: ${username}`);
 
-      const result = await this.authService.login(user);
+      // Contexto técnico de la conexión para registrar la sesión.
+      const ipAddress =
+        (req?.headers?.['x-forwarded-for'] as string | undefined)
+          ?.split(',')[0]
+          ?.trim() ||
+        req?.ip ||
+        req?.socket?.remoteAddress ||
+        null;
+
+      const userAgent = (req?.headers?.['user-agent'] as string | undefined) ?? null;
+
+      const result = await this.authService.login(user, {
+        ipAddress,
+        userAgent,
+      });
       this.logger.log(`🔐 Token generado para: ${username}`);
 
       return result;
@@ -146,7 +160,7 @@ export class AuthController {
       user: req.user,
     };
   }
-  
+
   @Get('ldap/diagnostic')
   @ApiOperation({ summary: 'Ejecutar diagnóstico LDAP' })
   @ApiResponse({ status: 200, description: 'Diagnóstico LDAP ejecutado correctamente' })
@@ -172,13 +186,13 @@ export class AuthController {
     @Query() query?: AdUsersQueryDto,
   ) {
     this.logger.log(`📥 Solicitando lista de usuarios de AD`);
-    
+
     try {
       // ✅ Limitar el límite máximo a 500 para evitar error
       const maxLimit = 500;
       const parsedLimit = query?.limit ?? 100;
       const finalLimit = Math.min(parsedLimit, maxLimit);
-      
+
       // ✅ Convertir includeGroups a booleano correctamente
       let includeGroupsBoolean = false;
       includeGroupsBoolean = query?.includeGroups ?? false;
@@ -192,7 +206,7 @@ export class AuthController {
         offset: finalOffset,
         includeGroups: includeGroupsBoolean,
       });
-      
+
       return {
         success: true,
         data: users,
@@ -220,7 +234,7 @@ export class AuthController {
     @Query() query?: AdGroupsQueryDto,
   ) {
     this.logger.log(`📥 Solicitando grupos de AD`);
-    
+
     try {
       // ✅ Limitar el límite máximo a 500
       const maxLimit = 500;
@@ -231,7 +245,7 @@ export class AuthController {
         search: query?.search || '',
         limit: finalLimit,
       });
-      
+
       return {
         success: true,
         data: groups,
@@ -244,7 +258,7 @@ export class AuthController {
       this.logger.error(`❌ Error al obtener grupos: ${message}`);
       throw new UnauthorizedException(`Error al obtener grupos de AD: ${message}`);
     }
-  }  
+  }
   /*
   Nombre de la ruta: getUserByUsername
   Método HTTP: GET
@@ -260,12 +274,12 @@ export class AuthController {
   Notas adicionales: Esta ruta está protegida por guards que verifican la autenticación mediante JWT o un token de API, así como la autorización basada en roles. Esto asegura que solo usuarios autenticados y autorizados puedan acceder a la información del usuario en AD.
   */
   @Get('user/:username')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Obtener usuario  Active Directory por username',
     description: 'Busca un usuario por su nombre de usuario exacto.',
   })
-  @ApiParam({ 
-    name: 'username', 
+  @ApiParam({
+    name: 'username',
     description: 'Nombre de usuario de Active Directory',
     example: 'pedro.perez',
   })
@@ -273,13 +287,13 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'No autorizado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   //@UseGuards(AuthGuard('jwt'))
-   @UseGuards(JwtOrApiTokenGuard, RolesGuard)
+  @UseGuards(JwtOrApiTokenGuard, RolesGuard)
   async getUserByUsername(@Param('username') username: string) {
     this.logger.log(`📥 Solicitando usuario por username: ${username}`);
-    
+
     try {
       const user = await this.authService.getAdUserByUsername(username);
-      
+
       if (!user) {
         return {
           success: false,
@@ -290,15 +304,22 @@ export class AuthController {
           `Usuario ${username} no encontrado en AD`,
         );
       }
-      
+
       return {
         success: true,
         data: user,
         message: 'Usuario obtenido correctamente',
       };
-    } catch (error) {
-      this.logger.error(`❌ Error al obtener usuario: ${error.message}`);
-      throw new NotFoundException('No se pudo obtener el usuario de AD verifique que el usuario ingresado sea correcto');
+    } catch (error: unknown) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Error desconocido';
+
+      this.logger.error(`Error al obtener usuario: ${message}`);
+
+      throw new NotFoundException(
+        'No se pudo obtener el usuario de AD. Verifique que el usuario ingresado sea correcto.'
+      );
     }
   }
 
@@ -314,10 +335,10 @@ export class AuthController {
   @UseGuards(JwtOrApiTokenGuard, RolesGuard) // // JWT o API token, luego autorización
   async getUserByPhone(@Param('phone') phone: string) {
     this.logger.log(`📥 Solicitando usuario por teléfono: ${phone}`);
-    
+
     try {
       const user = await this.authService.getAdUserByPhone(phone);
-      
+
       if (!user) {
         return {
           success: false,
@@ -325,15 +346,20 @@ export class AuthController {
           data: null,
         };
       }
-      
+
       return {
         success: true,
         data: user,
         message: 'Usuario obtenido correctamente',
       };
-    } catch (error) {
-      this.logger.error(`❌ Error al obtener usuario: ${error.message}`);
+    } catch (error: unknown) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Error desconocido';
+
+      this.logger.error(`Error al obtener usuario por teléfono: ${message}`);
+
       throw new UnauthorizedException('Error al obtener usuario de AD');
     }
-  }  
+  }
 }
