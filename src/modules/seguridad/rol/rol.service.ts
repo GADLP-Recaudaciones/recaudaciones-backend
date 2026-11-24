@@ -54,7 +54,7 @@ export class RolService {
   constructor(
     @InjectRepository(Rol)
     private readonly rolRepository: Repository<Rol>,
-  ) {}
+  ) { }
 
   /*
   Nombre del método: crear
@@ -368,17 +368,16 @@ export class RolService {
     rol.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
-      // Registra quién y cuándo realizó la desactivación.
+      // La desactivación no es una eliminación lógica: solo cambia el
+      // estado. `deletedAt` se reserva para bajas definitivas.
       rol._user_delete = idUsuario;
-      rol.deletedAt = new Date();
       rol._user_update = null;
       rol.updatedAt = null;
     } else {
-      // Al reactivar, limpia los datos de eliminación lógica.
+      // Al reactivar solo se actualiza la auditoría de cambio de estado.
       rol._user_update = idUsuario;
       rol.updatedAt = new Date();
       rol._user_delete = null;
-      rol.deletedAt = null;
     }
 
     try {

@@ -41,7 +41,7 @@ export class PermisoService {
   constructor(
     @InjectRepository(Permiso)
     private readonly permisoRepository: Repository<Permiso>,
-  ) {}
+  ) { }
 
   /*
   Nombre del método: crear
@@ -342,13 +342,16 @@ export class PermisoService {
     permiso.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
+      // La desactivación no es una eliminación lógica: solo cambia el
+      // estado. `deletedAt` se reserva para bajas definitivas.
       permiso._user_delete = idUsuario;
-      permiso.deletedAt = new Date();
       permiso._user_update = null;
+      permiso.updatedAt = null;
     } else {
+      // Al reactivar solo se actualiza la auditoría de cambio de estado.
       permiso._user_update = idUsuario;
+      permiso.updatedAt = new Date();
       permiso._user_delete = null;
-      permiso.deletedAt = null;
     }
 
     try {

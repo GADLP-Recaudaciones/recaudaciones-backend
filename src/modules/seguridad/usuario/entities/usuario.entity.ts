@@ -1,10 +1,12 @@
 import {
   Column,
+  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
+  UpdateDateColumn,
 } from 'typeorm';
 import { UnidadOrganizacional } from '../../unidad-organizacional/entities/unidad-organizacional.entity';
 
@@ -126,14 +128,14 @@ export class Usuario {
   ultimoAcceso!: Date | null;
 
   /** Fecha y hora de creación del usuario. */
-  @Column({
+  @CreateDateColumn({
     name: '_created_at',
     type: 'timestamptz',
   })
   createdAt!: Date;
 
   /** Fecha y hora de la última modificación. */
-  @Column({
+  @UpdateDateColumn({
     name: '_updated_at',
     type: 'timestamptz',
     nullable: true,
@@ -149,14 +151,13 @@ export class Usuario {
   deletedAt!: Date | null;
 
   /**
-   * Username del usuario que creó el registro.
+   * UUID del usuario que creó el registro.
    * Permite NULL para inicializar el primer usuario
    * administrador del sistema.
    */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_created',
-    length: 100,
     nullable: true,
   })
   _user_created!: string | null;
@@ -170,15 +171,14 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_created',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_creador!: Usuario | null;
 
-  /** Username del usuario que realizó la actualización. */
+  /** UUID del usuario que realizó la actualización. */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_update',
-    length: 100,
     nullable: true,
   })
   _user_update!: string | null;
@@ -192,15 +192,14 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_update',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_actualizador!: Usuario | null;
 
-  /** Username del usuario que realizó la eliminación lógica. */
+  /** UUID del usuario que realizó la eliminación lógica. */
   @Column({
-    type: 'varchar',
+    type: 'uuid',
     name: '_user_delete',
-    length: 100,
     nullable: true,
   })
   _user_delete!: string | null;
@@ -214,7 +213,7 @@ export class Usuario {
   })
   @JoinColumn({
     name: '_user_delete',
-    referencedColumnName: 'username',
+    referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
 }

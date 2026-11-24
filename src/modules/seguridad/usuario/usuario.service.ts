@@ -71,7 +71,7 @@ export class UsuarioService {
     const usuario = this.usuarioRepository.create({
       ...dto,
       unidad_organizacional: unidad,
-      usuario_creador: { username: idUsuario },
+      usuario_creador: { id: idUsuario },
     });
 
     try {
