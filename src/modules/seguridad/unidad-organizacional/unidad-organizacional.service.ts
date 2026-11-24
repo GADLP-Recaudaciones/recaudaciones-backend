@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -158,7 +159,11 @@ export class UnidadOrganizacionalService {
       return {
         message: 'La unidad organizacional fue creada correctamente.',
       };
-    } catch (error) {
+        } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'Ya existe una unidad organizacional con ese código.',
