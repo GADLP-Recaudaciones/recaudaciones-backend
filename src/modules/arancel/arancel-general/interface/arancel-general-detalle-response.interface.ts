@@ -24,6 +24,8 @@ export interface ArancelGeneralDetalleResponse {
     monto: string;
     estado: string;
   }[];
+
+  requisitos: ArancelRequisitoResponse[];
 }
 
 export interface ArancelGeneralCompletoResponse {
@@ -34,4 +36,13 @@ export interface ArancelGeneralCompletoResponse {
   estado: string;
 
   detalles: ArancelGeneralDetalleResponse[];
+}
+
+export interface ArancelRequisitoResponse {
+  id: string;
+  requisito_id: string;
+  nombre: string;
+  descripcion: string | null;
+  orden: number;
+  estado: string;
 }

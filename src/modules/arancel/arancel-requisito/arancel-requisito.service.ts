@@ -9,10 +9,13 @@ import {
 
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  Brackets,
+  Between,
   FindOptionsWhere,
+  ILike,
   In,
   IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
   Not,
   Repository,
 } from 'typeorm';
@@ -109,53 +112,96 @@ export class ArancelRequisitoService {
       );
     }
   }
-  async crear(
-    dto: CreateArancelRequisitoDto,
-    idUsuario: string,
-  ): Promise<ArancelRequisitoMessageResponse> {
-    await this.validarDetalle(dto.arancel_detalle_id);
-    await this.validarRequisito(dto.requisito_id);
 
-    await this.validarDuplicado(dto.arancel_detalle_id, dto.requisito_id);
-
-    const registro = this.arancelRequisitoRepository.create({
-      arancel_detalle_id: dto.arancel_detalle_id,
-      arancel_detalle: { id: dto.arancel_detalle_id },
-      requisito_id: dto.requisito_id,
-      requisito: { id: dto.requisito_id },
-      orden: dto.orden,
-      estado: 'ACTIVO',
-      _created_at: new Date(),
-      _updated_at: null,
-      _deleted_at: null,
-      _user_created: idUsuario,
-      _user_created_relacion: { id: idUsuario } as Usuario,
-      _user_update: null,
-      _user_delete: null,
+  /**
+   * Obtiene el siguiente orden usando SOLO el ORM.
+   * `findOne` con `order: { orden: 'DESC' }` sobre el detalle.
+   */
+  private async obtenerSiguienteOrden(
+    manager: import('typeorm').EntityManager,
+    arancelDetalleId: string,
+  ): Promise<number> {
+    const ultimo = await manager.findOne(ArancelRequisito, {
+      where: { arancel_detalle_id: arancelDetalleId },
+      order: { orden: 'DESC' },
+      select: { orden: true },
     });
 
-    try {
-      await this.arancelRequisitoRepository.save(registro);
+    return (ultimo?.orden ?? 0) + 1;
+  }
 
-      return {
-        message: 'Requisito asociado al arancel correctamente',
-      };
-    } catch (error: unknown) {
-      if (esErrorDuplicado(error)) {
-        throw new ConflictException(
-          'Este requisito ya se encuentra asociado al detalle del arancel',
+  /**
+   * Crea una asociación calculando el orden como MAX(orden)+1 dentro de
+   * una transacción, evitando race conditions con otras inserciones.
+   */
+  async crear(dto: CreateArancelRequisitoDto, idUsuario: string) {
+    return this.arancelRequisitoRepository.manager.transaction(
+      async (manager) => {
+        // 1) Verificar detalle activo
+        const detalle = await manager.findOne(ArancelDetalle, {
+          where: { id: dto.arancel_detalle_id, estado: 'ACTIVO' },
+        });
+        if (!detalle) {
+          throw new NotFoundException(
+            'No existe un detalle de arancel activo con ese identificador',
+          );
+        }
+
+        // 2) Verificar requisito activo
+        const requisito = await manager.findOne(Requisito, {
+          where: { id: dto.requisito_id, estado: 'ACTIVO' },
+        });
+        if (!requisito) {
+          throw new NotFoundException(
+            'No existe un requisito activo con ese identificador',
+          );
+        }
+
+        // 3) Validar duplicado
+        const existente = await manager.findOne(ArancelRequisito, {
+          where: {
+            arancel_detalle_id: dto.arancel_detalle_id,
+            requisito_id: dto.requisito_id,
+          },
+        });
+        if (existente) {
+          throw new ConflictException(
+            'Este requisito ya se encuentra asociado al detalle del arancel',
+          );
+        }
+
+        // 4) Calcular siguiente orden
+        const orden = await this.obtenerSiguienteOrden(
+          manager,
+          dto.arancel_detalle_id,
         );
-      }
 
-      this.logger.error(
-        `Error al crear requisito de arancel. Detalle: ${dto.arancel_detalle_id}, Requisito: ${dto.requisito_id}`,
-        error instanceof Error ? error.stack : String(error),
-      );
+        // 5) Insertar con auditoría completa
+        const ahora = new Date();
 
-      throw new InternalServerErrorException(
-        'No se pudo asociar el requisito al arancel',
-      );
-    }
+        const entidad = manager.create(ArancelRequisito, {
+          arancel_detalle_id: dto.arancel_detalle_id,
+          arancel_detalle: { id: dto.arancel_detalle_id } as ArancelDetalle,
+          requisito_id: dto.requisito_id,
+          requisito: { id: dto.requisito_id } as Requisito,
+          orden,
+          estado: 'ACTIVO',
+
+          // 👇 auditoría (antes faltaba)
+          _created_at: ahora,
+          _updated_at: null,
+          _deleted_at: null,
+          _user_created: idUsuario,
+          _user_created_relacion: { id: idUsuario } as Usuario,
+          _user_update: null,
+          _user_update_relacion: null,
+          _user_delete: null,
+          _user_delete_relacion: null,
+        });
+
+        return manager.save(entidad);
+      },
+    );
   }
 
   async crearEnBloque(
@@ -205,34 +251,44 @@ export class ArancelRequisitoService {
 
     const ahora = new Date();
 
-    const registros = requisitos.map((requisito) =>
-      this.arancelRequisitoRepository.create({
-        arancel_detalle_id,
-        arancel_detalle: { id: arancel_detalle_id },
-        requisito_id: requisito.requisito_id,
-        requisito: { id: requisito.requisito_id },
-        orden: requisito.orden,
-        estado: 'ACTIVO',
-        _created_at: ahora,
-        _updated_at: null,
-        _deleted_at: null,
-        _user_created: idUsuario,
-        _user_created_relacion: { id: idUsuario } as Usuario,
-        _user_update: null,
-        _user_delete: null,
-      }),
-    );
-
     try {
-      await this.arancelRequisitoRepository.manager.transaction(
+      return await this.arancelRequisitoRepository.manager.transaction(
         async (manager) => {
+          // Calcular orden base con el ORM.
+          const ultimo = await manager.findOne(ArancelRequisito, {
+            where: { arancel_detalle_id },
+            order: { orden: 'DESC' },
+            select: { orden: true },
+          });
+
+          const ordenBase = ultimo?.orden ?? 0;
+
+          const registros = requisitos.map((requisito, index) =>
+            manager.create(ArancelRequisito, {
+              arancel_detalle_id,
+              arancel_detalle: { id: arancel_detalle_id } as ArancelDetalle,
+              requisito_id: requisito.requisito_id,
+              requisito: { id: requisito.requisito_id } as Requisito,
+              // 👇 orden calculado en backend, uno detrás de otro
+              orden: ordenBase + index + 1,
+              estado: 'ACTIVO',
+              _created_at: ahora,
+              _updated_at: null,
+              _deleted_at: null,
+              _user_created: idUsuario,
+              _user_created_relacion: { id: idUsuario } as Usuario,
+              _user_update: null,
+              _user_delete: null,
+            }),
+          );
+
           await manager.save(ArancelRequisito, registros);
+
+          return {
+            message: `${registros.length} requisito(s) asociado(s) correctamente al arancel`,
+          };
         },
       );
-
-      return {
-        message: `${registros.length} requisito(s) asociado(s) correctamente al arancel`,
-      };
     } catch (error: unknown) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
@@ -251,6 +307,11 @@ export class ArancelRequisitoService {
     }
   }
 
+  /**
+   * Listar paginado usando SOLO el ORM.
+   * El `search` se resuelve con `ILike` sobre las columnas de las relaciones,
+   * y las relaciones se cargan con `relations`.
+   */
   async listar(
     query: QueryArancelRequisitoDto,
   ): Promise<PaginatedResponse<ArancelRequisitoResponse>> {
@@ -271,76 +332,119 @@ export class ArancelRequisitoService {
       );
     }
 
-    const camposOrdenamiento: Record<string, string> = {
-      _created_at: 'ar._created_at',
-      orden: 'ar.orden',
-      estado: 'ar.estado',
-      nro_arancel: 'detalle.nro_arancel',
-      codigo_requisito: 'requisito.codigo',
-    };
+    const camposOrdenamientoValidos = [
+      '_created_at',
+      'orden',
+      'estado',
+    ] as const;
 
-    const campoOrdenamiento = camposOrdenamiento[sortBy];
+    type CampoOrdenamiento = (typeof camposOrdenamientoValidos)[number];
 
-    if (!campoOrdenamiento) {
-      throw new BadRequestException(
-        'El campo de ordenamiento solicitado no es válido',
-      );
-    }
+    const campoOrdenamiento: CampoOrdenamiento = (
+      camposOrdenamientoValidos as readonly string[]
+    ).includes(sortBy)
+      ? (sortBy as CampoOrdenamiento)
+      : '_created_at';
 
-    const queryBuilder = this.arancelRequisitoRepository
-      .createQueryBuilder('ar')
-      .leftJoinAndSelect('ar.arancel_detalle', 'detalle')
-      .leftJoinAndSelect('ar.requisito', 'requisito')
-      .leftJoinAndSelect('ar._user_created_relacion', 'creador')
-      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador');
+    const where: FindOptionsWhere<ArancelRequisito>[] = [];
 
-    if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('ar.estado = :status', { status });
-    } else if (!status) {
-      queryBuilder.andWhere('ar.estado = :estadoActivo', {
-        estadoActivo: 'ACTIVO',
-      });
-    }
+    const estadoFiltro =
+      status && status !== 'TODOS'
+        ? status
+        : status === undefined
+          ? 'ACTIVO'
+          : undefined;
 
-    if (startDate) {
-      queryBuilder.andWhere('ar._created_at >= :startDate', {
-        startDate: new Date(`${startDate}T00:00:00.000`),
-      });
-    }
-
-    if (endDate) {
-      queryBuilder.andWhere('ar._created_at <= :endDate', {
-        endDate: new Date(`${endDate}T23:59:59.999`),
-      });
-    }
-
+    // 1) Búsqueda por texto (OR) sobre relaciones
     if (search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('requisito.codigo ILIKE :search', {
-            search: `%${search}%`,
-          })
-            .orWhere('requisito.descripcion ILIKE :search', {
-              search: `%${search}%`,
-            })
-            .orWhere('detalle.nro_arancel ILIKE :search', {
-              search: `%${search}%`,
-            })
-            .orWhere('detalle.descripcion ILIKE :search', {
-              search: `%${search}%`,
-            });
-        }),
-      );
+      const patron = `%${search}%`;
+
+      // Buscar coincidencias en arancel_detalle
+      const detalles = await this.arancelDetalleRepository.find({
+        where: [{ nro_arancel: ILike(patron) }, { descripcion: ILike(patron) }],
+        select: { id: true },
+      });
+
+      // Buscar coincidencias en requisito
+      const requisitos = await this.requisitoRepository.find({
+        where: [{ codigo: ILike(patron) }, { descripcion: ILike(patron) }],
+        select: { id: true },
+      });
+
+      const detallesIds = detalles.map((d) => d.id);
+      const requisitosIds = requisitos.map((r) => r.id);
+
+      if (detallesIds.length === 0 && requisitosIds.length === 0) {
+        return {
+          items: [],
+          pagination: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: page > 1,
+          },
+        };
+      }
+
+      if (detallesIds.length > 0) {
+        where.push({ arancel_detalle_id: In(detallesIds) });
+      }
+      if (requisitosIds.length > 0) {
+        where.push({ requisito_id: In(requisitosIds) });
+      }
+    } else {
+      where.push({});
     }
+
+    // 2) Filtros adicionales (estado, fechas) aplicados a cada combinación
+    const whereConFiltros: FindOptionsWhere<ArancelRequisito>[] = where.map(
+      (condicion) => {
+        const base: FindOptionsWhere<ArancelRequisito> = { ...condicion };
+
+        if (estadoFiltro) {
+          base.estado = estadoFiltro;
+        }
+
+        if (startDate || endDate) {
+          // Para rangos de fechas usamos Between / MoreThanOrEqual / LessThanOrEqual
+          if (startDate && endDate) {
+            base._created_at = Between(
+              new Date(`${startDate}T00:00:00.000`),
+              new Date(`${endDate}T23:59:59.999`),
+            );
+          } else if (startDate) {
+            base._created_at = MoreThanOrEqual(
+              new Date(`${startDate}T00:00:00.000`),
+            );
+          } else if (endDate) {
+            base._created_at = LessThanOrEqual(
+              new Date(`${endDate}T23:59:59.999`),
+            );
+          }
+        }
+
+        return base;
+      },
+    );
 
     const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy(campoOrdenamiento, sortOrder)
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] =
+        await this.arancelRequisitoRepository.findAndCount({
+          where: whereConFiltros,
+          relations: {
+            arancel_detalle: true,
+            requisito: true,
+            _user_created_relacion: true,
+            _user_update_relacion: true,
+          },
+          order: { [campoOrdenamiento]: sortOrder },
+          skip,
+          take: limit,
+        });
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
@@ -397,32 +501,33 @@ export class ArancelRequisitoService {
 
     const { page = 1, limit = 10, sortOrder = 'ASC', status } = query;
 
-    const queryBuilder = this.arancelRequisitoRepository
-      .createQueryBuilder('ar')
-      .leftJoinAndSelect('ar.arancel_detalle', 'detalle')
-      .leftJoinAndSelect('ar.requisito', 'requisito')
-      .leftJoinAndSelect('ar._user_created_relacion', 'creador')
-      .leftJoinAndSelect('ar._user_update_relacion', 'actualizador')
-      .where('ar.arancel_detalle_id = :detalleId', { detalleId })
-      .andWhere('ar._deleted_at IS NULL');
+    const where: FindOptionsWhere<ArancelRequisito> = {
+      arancel_detalle_id: detalleId,
+      _deleted_at: IsNull(),
+    };
 
     if (status && status !== 'TODOS') {
-      queryBuilder.andWhere('ar.estado = :status', { status });
+      where.estado = status;
     } else if (!status) {
-      queryBuilder.andWhere('ar.estado = :estadoActivo', {
-        estadoActivo: 'ACTIVO',
-      });
+      where.estado = 'ACTIVO';
     }
 
     const skip = (page - 1) * limit;
 
     try {
-      const [registros, total] = await queryBuilder
-        .orderBy('ar.orden', sortOrder)
-        .addOrderBy('ar._created_at', 'DESC')
-        .skip(skip)
-        .take(limit)
-        .getManyAndCount();
+      const [registros, total] =
+        await this.arancelRequisitoRepository.findAndCount({
+          where,
+          relations: {
+            arancel_detalle: true,
+            requisito: true,
+            _user_created_relacion: true,
+            _user_update_relacion: true,
+          },
+          order: { orden: sortOrder, _created_at: 'DESC' },
+          skip,
+          take: limit,
+        });
 
       const items = registros.map((registro) => mapearRespuesta(registro));
 
@@ -473,7 +578,6 @@ export class ArancelRequisitoService {
     }
 
     const detalleId = dto.arancel_detalle_id ?? registro.arancel_detalle_id;
-
     const requisitoId = dto.requisito_id ?? registro.requisito_id;
 
     if (dto.arancel_detalle_id) {
@@ -491,14 +595,37 @@ export class ArancelRequisitoService {
       await this.validarDuplicado(detalleId, requisitoId, id);
     }
 
-    Object.assign(registro, dto);
+    if (dto.orden !== undefined && dto.orden !== registro.orden) {
+      const ordenOcupado = await this.arancelRequisitoRepository.findOne({
+        where: {
+          arancel_detalle_id: detalleId,
+          orden: dto.orden,
+          id: Not(id),
+        },
+      });
 
-    if (dto.arancel_detalle_id) {
-      registro.arancel_detalle = { id: detalleId } as ArancelDetalle;
+      if (ordenOcupado) {
+        throw new ConflictException({
+          message: `El orden ${dto.orden} ya está ocupado por otro requisito en este arancel. Elige otro número.`,
+        });
+      }
     }
 
-    if (dto.requisito_id) {
-      registro.requisito = { id: requisitoId } as Requisito;
+    // Solo asignamos lo que llegó
+    if (dto.arancel_detalle_id !== undefined) {
+      registro.arancel_detalle_id = dto.arancel_detalle_id;
+      registro.arancel_detalle = {
+        id: dto.arancel_detalle_id,
+      } as ArancelDetalle;
+    }
+
+    if (dto.requisito_id !== undefined) {
+      registro.requisito_id = dto.requisito_id;
+      registro.requisito = { id: dto.requisito_id } as Requisito;
+    }
+
+    if (dto.orden !== undefined) {
+      registro.orden = dto.orden;
     }
 
     registro._user_update = idUsuario;
@@ -513,9 +640,10 @@ export class ArancelRequisitoService {
       };
     } catch (error: unknown) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException(
-          'Este requisito ya se encuentra asociado al detalle del arancel',
-        );
+        throw new ConflictException({
+          message:
+            'El orden ingresado ya está ocupado por otro requisito en este arancel.',
+        });
       }
 
       this.logger.error(

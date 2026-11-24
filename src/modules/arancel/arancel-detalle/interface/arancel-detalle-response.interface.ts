@@ -43,6 +43,14 @@ export interface ArancelDetalleIdResponse {
     descripcion: string;
     orden: number;
   }[];
+
+  tarifas: {
+    id: string;
+    vigente_desde: string;
+    vigente_hasta: string | null;
+    monto: string;
+    estado: string;
+  }[];
 }
 
 export interface ArancelDetalleMessageResponse {
