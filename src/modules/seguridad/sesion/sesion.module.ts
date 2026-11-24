@@ -9,5 +9,6 @@ import { Usuario } from '../usuario/entities/usuario.entity';
   imports: [TypeOrmModule.forFeature([Sesion, Usuario])],
   controllers: [SesionController],
   providers: [SesionService],
+  exports: [SesionService],
 })
 export class SesionModule {}
