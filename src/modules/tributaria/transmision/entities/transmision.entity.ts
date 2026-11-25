@@ -20,7 +20,7 @@ import {
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'transmision' })
+@Entity({ schema: 'tributaria', name: 'liquidacion' })
 export class Transmision {
   /** Identificador UUID de la transmisión. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
@@ -62,9 +62,9 @@ export class Transmision {
   @JoinColumn({ name: 'mueble_id', referencedColumnName: 'id' })
   mueble!: Mueble | null;
 
-  /** Fecha del hecho generador. */
-  @Column({ type: 'date', name: 'fecha_hecho_generador' })
-  fecha_hecho_generador!: string;
+  /** Fecha del hecho generador; se completa en el paso Bien y servicios. */
+  @Column({ type: 'date', name: 'fecha_hecho_generador', nullable: true })
+  fecha_hecho_generador!: string | null;
 
   /** Fecha de liquidación. */
   @Column({ type: 'date', name: 'fecha_liquidacion', nullable: true })
@@ -85,7 +85,7 @@ export class Transmision {
     type: 'numeric',
     precision: 14,
     scale: 2,
-    name: 'base_imponible_doc',
+    name: 'base_imponible_documental',
     nullable: true,
   })
   base_imponible_doc!: string | null;
@@ -95,7 +95,7 @@ export class Transmision {
     type: 'numeric',
     precision: 14,
     scale: 2,
-    name: 'base_imponible_dec',
+    name: 'base_imponible_declarada',
     nullable: true,
   })
   base_imponible_dec!: string | null;

@@ -54,17 +54,35 @@ export class Mueble {
   @Column({ type: 'numeric', precision: 14, scale: 2, nullable: true })
   valor!: string | null;
 
-  /** Detalle adicional en formato JSON. */
+  /** Datos complementarios definidos por el tipo de bien. */
   @Column({ type: 'jsonb', nullable: true })
   detalle!: Record<string, unknown> | null;
 
-  /** Ruta textual de referencia (para adjuntos). */
-  @Column({ type: 'text', nullable: true })
-  ruta!: string | null;
+  @Column({ type: 'numeric', precision: 12, scale: 2, nullable: true })
+  eslora!: string | null;
 
-  /** Código catastral del bien mueble. */
-  @Column({ type: 'varchar', length: 50, name: 'codigo_catastral', nullable: true })
-  codigo_catastral!: string | null;
+  @Column({
+    type: 'varchar',
+    length: 120,
+    name: 'material_construccion',
+    nullable: true,
+  })
+  material_construccion!: string | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    name: 'potencia_motor',
+    nullable: true,
+  })
+  potencia_motor!: string | null;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, nullable: true })
+  cilindrada!: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  procedencia!: string | null;
 
   /** Estado del registro: ACTIVO o INACTIVO. */
   @Column({ type: 'varchar', default: 'ACTIVO' })

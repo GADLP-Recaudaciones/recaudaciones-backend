@@ -27,9 +27,15 @@ export function mapearRespuesta(
     transmision_id: entidad.transmision_id,
     persona_natural_id: entidad.persona_natural_id,
     persona_natural_nombre: nombreNatural || null,
+    persona_natural_documento: entidad.persona_natural
+      ? `${entidad.persona_natural.tipo_documento} ${entidad.persona_natural.numero_documento}${entidad.persona_natural.complemento ? `-${entidad.persona_natural.complemento}` : ''}`
+      : null,
     persona_juridica_id: entidad.persona_juridica_id,
     persona_juridica_razon_social:
       entidad.persona_juridica?.razon_social ?? null,
+    persona_juridica_documento: entidad.persona_juridica?.nit
+      ? `NIT ${entidad.persona_juridica.nit}`
+      : null,
     rol: entidad.rol,
     parentesco: entidad.parentesco,
     participacion: entidad.participacion,

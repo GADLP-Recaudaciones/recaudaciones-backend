@@ -9,7 +9,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 
 import { Inmueble } from './entities/inmueble.entity';
-import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { CreateInmuebleDto } from './dto/create-inmueble.dto';
 import { UpdateInmuebleDto } from './dto/update-inmueble.dto';
 import { QueryInmuebleDto } from './dto/query-inmueble.dto';
@@ -38,23 +37,12 @@ export class InmuebleService {
   constructor(
     @InjectRepository(Inmueble)
     private readonly inmuebleRepository: Repository<Inmueble>,
-    @InjectRepository(SubtipoTramite)
-    private readonly subtipoRepository: Repository<SubtipoTramite>,
   ) {}
 
   async crear(
     dto: CreateInmuebleDto,
     idUsuario: string,
   ): Promise<InmuebleCreateResponse> {
-    const subtipo = await this.subtipoRepository.findOne({
-      where: { id: dto.subtipo_tramite_id },
-    });
-    if (!subtipo) {
-      throw new BadRequestException(
-        'No existe el subtipo de trámite indicado.',
-      );
-    }
-
     const entidad = this.inmuebleRepository.create({
       ...dto,
       estado: 'ACTIVO',
@@ -70,9 +58,7 @@ export class InmuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException(
-          'Ya existe un inmueble con esos datos.',
-        );
+        throw new ConflictException('Ya existe un inmueble con esos datos.');
       }
       this.logger.error(
         `Error al crear inmueble. Código catastral: ${dto.codigo_catastral ?? 'N/A'}`,
@@ -89,9 +75,8 @@ export class InmuebleService {
       page = 1,
       limit = 10,
       search,
-      subtipo_tramite_id,
       codigo_catastral,
-      gestion,
+      gestion_catastro,
       status,
       sortBy,
       sortOrder,
@@ -100,7 +85,7 @@ export class InmuebleService {
     const camposOrdenamiento: Record<string, keyof Inmueble> = {
       createdAt: 'createdAt',
       direccion: 'direccion',
-      gestion: 'gestion',
+      gestion_catastro: 'gestion_catastro',
     };
     const campoOrdenamiento = camposOrdenamiento[sortBy] ?? 'createdAt';
 
@@ -112,16 +97,12 @@ export class InmuebleService {
       filtros.estado = 'ACTIVO';
     }
 
-    if (subtipo_tramite_id) {
-      filtros.subtipo_tramite_id = subtipo_tramite_id;
-    }
-
     if (codigo_catastral) {
       filtros.codigo_catastral = codigo_catastral;
     }
 
-    if (gestion) {
-      filtros.gestion = gestion;
+    if (gestion_catastro) {
+      filtros.gestion_catastro = gestion_catastro;
     }
 
     const condiciones: FindOptionsWhere<Inmueble>[] = [];
@@ -142,7 +123,6 @@ export class InmuebleService {
       const [entidades, total] = await this.inmuebleRepository.findAndCount({
         where: condiciones,
         relations: {
-          subtipo_tramite: true,
           usuario_creador: true,
           usuario_actualizador: true,
         },
@@ -177,16 +157,13 @@ export class InmuebleService {
     const entidad = await this.inmuebleRepository.findOne({
       where: { id },
       relations: {
-        subtipo_tramite: true,
         usuario_creador: true,
         usuario_actualizador: true,
       },
     });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el inmueble solicitado.',
-      );
+      throw new NotFoundException('No se encontró el inmueble solicitado.');
     }
 
     return mapearRespuesta(entidad);
@@ -200,29 +177,13 @@ export class InmuebleService {
     const entidad = await this.inmuebleRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el inmueble solicitado.',
-      );
+      throw new NotFoundException('No se encontró el inmueble solicitado.');
     }
 
     if (entidad.estado !== 'ACTIVO') {
       throw new BadRequestException(
         'No se puede actualizar un inmueble inactivo.',
       );
-    }
-
-    if (
-      dto.subtipo_tramite_id &&
-      dto.subtipo_tramite_id !== entidad.subtipo_tramite_id
-    ) {
-      const subtipo = await this.subtipoRepository.findOne({
-        where: { id: dto.subtipo_tramite_id },
-      });
-      if (!subtipo) {
-        throw new BadRequestException(
-          'No existe el subtipo de trámite indicado.',
-        );
-      }
     }
 
     Object.assign(entidad, dto);
@@ -236,9 +197,7 @@ export class InmuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException(
-          'Ya existe un inmueble con esos datos.',
-        );
+        throw new ConflictException('Ya existe un inmueble con esos datos.');
       }
       this.logger.error(
         `Error al actualizar inmueble. ID: ${id}`,
@@ -255,9 +214,7 @@ export class InmuebleService {
     const entidad = await this.inmuebleRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el inmueble solicitado.',
-      );
+      throw new NotFoundException('No se encontró el inmueble solicitado.');
     }
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';

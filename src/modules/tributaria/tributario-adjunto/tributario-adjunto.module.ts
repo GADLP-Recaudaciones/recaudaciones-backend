@@ -6,6 +6,7 @@ import { Transmision } from '../transmision/entities/transmision.entity';
 import { TributarioAdjuntoController } from './tributario-adjunto.controller';
 import { TributarioAdjuntoService } from './tributario-adjunto.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 
 /**
  * Módulo: Tributaria - Adjunto
@@ -17,7 +18,12 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TributarioAdjunto, Transmision, Usuario]),
+    TypeOrmModule.forFeature([
+      TributarioAdjunto,
+      Transmision,
+      RequisitoTransmision,
+      Usuario,
+    ]),
   ],
   controllers: [TributarioAdjuntoController],
   providers: [TributarioAdjuntoService],

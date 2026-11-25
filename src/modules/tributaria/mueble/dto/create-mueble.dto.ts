@@ -68,19 +68,38 @@ export class CreateMuebleDto {
   })
   valor?: string | null;
 
-  @ApiPropertyOptional({ example: { color: 'Rojo', puertas: 4 } })
+  @ApiPropertyOptional({ example: { color: 'ROJO', puertas: 4 } })
   @IsOptional()
   @IsObject({ message: 'El detalle debe ser un objeto JSON' })
   detalle?: Record<string, unknown> | null;
 
-  @ApiPropertyOptional({ example: '/tributaria/123/adjuntos/placa.png' })
+  @ApiPropertyOptional({ example: '4.50' })
   @IsOptional()
-  @IsString({ message: 'La ruta debe ser un texto' })
-  ruta?: string | null;
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/)
+  eslora?: string | null;
 
-  @ApiPropertyOptional({ example: 'CC-001-2026', maxLength: 50 })
+  @ApiPropertyOptional({ example: 'ACERO', maxLength: 120 })
   @IsOptional()
-  @IsString({ message: 'El código catastral debe ser un texto' })
-  @MaxLength(50)
-  codigo_catastral?: string | null;
+  @IsString()
+  @MaxLength(120)
+  material_construccion?: string | null;
+
+  @ApiPropertyOptional({ example: '150.00' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/)
+  potencia_motor?: string | null;
+
+  @ApiPropertyOptional({ example: '2000.00' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/)
+  cilindrada?: string | null;
+
+  @ApiPropertyOptional({ example: 'BOLIVIA', maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  procedencia?: string | null;
 }

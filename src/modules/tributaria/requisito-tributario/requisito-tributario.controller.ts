@@ -42,7 +42,7 @@ export class RequisitoTributarioController {
   /*
   Nombre de la ruta: tributaria/requisito-tributario
   Método HTTP: POST
-  Descripción: Asigna un requisito del catálogo a un subtipo de trámite.
+  Descripción: Asigna un requisito del catálogo a un tipo de trámite Tributario.
   Cuerpo de la solicitud (Body):
     - CreateRequisitoTributarioDto: Datos de la asignación.
   Respuestas posibles:
@@ -115,6 +115,18 @@ export class RequisitoTributarioController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<RequisitoTributarioResponse> {
     return this.requisitoTributarioService.buscarPorId(id);
+  }
+
+  @Get('tipo/:tipo_tramite_id')
+  @ApiOperation({
+    summary: 'Listar requisitos tributarios por tipo de trámite',
+  })
+  async listarPorTipoTramite(
+    @Param('tipo_tramite_id', ParseUUIDPipe) tipo_tramite_id: string,
+  ): Promise<RequisitoTributarioResponse[]> {
+    return this.requisitoTributarioService.listarPorTipoTramite(
+      tipo_tramite_id,
+    );
   }
 
   @Get('subtipo/:subtipo_tramite_id')

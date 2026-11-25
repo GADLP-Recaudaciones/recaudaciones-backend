@@ -12,8 +12,8 @@ import { AlicuotaResponse } from '../interface/alicuota-response.interface';
 export function mapearRespuesta(entidad: Alicuota): AlicuotaResponse {
   return {
     id: entidad.id,
-    subtipo_tramite_id: entidad.subtipo_tramite_id,
-    subtipo_tramite_nombre: entidad.subtipo_tramite?.nombre ?? null,
+    tipo_tramite_id: entidad.tipo_tramite_id,
+    tipo_tramite_nombre: entidad.tipo_tramite?.nombre ?? null,
     parentesco: entidad.parentesco,
     porcentaje: entidad.porcentaje,
     vigente_desde: entidad.vigente_desde,

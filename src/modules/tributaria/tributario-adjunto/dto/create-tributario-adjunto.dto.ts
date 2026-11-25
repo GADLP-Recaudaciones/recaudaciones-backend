@@ -18,12 +18,20 @@ import {
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export class CreateTributarioAdjuntoDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'EL-UUID-DE-LA-TRANSMISION',
-    description: 'UUID de la transmisión',
+    description: 'UUID de la liquidación (compatibilidad con clientes previos)',
   })
+  @IsOptional()
   @IsUUID('4', { message: 'El transmision_id debe ser un UUID válido' })
-  transmision_id!: string;
+  transmision_id?: string;
+
+  @ApiPropertyOptional({
+    description: 'UUID del requisito entregado asociado al archivo',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'El requisito_entregado_id debe ser un UUID válido' })
+  requisito_entregado_id?: string | null;
 
   @ApiProperty({ example: 'carnet_identidad.pdf', maxLength: 255 })
   @IsString({ message: 'El nombre_origen debe ser un texto' })

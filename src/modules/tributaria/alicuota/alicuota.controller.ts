@@ -40,14 +40,14 @@ export class AlicuotaController {
   /*
   Nombre de la ruta: tributaria/alicuota
   Método HTTP: POST
-  Descripción: Registra una nueva alícuota para un subtipo de trámite.
+  Descripción: Registra una nueva alícuota para un tipo de trámite Tributario.
   Cuerpo de la solicitud (Body):
     - CreateAlicuotaDto: Datos de la alícuota a registrar.
   Respuestas posibles:
     - 201: Alícuota registrada correctamente.
     - 400: Datos inválidos.
     - 401: No autorizado.
-    - 409: Ya existe una alícuota para ese parentesco y subtipo.
+    - 409: Conflicto con la alícuota indicada.
     - 500: Error interno del servidor.
   Fecha de creación: 2026-11-15
   Autor: Ronald

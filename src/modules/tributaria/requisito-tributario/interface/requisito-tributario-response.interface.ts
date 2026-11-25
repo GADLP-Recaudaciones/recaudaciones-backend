@@ -8,11 +8,12 @@
  */
 export interface RequisitoTributarioResponse {
   id: string;
-  subtipo_tramite_id: string;
-  subtipo_tramite_nombre: string | null;
+  tipo_tramite_id: string;
+  tipo_tramite_nombre: string | null;
   requisito_id: string;
+  requisito_nombre: string | null;
+  requisito_codigo: string | null;
   requisito_descripcion: string | null;
-  obligatorio: boolean;
   orden: number;
   estado: string;
   responsable_creacion: string | null;

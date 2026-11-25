@@ -1,12 +1,11 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { SubtipoTramite } from '../../subtipo-tramite/entities/subtipo-tramite.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import {
   Column,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Unique,
 } from 'typeorm';
 
 /**
@@ -14,28 +13,23 @@ import {
  * Archivo: alicuota.entity.ts
  * Descripción:
  * Define la estructura de la tabla tributaria.alicuota.
- * Representa el porcentaje aplicable según el parentesco y el subtipo de trámite.
+ * Representa el porcentaje aplicable según el parentesco y el tipo de trámite.
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 @Entity({ schema: 'tributaria', name: 'alicuota' })
-@Unique('UQ_alicuota_subtipo_parentesco', ['subtipo_tramite_id', 'parentesco'])
 export class Alicuota {
   /** Identificador UUID de la alícuota. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
-  /** FK al subtipo de trámite. */
-  @Column({ type: 'uuid', name: 'subtipo_tramite_id' })
-  subtipo_tramite_id!: string;
+  /** FK al tipo de trámite del grupo TRIBUTARIO. */
+  @Column({ type: 'uuid', name: 'tipo_tramite_id' })
+  tipo_tramite_id!: string;
 
-  /** Relación con el subtipo de trámite. */
-  @ManyToOne(() => SubtipoTramite, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'subtipo_tramite_id', referencedColumnName: 'id' })
-  subtipo_tramite!: SubtipoTramite;
+  @ManyToOne(() => TipoTramite, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
+  tipo_tramite!: TipoTramite;
 
   /** Parentesco al que aplica la alícuota. */
   @Column({ type: 'varchar', length: 50 })

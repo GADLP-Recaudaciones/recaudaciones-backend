@@ -9,6 +9,7 @@ import { FindOptionsWhere, Repository } from 'typeorm';
 
 import { TributarioAdjunto } from './entities/tributario-adjunto.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
+import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 import { CreateTributarioAdjuntoDto } from './dto/create-tributario-adjunto.dto';
 import { UpdateTributarioAdjuntoDto } from './dto/update-tributario-adjunto.dto';
 import { QueryTributarioAdjuntoDto } from './dto/query-tributario-adjunto.dto';
@@ -38,23 +39,53 @@ export class TributarioAdjuntoService {
     private readonly adjuntoRepository: Repository<TributarioAdjunto>,
     @InjectRepository(Transmision)
     private readonly transmisionRepository: Repository<Transmision>,
+    @InjectRepository(RequisitoTransmision)
+    private readonly requisitoEntregadoRepository: Repository<RequisitoTransmision>,
   ) {}
 
   async crear(
     dto: CreateTributarioAdjuntoDto,
     idUsuario: string,
   ): Promise<TributarioAdjuntoCreateResponse> {
+    const requisitoEntregado = dto.requisito_entregado_id
+      ? await this.requisitoEntregadoRepository.findOne({
+          where: { id: dto.requisito_entregado_id, estado: 'ACTIVO' },
+        })
+      : null;
+    if (dto.requisito_entregado_id && !requisitoEntregado) {
+      throw new BadRequestException(
+        'No existe el requisito entregado indicado.',
+      );
+    }
+
+    const transmisionId =
+      dto.transmision_id ?? requisitoEntregado?.transmision_id;
+    if (!transmisionId) {
+      throw new BadRequestException(
+        'Indique el requisito entregado al que pertenece el archivo.',
+      );
+    }
+    if (
+      requisitoEntregado &&
+      requisitoEntregado.transmision_id !== transmisionId
+    ) {
+      throw new BadRequestException(
+        'El archivo debe asociarse a un requisito de la misma liquidación.',
+      );
+    }
+
     const transmision = await this.transmisionRepository.findOne({
-      where: { id: dto.transmision_id },
+      where: { id: transmisionId },
     });
     if (!transmision) {
-      throw new BadRequestException(
-        'No existe la transmisión indicada.',
-      );
+      throw new BadRequestException('No existe la transmisión indicada.');
     }
 
     const entidad = this.adjuntoRepository.create({
       ...dto,
+      transmision_id: transmisionId,
+      requisito_entregado_id:
+        requisitoEntregado?.id ?? dto.requisito_entregado_id ?? null,
       estado: 'ACTIVO',
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
@@ -68,7 +99,7 @@ export class TributarioAdjuntoService {
       };
     } catch (error) {
       this.logger.error(
-        `Error al crear adjunto. Transmisión: ${dto.transmision_id}`,
+        `Error al crear adjunto. Liquidación: ${transmisionId}`,
         error instanceof Error ? error.stack : String(error),
       );
       throw error;
@@ -154,9 +185,7 @@ export class TributarioAdjuntoService {
     });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el adjunto solicitado.',
-      );
+      throw new NotFoundException('No se encontró el adjunto solicitado.');
     }
 
     return mapearRespuesta(entidad);
@@ -170,9 +199,7 @@ export class TributarioAdjuntoService {
     const entidad = await this.adjuntoRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el adjunto solicitado.',
-      );
+      throw new NotFoundException('No se encontró el adjunto solicitado.');
     }
 
     if (entidad.estado !== 'ACTIVO') {
@@ -198,9 +225,7 @@ export class TributarioAdjuntoService {
     const entidad = await this.adjuntoRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró el adjunto solicitado.',
-      );
+      throw new NotFoundException('No se encontró el adjunto solicitado.');
     }
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';

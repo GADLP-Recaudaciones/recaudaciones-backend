@@ -1,7 +1,6 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Transmision } from '../../transmision/entities/transmision.entity';
 import { RequisitoTributario } from '../../requisito-tributario/entities/requisito-tributario.entity';
-import { SubtipoTramite } from '../../subtipo-tramite/entities/subtipo-tramite.entity';
 import {
   Column,
   Entity,
@@ -19,23 +18,23 @@ import {
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'requisito_transmision' })
+@Entity({ schema: 'tributaria', name: 'requisito_entregado' })
 export class RequisitoTransmision {
   /** Identificador UUID del requisito de transmisión. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
   /** FK a la transmisión. */
-  @Column({ type: 'uuid', name: 'transmision_id' })
+  @Column({ type: 'uuid', name: 'liquidacion_id' })
   transmision_id!: string;
 
   /** Relación con la transmisión. */
   @ManyToOne(() => Transmision, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'transmision_id', referencedColumnName: 'id' })
+  @JoinColumn({ name: 'liquidacion_id', referencedColumnName: 'id' })
   transmision!: Transmision;
 
   /** FK al requisito tributario. */
-  @Column({ type: 'uuid', name: 'requisito_trib_id' })
+  @Column({ type: 'uuid', name: 'requisito_tributario_id' })
   requisito_trib_id!: string;
 
   /** Relación con el requisito tributario. */
@@ -43,20 +42,17 @@ export class RequisitoTransmision {
     nullable: false,
     onDelete: 'RESTRICT',
   })
-  @JoinColumn({ name: 'requisito_trib_id', referencedColumnName: 'id' })
+  @JoinColumn({ name: 'requisito_tributario_id', referencedColumnName: 'id' })
   requisito_tributario!: RequisitoTributario;
 
-  /** FK al subtipo de trámite. */
-  @Column({ type: 'uuid', name: 'subtipo_tramite_id' })
-  subtipo_tramite_id!: string;
-
-  /** Relación con el subtipo de trámite. */
-  @ManyToOne(() => SubtipoTramite, {
-    nullable: false,
-    onDelete: 'RESTRICT',
+  /** Estado de revisión del documento según el flujo: PENDIENTE, OBSERVADO o VERIFICADO. */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'estado_revision',
+    default: 'PENDIENTE',
   })
-  @JoinColumn({ name: 'subtipo_tramite_id', referencedColumnName: 'id' })
-  subtipo_tramite!: SubtipoTramite;
+  estado_revision!: string;
 
   /** Indica si el requisito fue entregado. */
   @Column({ type: 'boolean', default: false })

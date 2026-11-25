@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Inmueble } from './entities/inmueble.entity';
-import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { InmuebleController } from './inmueble.controller';
 import { InmuebleService } from './inmueble.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
@@ -17,7 +16,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Inmueble, SubtipoTramite, Usuario]),
+    TypeOrmModule.forFeature([Inmueble, Usuario]),
   ],
   controllers: [InmuebleController],
   providers: [InmuebleService],

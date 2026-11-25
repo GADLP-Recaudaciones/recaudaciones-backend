@@ -51,7 +51,6 @@ export class RequisitoTransmisionService {
   private async validarCoherenciaSubtipo(
     transmisionId: string,
     requisitoTributarioId: string,
-    subtipoTramiteId: string,
   ): Promise<void> {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId },
@@ -70,7 +69,7 @@ export class RequisitoTransmisionService {
     }
 
     const subtipo = await this.subtipoRepository.findOne({
-      where: { id: subtipoTramiteId },
+      where: { id: transmision.subtipo_tramite_id },
     });
     if (!subtipo) {
       throw new BadRequestException(
@@ -78,15 +77,9 @@ export class RequisitoTransmisionService {
       );
     }
 
-    if (transmision.subtipo_tramite_id !== subtipoTramiteId) {
+    if (requisitoTrib.tipo_tramite_id !== subtipo.tipo_tramite_id) {
       throw new BadRequestException(
-        'El subtipo de trámite de la transmisión no coincide con el indicado.',
-      );
-    }
-
-    if (requisitoTrib.subtipo_tramite_id !== subtipoTramiteId) {
-      throw new BadRequestException(
-        'El subtipo de trámite del requisito tributario no coincide con el indicado.',
+        'El tipo de trámite del requisito tributario no coincide con el subtipo indicado.',
       );
     }
   }
@@ -98,7 +91,6 @@ export class RequisitoTransmisionService {
     await this.validarCoherenciaSubtipo(
       dto.transmision_id,
       dto.requisito_trib_id,
-      dto.subtipo_tramite_id,
     );
 
     const existente = await this.requisitoTransmisionRepository.findOne({
@@ -185,7 +177,6 @@ export class RequisitoTransmisionService {
           where: filtros,
           relations: {
             requisito_tributario: { requisito: true },
-            subtipo_tramite: true,
             verificador: true,
             usuario_creador: true,
             usuario_actualizador: true,
@@ -222,7 +213,6 @@ export class RequisitoTransmisionService {
       where: { id },
       relations: {
         requisito_tributario: { requisito: true },
-        subtipo_tramite: true,
         verificador: true,
         usuario_creador: true,
         usuario_actualizador: true,
@@ -259,25 +249,37 @@ export class RequisitoTransmisionService {
       );
     }
 
-    if (
-      dto.transmision_id ||
-      dto.requisito_trib_id ||
-      dto.subtipo_tramite_id
-    ) {
-      const transmisionId =
-        dto.transmision_id ?? entidad.transmision_id;
+    const estadoRevision = dto.estado_revision ?? entidad.estado_revision;
+    const observacion =
+      dto.observaciones?.trim() || entidad.observaciones?.trim();
+    if (estadoRevision === 'OBSERVADO' && !observacion) {
+      throw new BadRequestException(
+        'Ingrese una observación antes de marcar el requisito como observado.',
+      );
+    }
+
+    if (dto.transmision_id || dto.requisito_trib_id) {
+      const transmisionId = dto.transmision_id ?? entidad.transmision_id;
       const requisitoTribId =
         dto.requisito_trib_id ?? entidad.requisito_trib_id;
-      const subtipoId =
-        dto.subtipo_tramite_id ?? entidad.subtipo_tramite_id;
       await this.validarCoherenciaSubtipo(
         transmisionId,
         requisitoTribId,
-        subtipoId,
       );
     }
 
     Object.assign(entidad, dto);
+    entidad.estado_revision = estadoRevision;
+    entidad.entregado = estadoRevision === 'VERIFICADO';
+    if (estadoRevision === 'VERIFICADO') {
+      entidad.verificado_por = idUsuario;
+      entidad.verificador = { id: idUsuario } as Usuario;
+      entidad.fecha_verificacion = new Date();
+    } else {
+      entidad.verificado_por = null;
+      entidad.verificador = null;
+      entidad.fecha_verificacion = null;
+    }
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
 

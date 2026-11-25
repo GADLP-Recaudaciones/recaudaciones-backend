@@ -19,10 +19,10 @@ import {
 export class CreateAlicuotaDto {
   @ApiProperty({
     example: '19091325-8cbe-4007-be2a-0b3a11398e5e',
-    description: 'UUID del subtipo de trámite',
+    description: 'UUID del tipo de trámite del grupo TRIBUTARIO',
   })
-  @IsUUID('4', { message: 'El subtipo_tramite_id debe ser un UUID válido' })
-  subtipo_tramite_id!: string;
+  @IsUUID('4', { message: 'El tipo_tramite_id debe ser un UUID válido' })
+  tipo_tramite_id!: string;
 
   @ApiProperty({ example: 'HERMANO', maxLength: 50 })
   @IsString({ message: 'El parentesco debe ser un texto' })

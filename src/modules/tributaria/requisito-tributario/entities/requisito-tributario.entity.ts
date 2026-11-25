@@ -1,6 +1,6 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { SubtipoTramite } from '../../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import {
   Column,
   Entity,
@@ -19,9 +19,9 @@ import {
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'requisito_tributario' })
-@Unique('UQ_requisito_tributario_subtipo_requisito', [
-  'subtipo_tramite_id',
+@Entity({ schema: 'tributaria', name: 'requisitos_tributarios' })
+@Unique('UQ_requisito_tributario_tipo_requisito', [
+  'tipo_tramite_id',
   'requisito_id',
 ])
 export class RequisitoTributario {
@@ -29,17 +29,13 @@ export class RequisitoTributario {
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
-  /** FK al subtipo de trámite. */
-  @Column({ type: 'uuid', name: 'subtipo_tramite_id' })
-  subtipo_tramite_id!: string;
+  /** FK al tipo de trámite Tributario. */
+  @Column({ type: 'uuid', name: 'tipo_tramite_id' })
+  tipo_tramite_id!: string;
 
-  /** Relación con el subtipo de trámite. */
-  @ManyToOne(() => SubtipoTramite, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'subtipo_tramite_id', referencedColumnName: 'id' })
-  subtipo_tramite!: SubtipoTramite;
+  @ManyToOne(() => TipoTramite, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
+  tipo_tramite!: TipoTramite;
 
   /** FK al requisito del catálogo. */
   @Column({ type: 'uuid', name: 'requisito_id' })
@@ -52,10 +48,6 @@ export class RequisitoTributario {
   })
   @JoinColumn({ name: 'requisito_id', referencedColumnName: 'id' })
   requisito!: Requisito;
-
-  /** Indica si el requisito es obligatorio. */
-  @Column({ type: 'boolean', default: true })
-  obligatorio!: boolean;
 
   /** Orden de presentación del requisito. */
   @Column({ type: 'smallint', default: 0 })

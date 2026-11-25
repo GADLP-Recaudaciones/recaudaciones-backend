@@ -48,12 +48,13 @@ export class CreateTransmisionDto {
   @IsUUID('4', { message: 'El mueble_id debe ser un UUID válido' })
   mueble_id?: string | null;
 
-  @ApiProperty({ example: '2026-11-16' })
+  @ApiPropertyOptional({ example: '2026-11-16', nullable: true })
+  @IsOptional()
   @IsDateString(
     {},
     { message: 'La fecha_hecho_generador debe tener formato AAAA-MM-DD' },
   )
-  fecha_hecho_generador!: string;
+  fecha_hecho_generador?: string | null;
 
   @ApiPropertyOptional({ example: '2026-11-20', nullable: true })
   @ValidateIf((_, value) => value !== undefined && value !== null)

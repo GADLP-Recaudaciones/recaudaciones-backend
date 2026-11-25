@@ -11,8 +11,10 @@ export interface SujetoTransmisionResponse {
   transmision_id: string;
   persona_natural_id: string | null;
   persona_natural_nombre: string | null;
+  persona_natural_documento?: string | null;
   persona_juridica_id: string | null;
   persona_juridica_razon_social: string | null;
+  persona_juridica_documento?: string | null;
   rol: string;
   parentesco: string | null;
   participacion: string;

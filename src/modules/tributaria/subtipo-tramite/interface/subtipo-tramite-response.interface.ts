@@ -10,7 +10,6 @@ export interface SubtipoTramiteResponse {
   id: string;
   tipo_tramite_id: string;
   tipo_tramite_nombre: string | null;
-  codigo: string;
   nombre: string;
   estado: string;
   responsable_creacion: string | null;

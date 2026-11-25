@@ -26,12 +26,12 @@ export class CalculoTributario {
   id!: string;
 
   /** FK a la transmisión. */
-  @Column({ type: 'uuid', name: 'transmision_id' })
+  @Column({ type: 'uuid', name: 'liquidacion_id' })
   transmision_id!: string;
 
   /** Relación con la transmisión. */
   @ManyToOne(() => Transmision, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'transmision_id', referencedColumnName: 'id' })
+  @JoinColumn({ name: 'liquidacion_id', referencedColumnName: 'id' })
   transmision!: Transmision;
 
   /** FK a la alícuota. */
@@ -74,7 +74,12 @@ export class CalculoTributario {
   base_imponible!: string;
 
   /** Alícuota aplicada en el cálculo. */
-  @Column({ type: 'numeric', precision: 6, scale: 4, name: 'alicuota_aplicada' })
+  @Column({
+    type: 'numeric',
+    precision: 6,
+    scale: 4,
+    name: 'alicuota_aplicada',
+  })
   alicuota_aplicada!: string;
 
   /** Tributo omitido. */
@@ -102,7 +107,12 @@ export class CalculoTributario {
   pago_a_cuenta!: string;
 
   /** Deuda tributaria. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'deuda_tributaria' })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'deuda_tributaria',
+  })
   deuda_tributaria!: string;
 
   /** Total a pagar. */

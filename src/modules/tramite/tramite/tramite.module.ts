@@ -12,6 +12,7 @@ import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities
 import { RequisitoEntregado } from 'src/modules/tramite-vut/requisito-entregado/entities/requisito-entregado.entity';
 import { TramiteAdjunto } from 'src/modules/tramite-vut/tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { IngresoTramiteController } from 'src/modules/tramite-vut/ingreso-tramite/ingreso-tramite.controller';
 
 @Module({
   imports: [
@@ -28,7 +29,7 @@ import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
       Pago,
     ]),
   ],
-  controllers: [TramiteController],
+  controllers: [TramiteController, IngresoTramiteController],
   providers: [TramiteService],
   exports: [TramiteService],
 })

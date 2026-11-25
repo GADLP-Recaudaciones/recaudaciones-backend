@@ -8,8 +8,8 @@
  */
 export interface AlicuotaResponse {
   id: string;
-  subtipo_tramite_id: string;
-  subtipo_tramite_nombre: string | null;
+  tipo_tramite_id: string;
+  tipo_tramite_nombre: string | null;
   parentesco: string;
   porcentaje: string;
   vigente_desde: string;

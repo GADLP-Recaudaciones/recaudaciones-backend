@@ -1,5 +1,5 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { TipoTramiteTributario } from '../../tipo-tramite-tributario/entities/tipo-tramite-tributario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import {
   Column,
   Entity,
@@ -14,32 +14,25 @@ import {
  * Archivo: subtipo-tramite.entity.ts
  * Descripción:
  * Define la estructura de la tabla tributaria.subtipo_tramite.
- * Depende de tipo_tramite_tributario.
+ * Se vincula directamente con tramite.tipo_tramite.
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'subtipo_tramite' })
-@Unique('UQ_subtipo_tramite_tipo_codigo', ['tipo_tramite_id', 'codigo'])
+@Entity({ schema: 'tributaria', name: 'subtipo' })
+@Unique('UQ_subtipo_tipo_nombre', ['tipo_tramite_id', 'nombre'])
 export class SubtipoTramite {
   /** Identificador UUID del subtipo de trámite. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
-  /** FK al tipo de trámite tributario. */
+  /** FK al tipo de trámite del esquema trámite. */
   @Column({ type: 'uuid', name: 'tipo_tramite_id' })
   tipo_tramite_id!: string;
 
-  /** Relación con el tipo de trámite tributario. */
-  @ManyToOne(() => TipoTramiteTributario, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
+  /** Relación con el tipo de trámite. */
+  @ManyToOne(() => TipoTramite, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
-  tipo_tramite!: TipoTramiteTributario;
-
-  /** Código estable del subtipo de trámite. */
-  @Column({ type: 'varchar', length: 50 })
-  codigo!: string;
+  tipo_tramite!: TipoTramite;
 
   /** Nombre descriptivo del subtipo de trámite. */
   @Column({ type: 'varchar', length: 150 })

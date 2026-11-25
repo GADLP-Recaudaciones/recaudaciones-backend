@@ -30,6 +30,8 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { ActualizarPasoTransmisionDto } from './dto/actualizar-paso-transmision.dto';
+import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.dto';
+import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
 
 @ApiTags('Tributaria / Transmisión')
 @ApiBearerAuth('JWT')
@@ -37,6 +39,20 @@ import { ActualizarPasoTransmisionDto } from './dto/actualizar-paso-transmision.
 @Controller('tributaria/transmision')
 export class TransmisionController {
   constructor(private readonly transmisionService: TransmisionService) {}
+
+  @Post('iniciar')
+  @ApiOperation({
+    summary: 'Iniciar atención Tributaria',
+    description: 'Crea el trámite y su liquidación borrador en una sola transacción. También inicializa los requisitos tributarios pendientes.',
+  })
+  @ApiResponse({ status: 201, description: 'Atención Tributaria iniciada.' })
+  @ApiResponse({ status: 400, description: 'Tipo, subtipo o persona inválidos.' })
+  async iniciarAtencion(
+    @Body() dto: IniciarAtencionTributariaDto,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ): Promise<AtencionTributariaCreateResponse> {
+    return this.transmisionService.iniciarAtencion(dto, idUsuario);
+  }
 
   /*
   Nombre de la ruta: tributaria/transmision

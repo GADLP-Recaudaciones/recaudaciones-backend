@@ -3,13 +3,12 @@ import { IsIn } from 'class-validator';
 
 export const PASOS_ATENCION_TRIBUTARIA = [
   'SOLICITUD',
-  'BIEN',
-  'PARTICIPANTES',
   'DOCUMENTOS',
-  'VALORACION',
+  'PARTICIPANTES',
+  'BIEN_SERVICIOS',
+  'LIQUIDACION',
   'PAGO',
-  'CONTROL',
-  'ENTREGA',
+  'FINALIZACION',
 ] as const;
 
 export class ActualizarPasoTransmisionDto {

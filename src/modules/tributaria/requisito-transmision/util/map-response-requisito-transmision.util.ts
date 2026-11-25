@@ -18,9 +18,10 @@ export function mapearRespuesta(
     requisito_trib_id: entidad.requisito_trib_id,
     requisito_trib_descripcion:
       entidad.requisito_tributario?.requisito?.descripcion ?? null,
-    subtipo_tramite_id: entidad.subtipo_tramite_id,
-    subtipo_tramite_nombre: entidad.subtipo_tramite?.nombre ?? null,
+    requisito_trib_nombre: entidad.requisito_tributario?.requisito?.nombre ?? null,
     entregado: entidad.entregado,
+    estado_revision: entidad.estado_revision as
+      'PENDIENTE' | 'OBSERVADO' | 'VERIFICADO',
     observaciones: entidad.observaciones,
     verificado_por: entidad.verificado_por,
     verificador_username: entidad.verificador?.username ?? null,

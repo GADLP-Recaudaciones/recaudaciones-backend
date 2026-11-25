@@ -1,9 +1,17 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TipoTramiteService } from './tipo-tramite.service';
 import { CreateTipoTramiteDto } from './dto/create-tipo-tramite.dto';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { IsIn, IsOptional } from 'class-validator';
+import { GRUPOS_TIPO_TRAMITE, type GrupoTipoTramite } from './entities/tipo-tramite.entity';
+
+class ListarTiposTramiteQueryDto {
+  @IsOptional()
+  @IsIn(GRUPOS_TIPO_TRAMITE)
+  grupo?: GrupoTipoTramite;
+}
 
 @ApiTags('Trámites / Tipos de trámite')
 @ApiBearerAuth('JWT')
@@ -13,8 +21,8 @@ export class TipoTramiteController {
   constructor(private readonly service: TipoTramiteService) {}
 
   @Get()
-  listar() {
-    return this.service.listar();
+  listar(@Query() query: ListarTiposTramiteQueryDto) {
+    return this.service.listar(query.grupo);
   }
 
   @Post()

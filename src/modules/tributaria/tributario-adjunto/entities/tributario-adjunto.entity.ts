@@ -1,5 +1,6 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Transmision } from '../../transmision/entities/transmision.entity';
+import { RequisitoTransmision } from '../../requisito-transmision/entities/requisito-transmision.entity';
 import {
   Column,
   Entity,
@@ -17,7 +18,7 @@ import {
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'tributario_adjunto' })
+@Entity({ schema: 'tributaria', name: 'adjunto' })
 export class TributarioAdjunto {
   /** Identificador UUID del adjunto. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
@@ -31,6 +32,17 @@ export class TributarioAdjunto {
   @ManyToOne(() => Transmision, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'transmision_id', referencedColumnName: 'id' })
   transmision!: Transmision;
+
+  /** Requisito al que pertenece el archivo, según el modelo Tributaria vigente. */
+  @Column({ type: 'uuid', name: 'requisito_entregado_id', nullable: true })
+  requisito_entregado_id!: string | null;
+
+  @ManyToOne(() => RequisitoTransmision, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'requisito_entregado_id', referencedColumnName: 'id' })
+  requisito_entregado!: RequisitoTransmision | null;
 
   /** Nombre original del archivo. */
   @Column({ type: 'varchar', length: 255, name: 'nombre_origen' })
@@ -49,7 +61,7 @@ export class TributarioAdjunto {
   mime_type!: string;
 
   /** Tamaño del archivo en bytes. */
-  @Column({ type: 'integer', nullable: true })
+  @Column({ type: 'integer', name: 'tamano', nullable: true })
   tamanio!: number | null;
 
   /** Descripción opcional del adjunto. */

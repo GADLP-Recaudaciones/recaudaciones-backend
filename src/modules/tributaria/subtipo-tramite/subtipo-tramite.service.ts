@@ -6,15 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  And,
-  FindOptionsWhere,
-  ILike,
-  Repository,
-} from 'typeorm';
+import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 
 import { SubtipoTramite } from './entities/subtipo-tramite.entity';
-import { TipoTramiteTributario } from '../tipo-tramite-tributario/entities/tipo-tramite-tributario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import { CreateSubtipoTramiteDto } from './dto/create-subtipo-tramite.dto';
 import { UpdateSubtipoTramiteDto } from './dto/update-subtipo-tramite.dto';
 import { QuerySubtipoTramiteDto } from './dto/query-subtipo-tramite.dto';
@@ -43,8 +38,8 @@ export class SubtipoTramiteService {
   constructor(
     @InjectRepository(SubtipoTramite)
     private readonly subtipoRepository: Repository<SubtipoTramite>,
-    @InjectRepository(TipoTramiteTributario)
-    private readonly tipoTramiteRepository: Repository<TipoTramiteTributario>,
+    @InjectRepository(TipoTramite)
+    private readonly tipoTramiteRepository: Repository<TipoTramite>,
   ) {}
 
   async crear(
@@ -54,21 +49,21 @@ export class SubtipoTramiteService {
     const tipoTramite = await this.tipoTramiteRepository.findOne({
       where: { id: dto.tipo_tramite_id },
     });
-    if (!tipoTramite) {
+    if (!tipoTramite || tipoTramite.grupo !== 'TRIBUTARIO') {
       throw new BadRequestException(
-        'No existe el tipo de trámite tributario indicado.',
+        'Seleccione un tipo de trámite del grupo Tributaria.',
       );
     }
 
     const existente = await this.subtipoRepository.findOne({
       where: {
         tipo_tramite_id: dto.tipo_tramite_id,
-        codigo: dto.codigo,
+        nombre: dto.nombre.trim(),
       },
     });
     if (existente) {
       throw new ConflictException(
-        'Ya existe un subtipo con ese código para el tipo de trámite indicado.',
+        'Ya existe ese subtipo para el tipo de trámite indicado.',
       );
     }
 
@@ -92,7 +87,7 @@ export class SubtipoTramiteService {
         );
       }
       this.logger.error(
-        `Error al crear subtipo. Código: ${dto.codigo}`,
+        `Error al crear subtipo. Nombre: ${dto.nombre}`,
         error instanceof Error ? error.stack : String(error),
       );
       throw error;
@@ -107,7 +102,6 @@ export class SubtipoTramiteService {
       limit = 10,
       search,
       tipo_tramite_id,
-      codigo,
       status,
       sortBy,
       sortOrder,
@@ -115,7 +109,6 @@ export class SubtipoTramiteService {
 
     const camposOrdenamiento: Record<string, keyof SubtipoTramite> = {
       createdAt: 'createdAt',
-      codigo: 'codigo',
       nombre: 'nombre',
     };
     const campoOrdenamiento = camposOrdenamiento[sortBy] ?? 'createdAt';
@@ -132,18 +125,11 @@ export class SubtipoTramiteService {
       filtros.tipo_tramite_id = tipo_tramite_id;
     }
 
-    if (codigo) {
-      filtros.codigo = codigo;
-    }
-
     const condiciones: FindOptionsWhere<SubtipoTramite>[] = [];
 
     if (search?.trim()) {
       const busqueda = ILike(`%${search.trim()}%`);
-      condiciones.push(
-        { ...filtros, codigo: busqueda },
-        { ...filtros, nombre: busqueda },
-      );
+      condiciones.push({ ...filtros, nombre: busqueda });
     } else {
       condiciones.push(filtros);
     }
@@ -221,26 +207,32 @@ export class SubtipoTramiteService {
       );
     }
 
-    if (dto.tipo_tramite_id && dto.tipo_tramite_id !== entidad.tipo_tramite_id) {
+    if (
+      dto.tipo_tramite_id &&
+      dto.tipo_tramite_id !== entidad.tipo_tramite_id
+    ) {
       const tipoTramite = await this.tipoTramiteRepository.findOne({
         where: { id: dto.tipo_tramite_id },
       });
-      if (!tipoTramite) {
+      if (!tipoTramite || tipoTramite.grupo !== 'TRIBUTARIO') {
         throw new BadRequestException(
-          'No existe el tipo de trámite tributario indicado.',
+          'Seleccione un tipo de trámite del grupo Tributaria.',
         );
       }
     }
 
-    const codigoNuevo = dto.codigo ?? entidad.codigo;
     const tipoNuevo = dto.tipo_tramite_id ?? entidad.tipo_tramite_id;
-    if (codigoNuevo !== entidad.codigo || tipoNuevo !== entidad.tipo_tramite_id) {
+    const nombreNuevo = dto.nombre?.trim() ?? entidad.nombre;
+    if (
+      nombreNuevo !== entidad.nombre ||
+      tipoNuevo !== entidad.tipo_tramite_id
+    ) {
       const existente = await this.subtipoRepository.findOne({
-        where: { tipo_tramite_id: tipoNuevo, codigo: codigoNuevo },
+        where: { tipo_tramite_id: tipoNuevo, nombre: nombreNuevo },
       });
       if (existente && existente.id !== id) {
         throw new ConflictException(
-          'Ya existe un subtipo con ese código para el tipo de trámite indicado.',
+          'Ya existe ese subtipo para el tipo de trámite indicado.',
         );
       }
     }
@@ -257,7 +249,7 @@ export class SubtipoTramiteService {
     } catch (error) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ya existe un subtipo con ese código para el tipo de trámite indicado.',
+          'Ya existe ese subtipo para el tipo de trámite indicado.',
         );
       }
       this.logger.error(
