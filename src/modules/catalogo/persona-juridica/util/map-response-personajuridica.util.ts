@@ -16,7 +16,15 @@ export function mapearRespuesta(
     telefono: persona.telefono,
     email: persona.email,
     estado: persona.estado,
-    responsable_creacion: persona.usuario_creador?.username ?? null,
-    responsable_actualizacion: persona.usuario_actualizador?.username ?? null,
+
+    _created_at: persona.createdAt,
+    _updated_at: persona.updatedAt,
+    _deleted_at: persona.deletedAt,
+
+    _user_created: persona._user_created_relacion?.username ?? null,
+
+    _user_update: persona._user_update_relacion?.username ?? null,
+
+    _user_delete: persona._user_delete_relacion?.username ?? null,
   };
 }

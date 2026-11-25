@@ -127,7 +127,7 @@ export class CuentaBancariaService {
       createdAt: new Date(),
       updatedAt: new Date(),
       _user_created: id_usuario,
-      usuario_creador: { id: id_usuario } as Usuario,
+      _user_created_relacion: { id: id_usuario } as Usuario,
     });
 
     try {
@@ -264,8 +264,8 @@ export class CuentaBancariaService {
         await this.cuentaBancariaRepository.findAndCount({
           where: condiciones,
           relations: {
-            usuario_creador: true,
-            usuario_actualizador: true,
+            _user_created_relacion: true,
+            _user_update_relacion: true,
             banco: true,
             unidad_organizacional: true,
           },
@@ -315,8 +315,8 @@ export class CuentaBancariaService {
     const cuenta = await this.cuentaBancariaRepository.findOne({
       where: { id: id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
         unidad_organizacional: true,
       },
     });
@@ -425,7 +425,7 @@ export class CuentaBancariaService {
 
     cuenta.updatedAt = new Date();
     cuenta._user_update = id_usuario;
-    cuenta.usuario_actualizador = {
+    cuenta._user_update_relacion = {
       id: id_usuario,
     } as Usuario;
 
@@ -486,20 +486,20 @@ export class CuentaBancariaService {
 
     cuenta.updatedAt = new Date();
     cuenta._user_update = id_usuario;
-    cuenta.usuario_actualizador = {
+    cuenta._user_update_relacion = {
       id: id_usuario,
     } as Usuario;
 
     if (cuenta.estado === 'INACTIVO') {
       cuenta.deletedAt = new Date();
       cuenta._user_delete = id_usuario;
-      cuenta.usuario_eliminador = {
+      cuenta._user_delete_relacion = {
         id: id_usuario,
       } as Usuario;
     } else {
       cuenta.deletedAt = null;
       cuenta._user_delete = null;
-      cuenta.usuario_eliminador = null;
+      cuenta._user_delete_relacion = null;
     }
 
     try {

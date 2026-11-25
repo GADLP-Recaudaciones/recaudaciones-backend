@@ -141,7 +141,7 @@ export class PersonaNaturalService {
       createdAt: new Date(),
       updatedAt: new Date(),
       _user_created: idUsuario,
-      usuario_creador: { id: idUsuario } as Usuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
     });
 
     try {
@@ -269,8 +269,8 @@ export class PersonaNaturalService {
         await this.personaNaturalRepository.findAndCount({
           where: condiciones,
           relations: {
-            usuario_creador: true,
-            usuario_actualizador: true,
+            _user_created_relacion: true,
+            _user_update_relacion: true,
           },
           order: {
             [campoOrdenamiento]: sortOrder ?? 'DESC',
@@ -337,8 +337,8 @@ export class PersonaNaturalService {
     const personas = await this.personaNaturalRepository.find({
       where,
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -365,8 +365,8 @@ export class PersonaNaturalService {
     const persona = await this.personaNaturalRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -478,7 +478,7 @@ export class PersonaNaturalService {
     Object.assign(persona, datos);
     persona.updatedAt = new Date();
     persona._user_update = idUsuario;
-    persona.usuario_actualizador = { id: idUsuario } as Usuario;
+    persona._user_update_relacion = { id: idUsuario } as Usuario;
 
     try {
       await this.personaNaturalRepository.save(persona);
@@ -533,16 +533,16 @@ export class PersonaNaturalService {
     persona.estado = persona.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     persona.updatedAt = new Date();
     persona._user_update = idUsuario;
-    persona.usuario_actualizador = { id: idUsuario } as Usuario;
+    persona._user_update_relacion = { id: idUsuario } as Usuario;
 
     if (persona.estado === 'INACTIVO') {
       persona.deletedAt = new Date();
       persona._user_delete = idUsuario;
-      persona.usuario_eliminador = { id: idUsuario } as Usuario;
+      persona._user_delete_relacion = { id: idUsuario } as Usuario;
     } else {
       persona.deletedAt = null;
       persona._user_delete = null;
-      persona.usuario_eliminador = null;
+      persona._user_delete_relacion = null;
     }
 
     try {

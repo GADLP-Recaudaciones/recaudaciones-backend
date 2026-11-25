@@ -24,8 +24,15 @@ export function mapearCalendario(calendario: Calendario): CalendarioResponse {
     dia_habil: calendario.dia_habil,
     descripcion: calendario.descripcion,
     estado: calendario.estado,
-    responsable_creacion: calendario.usuario_creador?.username ?? null,
-    responsable_actualizacion:
-      calendario.usuario_actualizador?.username ?? null,
+
+    _created_at: calendario.createdAt,
+    _updated_at: calendario.updatedAt,
+    _deleted_at: calendario.deletedAt,
+
+    _user_created: calendario._user_created_relacion?.username ?? null,
+
+    _user_update: calendario._user_update_relacion?.username ?? null,
+
+    _user_delete: calendario._user_delete_relacion?.username ?? null,
   };
 }
