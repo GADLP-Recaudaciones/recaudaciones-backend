@@ -145,9 +145,9 @@ export class PersonaNatural {
   @Column({
     type: 'timestamptz',
     name: '_updated_at',
-    default: () => 'CURRENT_TIMESTAMP',
+    nullable: true,
   })
-  updatedAt!: Date;
+  updatedAt!: Date | null;
 
   /*
    * Fecha y hora de eliminación lógica del registro.
