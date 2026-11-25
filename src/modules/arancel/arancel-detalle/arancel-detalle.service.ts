@@ -154,6 +154,7 @@ export class ArancelDetalleService {
       sortOrder = 'DESC',
       search,
       status,
+      grupo,
     } = query;
 
     const camposOrdenamiento: Record<string, keyof ArancelDetalle> = {
@@ -170,6 +171,7 @@ export class ArancelDetalleService {
         'El campo de ordenamiento solicitado no es válido',
       );
     }
+
     const estado =
       status && status !== 'TODOS' ? status : !status ? 'ACTIVO' : undefined;
 
@@ -187,6 +189,10 @@ export class ArancelDetalleService {
 
     if (estado) {
       filtroBase.estado = estado;
+    }
+
+    if (grupo) {
+      filtroBase.grupo = grupo;
     }
 
     if (search?.trim()) {
@@ -441,7 +447,6 @@ export class ArancelDetalleService {
       );
     }
   }
-
   async findById(id: string): Promise<ArancelDetalleIdResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
@@ -453,6 +458,7 @@ export class ArancelDetalleService {
         requisitos: {
           requisito: true,
         },
+        tarifas: true,
       },
       order: {
         requisitos: {
@@ -494,6 +500,24 @@ export class ArancelDetalleService {
           codigo: item.requisito.codigo,
           descripcion: item.requisito.descripcion,
           orden: item.orden,
+        })),
+
+      tarifas: (detalle.tarifas ?? [])
+        .filter((t) => t._deleted_at === null)
+        .sort((a, b) => {
+          // Ordena por vigente_desde descendente (la mas reciente primero).
+          // Si prefieres ascendente, invierte la resta.
+          return (
+            new Date(b.vigente_desde).getTime() -
+            new Date(a.vigente_desde).getTime()
+          );
+        })
+        .map((t) => ({
+          id: t.id,
+          vigente_desde: t.vigente_desde,
+          vigente_hasta: t.vigente_hasta,
+          monto: t.monto,
+          estado: t.estado,
         })),
     };
   }

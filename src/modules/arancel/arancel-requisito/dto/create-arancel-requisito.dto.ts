@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsUUID, Max, Min } from 'class-validator';
+import { IsNotEmpty, IsUUID } from 'class-validator';
 
 export class CreateArancelRequisitoDto {
   @ApiProperty({
@@ -17,16 +17,4 @@ export class CreateArancelRequisitoDto {
   @IsNotEmpty()
   @IsUUID('4')
   requisito_id!: string;
-
-  @ApiProperty({
-    description: 'Orden de presentación del requisito.',
-    example: 1,
-    minimum: 1,
-    maximum: 32767,
-  })
-  @IsNotEmpty()
-  @IsInt()
-  @Min(1)
-  @Max(32767)
-  orden!: number;
 }

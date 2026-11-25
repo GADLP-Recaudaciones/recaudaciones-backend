@@ -40,6 +40,18 @@ export function mapearArancelCompleto(
             monto: tarifa.monto,
             estado: tarifa.estado,
           })),
+
+      requisitos: (detalle.requisitos ?? [])
+        .filter((item) => item._deleted_at === null)
+        .sort((a, b) => a.orden - b.orden)
+        .map((item) => ({
+          id: item.id,
+          requisito_id: item.requisito_id,
+          nombre: item.requisito.nombre,
+          descripcion: item.requisito.descripcion,
+          orden: item.orden,
+          estado: item.estado,
+        })),
     })),
   };
 }

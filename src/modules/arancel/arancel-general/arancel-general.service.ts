@@ -245,6 +245,9 @@ export class ArancelGeneralService {
               tipo_arancel: true,
             },
             tarifas: true,
+            requisitos: {
+              requisito: true,
+            },
           },
         },
       });
