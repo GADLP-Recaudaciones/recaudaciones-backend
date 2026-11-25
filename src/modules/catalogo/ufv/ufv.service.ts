@@ -91,7 +91,7 @@ export class UfvService {
     // Prepara la entidad asociando los datos del usuario creador.
     const ufv = this.ufvRepository.create({
       ...dto,
-      usuario_creador: { id: idUsuario },
+      _user_created_relacion: { id: idUsuario },
     });
 
     try {
@@ -149,7 +149,7 @@ export class UfvService {
     const ufv = this.ufvRepository.create({
       fecha,
       valor,
-      usuario_creador: { id: userId },
+      _user_created_relacion: { id: userId },
     });
 
     try {
@@ -257,8 +257,8 @@ export class UfvService {
       const [registros, total] = await this.ufvRepository.findAndCount({
         where,
         relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder,
@@ -308,7 +308,7 @@ export class UfvService {
   async buscarPorId(id: string): Promise<UfvResponse> {
     const ufv = await this.ufvRepository.findOne({
       where: { id },
-      relations: { usuario_creador: true, usuario_actualizador: true },
+      relations: { _user_created_relacion: true, _user_update_relacion: true },
     });
 
     if (!ufv) {
@@ -337,7 +337,7 @@ export class UfvService {
   async buscarPorFecha(fecha: string): Promise<UfvResponse> {
     const ufv = await this.ufvRepository.findOne({
       where: { fecha, estado: 'ACTIVO', deletedAt: IsNull() },
-      relations: { usuario_creador: true, usuario_actualizador: true },
+      relations: { _user_created_relacion: true, _user_update_relacion: true },
     });
     if (!ufv) {
       throw new NotFoundException('No existe una UFV activa para esa fecha');

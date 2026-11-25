@@ -26,8 +26,15 @@ export function mapearRespuesta(requisito: Requisito): RequisitoResponse {
     nombre: requisito.nombre,
     descripcion: requisito.descripcion,
     estado: requisito.estado,
-    responsable_creacion: requisito.usuario_creador?.username ?? null,
-    responsable_actualizacion: requisito.usuario_actualizador?.username ?? null,
-    responsable_eliminacion: requisito.usuario_eliminador?.username ?? null,
+
+    _created_at: requisito.createdAt,
+    _updated_at: requisito.updatedAt,
+    _deleted_at: requisito.deletedAt,
+
+    _user_created: requisito._user_created_relacion?.username ?? null,
+
+    _user_update: requisito._user_update_relacion?.username ?? null,
+
+    _user_delete: requisito._user_delete_relacion?.username ?? null,
   };
 }
