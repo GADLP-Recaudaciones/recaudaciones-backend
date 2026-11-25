@@ -1,4 +1,13 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Unique } from 'typeorm';
+
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  Unique,
+} from 'typeorm';
+
 import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
 import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
@@ -8,8 +17,18 @@ import { TipoTramite } from '../../tipo-tramite/entities/tipo-tramite.entity';
 @Entity({ schema: 'tramite', name: 'tramite' })
 @Unique('uq_tramite_nro_tramite', ['nro_tramite'])
 export class Tramite {
+
+  // ==========================================
+  // 1. PRIMARY KEY
+  // ==========================================
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+
+  // ==========================================
+  // 2. FOREIGN KEYS Y RELACIONES
+  // ==========================================
 
   @Column({ type: 'uuid', name: 'tipo_tramite_id' })
   tipo_tramite_id!: string;
@@ -18,11 +37,6 @@ export class Tramite {
   @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
   tipo_tramite!: TipoTramite;
 
-  @Column({ type: 'date', name: 'fecha_ingreso', default: () => 'CURRENT_DATE' })
-  fecha_ingreso!: string;
-
-  @Column({ type: 'varchar', length: 30, name: 'nro_tramite' })
-  nro_tramite!: string;
 
   @Column({ type: 'uuid', name: 'persona_natural_id', nullable: true })
   persona_natural_id!: string | null;
@@ -31,12 +45,24 @@ export class Tramite {
   @JoinColumn({ name: 'persona_natural_id', referencedColumnName: 'id' })
   persona_natural!: PersonaNatural | null;
 
+
   @Column({ type: 'uuid', name: 'persona_juridica_id', nullable: true })
   persona_juridica_id!: string | null;
 
   @ManyToOne(() => PersonaJuridica, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'persona_juridica_id', referencedColumnName: 'id' })
   persona_juridica!: PersonaJuridica | null;
+
+
+  // ==========================================
+  // 3. ATRIBUTOS
+  // ==========================================
+
+  @Column({ type: 'date', name: 'fecha_ingreso', default: () => 'CURRENT_DATE' })
+  fecha_ingreso!: string;
+
+  @Column({ type: 'varchar', length: 30, name: 'nro_tramite' })
+  nro_tramite!: string;
 
   @Column({ type: 'integer' })
   gestion!: number;
@@ -49,6 +75,11 @@ export class Tramite {
 
   @Column({ type: 'varchar', length: 20, default: 'ACTIVO' })
   estado!: string;
+
+
+  // ==========================================
+  // 4. AUDITORÍA
+  // ==========================================
 
   @Column({ type: 'timestamptz', name: '_created_at', default: () => 'now()' })
   created_at!: Date;
@@ -70,6 +101,7 @@ export class Tramite {
 
   // Propiedades declaradas solo para que los módulos VUT retirados del AppModule
   // sigan tipando mientras se eliminan sus controladores antiguos.
+
   declare arancel_det_id: string | null;
   declare solicitante_natural_id: string | null;
   declare solicitante_juridica_id: string | null;
