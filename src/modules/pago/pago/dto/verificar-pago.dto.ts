@@ -4,12 +4,12 @@ import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 export class VerificarPagoDto {
   @ApiProperty({
     description: 'Resultado de la verificación del pago.',
-    enum: ['CONFIRMADO', 'RECHAZADO'],
-    example: 'CONFIRMADO',
+    enum: ['PAGADO', 'RECHAZADO'],
+    example: 'PAGADO',
   })
   @IsString({ message: 'El estado del pago debe ser texto.' })
-  @IsIn(['CONFIRMADO', 'RECHAZADO'], {
-    message: 'El estado solo puede ser CONFIRMADO o RECHAZADO.',
+  @IsIn(['PAGADO', 'RECHAZADO'], {
+    message: 'El estado solo puede ser PAGADO o RECHAZADO.',
   })
   estado_pago!: string;
 

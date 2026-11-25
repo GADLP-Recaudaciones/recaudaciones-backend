@@ -34,6 +34,7 @@ import { TramiteService } from './tramite.service';
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
 import { QueryTramiteDto } from './dto/query-tramite.dto';
+import { ActualizarProgresoTramiteDto } from './dto/actualizar-progreso-tramite.dto';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
 @ApiTags('Tramite / Trámites')
@@ -49,9 +50,9 @@ export class TramiteController {
    */
   @Post()
   @ApiOperation({
-    summary: 'Registrar trámite',
+    summary: 'Iniciar atención VUT',
     description:
-      'Registra un nuevo trámite y genera automáticamente su número correlativo.',
+      'Registra en una transacción el trámite principal con su número correlativo y el ingreso VUT asociado al servicio arancelario seleccionado.',
   })
   @ApiResponse({
     status: 201,
@@ -136,6 +137,20 @@ export class TramiteController {
     return this.tramiteService.buscarPorId(id);
   }
 
+  @Get(':id/atencion')
+  @ApiOperation({
+    summary: 'Consultar expediente de atención VUT',
+    description:
+      'Obtiene el ingreso VUT y los requisitos configurados para el servicio del expediente.',
+  })
+  @ApiParam({ name: 'id', description: 'Identificador UUID del trámite.' })
+  @ApiOkResponse({
+    description: 'Detalle del expediente VUT obtenido correctamente.',
+  })
+  obtenerAtencionVut(@Param('id') id: string) {
+    return this.tramiteService.obtenerAtencionVut(id);
+  }
+
   /**
    * GET /numero/:nroTramite
    * Obtiene el tramite a traves del número de tramite
@@ -210,6 +225,20 @@ export class TramiteController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.tramiteService.actualizar(id, dto, userId);
+  }
+
+  @Patch(':id/progreso')
+  @ApiOperation({ summary: 'Avanzar el trámite dentro del wizard VUT.' })
+  actualizarProgreso(
+    @Param('id') id: string,
+    @Body() dto: ActualizarProgresoTramiteDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.tramiteService.actualizarProgreso(
+      id,
+      dto.estado_tramite,
+      userId,
+    );
   }
 
   /**

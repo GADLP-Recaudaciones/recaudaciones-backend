@@ -37,6 +37,16 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 @Injectable()
 export class TransmisionService {
   private readonly logger = new Logger(TransmisionService.name);
+  private readonly pasosAtencion = [
+    'SOLICITUD',
+    'BIEN',
+    'PARTICIPANTES',
+    'DOCUMENTOS',
+    'VALORACION',
+    'PAGO',
+    'CONTROL',
+    'ENTREGA',
+  ];
 
   constructor(
     @InjectRepository(Transmision)
@@ -153,7 +163,6 @@ export class TransmisionService {
     const {
       page = 1,
       limit = 10,
-      search,
       tramite_id,
       subtipo_tramite_id,
       estado_transmision,
@@ -234,9 +243,7 @@ export class TransmisionService {
     });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró la transmisión solicitada.',
-      );
+      throw new NotFoundException('No se encontró la transmisión solicitada.');
     }
 
     return mapearRespuesta(entidad);
@@ -250,9 +257,7 @@ export class TransmisionService {
     const entidad = await this.transmisionRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró la transmisión solicitada.',
-      );
+      throw new NotFoundException('No se encontró la transmisión solicitada.');
     }
 
     if (entidad.estado !== 'ACTIVO') {
@@ -313,6 +318,40 @@ export class TransmisionService {
     }
   }
 
+  async actualizarProgreso(
+    id: string,
+    pasoActual: string,
+    idUsuario: string,
+  ): Promise<TransmisionResponse> {
+    const entidad = await this.transmisionRepository.findOne({
+      where: { id, estado: 'ACTIVO' },
+    });
+    if (!entidad) {
+      throw new NotFoundException('No se encontró la transmisión activa.');
+    }
+
+    const pasoDestino = this.pasosAtencion.indexOf(pasoActual);
+    const pasoGuardado = this.pasosAtencion.indexOf(
+      entidad.paso_actual || 'SOLICITUD',
+    );
+    if (pasoDestino < 0) {
+      throw new BadRequestException(
+        'El paso de atención tributaria no es válido.',
+      );
+    }
+    if (Math.abs(pasoDestino - pasoGuardado) > 1) {
+      throw new BadRequestException(
+        'Navegue los pasos de la atención en orden, uno por uno.',
+      );
+    }
+
+    entidad.paso_actual = pasoActual;
+    entidad._user_update = idUsuario;
+    entidad.usuario_actualizador = { id: idUsuario } as Usuario;
+    await this.transmisionRepository.save(entidad);
+    return this.buscarPorId(id);
+  }
+
   async cambiarEstado(
     id: string,
     idUsuario: string,
@@ -320,9 +359,7 @@ export class TransmisionService {
     const entidad = await this.transmisionRepository.findOne({ where: { id } });
 
     if (!entidad) {
-      throw new NotFoundException(
-        'No se encontró la transmisión solicitada.',
-      );
+      throw new NotFoundException('No se encontró la transmisión solicitada.');
     }
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';

@@ -101,9 +101,9 @@ export class AplicacionPagoService {
           );
         }
 
-        if (pago.estado_pago !== 'CONFIRMADO') {
+        if (pago.estado !== 'PAGADO') {
           throw new ConflictException(
-            'Solo se pueden aplicar pagos confirmados.',
+            'Solo se pueden aplicar pagos con estado PAGADO.',
           );
         }
 

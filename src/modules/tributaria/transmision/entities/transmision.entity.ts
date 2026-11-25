@@ -71,28 +71,67 @@ export class Transmision {
   fecha_liquidacion!: string | null;
 
   /** Superficie de transmisión. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'superficie_trans', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'superficie_trans',
+    nullable: true,
+  })
   superficie_trans!: string | null;
 
   /** Base imponible documental. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'base_imponible_doc', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'base_imponible_doc',
+    nullable: true,
+  })
   base_imponible_doc!: string | null;
 
   /** Base imponible declarada. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'base_imponible_dec', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'base_imponible_dec',
+    nullable: true,
+  })
   base_imponible_dec!: string | null;
 
   /** UFV actual. */
-  @Column({ type: 'numeric', precision: 12, scale: 6, name: 'ufv_actual', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 6,
+    name: 'ufv_actual',
+    nullable: true,
+  })
   ufv_actual!: string | null;
 
   /** UFV del hecho generador. */
-  @Column({ type: 'numeric', precision: 12, scale: 6, name: 'ufv_hecho_generador', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 6,
+    name: 'ufv_hecho_generador',
+    nullable: true,
+  })
   ufv_hecho_generador!: string | null;
 
   /** Estado funcional de la transmisión. */
   @Column({ type: 'varchar', length: 30, name: 'estado_transmision' })
   estado_transmision!: string;
+
+  /** Último paso completado del wizard de atención tributaria. */
+  @Column({
+    type: 'varchar',
+    length: 30,
+    name: 'paso_actual',
+    default: 'SOLICITUD',
+  })
+  paso_actual!: string;
 
   /** Observaciones adicionales. */
   @Column({ type: 'text', nullable: true })

@@ -11,7 +11,7 @@ export function mapearRespuesta(pago: Pago): PagoResponse {
     cuenta_destino_id: pago.cuenta_destino_id,
     nro_comprobante: pago.nro_comprobante,
     nro_transaccion: pago.nro_transaccion,
-    estado_pago: pago.estado_pago,
+    estado_pago: pago.estado,
     verificado_por_id: pago.verificado_por_id,
     fecha_verificacion: pago.fecha_verificacion,
     referencia_sigep: pago.referencia_sigep,

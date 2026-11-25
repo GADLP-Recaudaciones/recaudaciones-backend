@@ -43,6 +43,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         ('Sesiones', 'SESIONES', 'Sesiones de usuarios.', '/seguridad/sesiones'),
         ('Unidades organizacionales', 'UNIDADES_ORGANIZACIONALES', 'Estructura institucional.', '/seguridad/unidades-organizacionales'),
         ('Catálogos', 'CATALOGOS', 'Catálogos institucionales.', '/catalogo'),
+        ('Trámites', 'TRAMITES', 'Atención, seguimiento y pagos de expedientes.', '/tramites'),
         ('Aranceles', 'ARANCELES', 'Administración de aranceles.', '/arancel')
       ) AS m(nombre, codigo, descripcion, ruta)
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL) actor
@@ -89,7 +90,12 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         ('ARANCEL_GENERAL_VER', 'Consultar aranceles generales.'), ('ARANCEL_GENERAL_GESTIONAR', 'Gestionar aranceles generales.'),
         ('ARANCEL_DETALLE_VER', 'Consultar detalles de arancel.'), ('ARANCEL_DETALLE_GESTIONAR', 'Gestionar detalles de arancel.'),
         ('ARANCEL_TARIFA_VER', 'Consultar tarifas.'), ('ARANCEL_TARIFA_GESTIONAR', 'Gestionar tarifas.'),
-        ('ARANCEL_REQUISITO_VER', 'Consultar requisitos de arancel.'), ('ARANCEL_REQUISITO_GESTIONAR', 'Gestionar requisitos de arancel.')
+        ('ARANCEL_REQUISITO_VER', 'Consultar requisitos de arancel.'), ('ARANCEL_REQUISITO_GESTIONAR', 'Gestionar requisitos de arancel.'),
+        ('TRAMITE_VER', 'Consultar expedientes de trámite.'), ('TRAMITE_CREAR', 'Registrar expedientes de trámite.'),
+        ('TRAMITE_EDITAR', 'Editar expedientes de trámite.'), ('TRAMITE_ESTADO', 'Cambiar estado de expedientes de trámite.'),
+        ('TIPO_TRAMITE_VER', 'Consultar tipos de trámite.'), ('TIPO_TRAMITE_CREAR', 'Registrar tipos de trámite.'),
+        ('PAGO_VER', 'Consultar pagos de trámites.'),
+        ('PAGO_GESTIONAR', 'Registrar y gestionar pagos de trámites.')
       ) AS p(codigo, descripcion)
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL) actor
       ON CONFLICT (codigo) DO UPDATE SET

@@ -29,6 +29,7 @@ import {
 } from './interface/transmision-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { ActualizarPasoTransmisionDto } from './dto/actualizar-paso-transmision.dto';
 
 @ApiTags('Tributaria / Transmisión')
 @ApiBearerAuth('JWT')
@@ -146,6 +147,20 @@ export class TransmisionController {
     @IdUsuarioAutenticado() idUsuario: string,
   ): Promise<TransmisionMessageResponse> {
     return this.transmisionService.actualizar(id, dto, idUsuario);
+  }
+
+  @Patch(':id/progreso')
+  @ApiOperation({ summary: 'Guardar el paso actual de la atención tributaria' })
+  async actualizarProgreso(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarPasoTransmisionDto,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ): Promise<TransmisionResponse> {
+    return this.transmisionService.actualizarProgreso(
+      id,
+      dto.paso_actual,
+      idUsuario,
+    );
   }
 
   /*

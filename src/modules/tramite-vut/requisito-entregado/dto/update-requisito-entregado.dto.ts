@@ -1,18 +1,21 @@
-import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
-import { CreateRequisitoEntregadoDto } from './create-requisito-entregado.dto';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
-export class UpdateRequisitoEntregadoDto extends PartialType(
-  OmitType(CreateRequisitoEntregadoDto, [
-    'tramite_id',
-    'arancel_requisito_id',
-  ] as const),
-) {
-  @ApiPropertyOptional({
-    description: 'Indica si el requisito fue entregado.',
-    example: true,
-  })
-  @IsBoolean()
+export const ESTADOS_REVISION_REQUISITO = [
+  'PENDIENTE',
+  'OBSERVADO',
+  'VERIFICADO',
+] as const;
+
+export class UpdateRequisitoEntregadoDto {
+  @ApiPropertyOptional({ enum: ESTADOS_REVISION_REQUISITO })
   @IsOptional()
-  entregado?: boolean;
+  @IsIn(ESTADOS_REVISION_REQUISITO)
+  estado_revision?: (typeof ESTADOS_REVISION_REQUISITO)[number];
+
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  observacion?: string | null;
 }

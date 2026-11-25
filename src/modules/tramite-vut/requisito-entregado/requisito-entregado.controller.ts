@@ -5,96 +5,38 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
-  Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-
-import { RequisitoEntregadoService } from './requisito-entregado.service';
-import { CreateRequisitoEntregadoDto } from './dto/create-requisito-entregado.dto';
-import { UpdateRequisitoEntregadoDto } from './dto/update-requisito-entregado.dto';
-import { QueryRequisitoEntregadoDto } from './dto/query-requisito-entregado.dto';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { RequisitoEntregadoService } from './requisito-entregado.service';
+import { UpdateRequisitoEntregadoDto } from './dto/update-requisito-entregado.dto';
 
-@ApiTags('Tramite-VUT / Requisitos entregados')
+@ApiTags('Trámite VUT / Requisitos entregados')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('requisitos-entregados')
 export class RequisitoEntregadoController {
-  constructor(
-    private readonly requisitoEntregadoService: RequisitoEntregadoService,
-  ) {}
+  constructor(private readonly service: RequisitoEntregadoService) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Registrar un requisito para un trámite' })
-  @ApiResponse({
-    status: 201,
-    description: 'Requisito registrado correctamente.',
-  })
-  @ApiResponse({
-    status: 409,
-    description: 'El requisito ya está registrado para el trámite.',
-  })
-  crear(
-    @Body() dto: CreateRequisitoEntregadoDto,
-    @IdUsuarioAutenticado() userId: string,
-  ) {
-    return this.requisitoEntregadoService.crear(dto, userId);
-  }
-
-  @Get()
+  @Get('ingreso/:ingresoId')
   @ApiOperation({
-    summary: 'Listar requisitos entregados',
-    description:
-      'Permite filtrar, ordenar y paginar los requisitos registrados.',
+    summary: 'Listar requisitos de un ingreso VUT con su revisión y adjuntos.',
   })
-  listar(@Query() query: QueryRequisitoEntregadoDto) {
-    return this.requisitoEntregadoService.listar(query);
-  }
-
-  @Get('tramite/:tramiteId')
-  @ApiOperation({
-    summary: 'Listar requisitos de un trámite',
-  })
-  listarPorTramite(@Param('tramiteId', ParseUUIDPipe) tramiteId: string) {
-    return this.requisitoEntregadoService.listarPorTramite(tramiteId);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Buscar requisito entregado por ID' })
-  buscarPorId(@Param('id', ParseUUIDPipe) id: string) {
-    return this.requisitoEntregadoService.buscarPorId(id);
+  listarPorIngreso(@Param('ingresoId', ParseUUIDPipe) ingresoId: string) {
+    return this.service.listarPorIngreso(ingresoId);
   }
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Actualizar un requisito entregado',
-    description:
-      'Permite actualizar la observación y el estado de entrega del requisito.',
+    summary: 'Actualizar estado de revisión u observación del requisito.',
   })
   actualizar(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRequisitoEntregadoDto,
     @IdUsuarioAutenticado() userId: string,
   ) {
-    return this.requisitoEntregadoService.actualizar(id, dto, userId);
-  }
-
-  @Patch(':id/estado')
-  @ApiOperation({
-    summary: 'Cambiar estado del requisito entregado',
-  })
-  cambiarEstado(
-    @Param('id', ParseUUIDPipe) id: string,
-    @IdUsuarioAutenticado() userId: string,
-  ) {
-    return this.requisitoEntregadoService.cambiarEstado(id, userId);
+    return this.service.actualizar(id, dto, userId);
   }
 }

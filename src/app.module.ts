@@ -30,18 +30,12 @@ import { TipoArancelModule } from './modules/arancel/tipo-arancel/tipo-arancel.m
 import { ArancelGeneralModule } from './modules/arancel/arancel-general/arancel-general.module';
 import { ArancelDetalleModule } from './modules/arancel/arancel-detalle/arancel-detalle.module';
 import { UnidadEjecutoraModule } from './modules/arancel/unidad-ejecutora/unidad-ejecutora.module';
-import { EntregaTramiteModule } from './modules/tramite-vut/entrega-tramite/entrega-tramite.module';
-import { CotizacionDetalleModule } from './modules/tramite-vut/cotizacion-detalle/cotizacion-detalle.module';
-import { LiquidicacionDetalleModule } from './modules/tramite-vut/liquidicacion-detalle/liquidicacion-detalle.module';
-import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
 import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
-import { LiquidacionModule } from './modules/tramite-vut/liquidacion/liquidacion.module';
-import { CotizacionModule } from './modules/tramite-vut/cotizacion/cotizacion.module';
-import { DerivacionModule } from './modules/tramite-vut/derivacion/derivacion.module';
 import { PagoModule } from './modules/pago/pago/pago.module';
-import { AplicacionPagoModule } from './modules/pago/aplicacion-pago/aplicacion-pago.module';
-import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
+import { TramiteVutSchemaModule } from './modules/tramite-vut/tramite-vut-schema.module';
+import { TipoTramiteModule } from './modules/tramite/tipo-tramite/tipo-tramite.module';
+import { TramiteModule } from './modules/tramite/tramite/tramite.module';
 import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizacional/unidad-organizacional.module';
 import { TipoTramiteTributarioModule } from './modules/tributaria/tipo-tramite-tributario/tipo-tramite-tributario.module';
 import { SubtipoTramiteModule } from './modules/tributaria/subtipo-tramite/subtipo-tramite.module';
@@ -54,6 +48,9 @@ import { SujetoTransmisionModule } from './modules/tributaria/sujeto-transmision
 import { RequisitoTransmisionModule } from './modules/tributaria/requisito-transmision/requisito-transmision.module';
 import { CalculoTributarioModule } from './modules/tributaria/calculo-tributario/calculo-tributario.module';
 import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto/tributario-adjunto.module';
+import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
+import { AtencionLiquidacionModule } from './modules/tramite-vut/liquidacion/atencion-liquidacion.module';
+import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -93,17 +90,14 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
     ArancelGeneralModule,
     ArancelDetalleModule,
     UnidadEjecutoraModule,
-    EntregaTramiteModule,
-    CotizacionDetalleModule,
-    LiquidacionModule,
-    CotizacionModule,
-    DerivacionModule,
-    LiquidicacionDetalleModule,
+    TipoTramiteModule,
+    TramiteModule,
+    TramiteVutSchemaModule,
     RequisitoEntregadoModule,
+    AtencionLiquidacionModule,
+    TramiteVutAdjuntosModule,
     SesionModule,
     PagoModule,
-    AplicacionPagoModule,
-    TramiteVutAdjuntosModule,
     UnidadOrganizacionalModule,
     TipoTramiteTributarioModule,
     SubtipoTramiteModule,

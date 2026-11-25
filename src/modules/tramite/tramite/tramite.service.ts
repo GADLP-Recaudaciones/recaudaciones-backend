@@ -1,578 +1,364 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
-  InternalServerErrorException,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
-
 import { InjectRepository } from '@nestjs/typeorm';
-
-import {
-  And,
-  DataSource,
-  FindOperator,
-  FindOptionsWhere,
-  ILike,
-  IsNull,
-  LessThan,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  Repository,
-} from 'typeorm';
-
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { Tramite } from './entities/tramite.entity';
-
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
 import { QueryTramiteDto } from './dto/query-tramite.dto';
-
-import { TramiteResponse } from './interface/tramite-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
-
+import { TramiteResponse } from './interface/tramite-response.interface';
 import { mapearRespuesta } from './util/map-response-tramite.util';
-import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
-import { validarSolicitante } from './util/validacion-solicitante-tramite.util';
-
-import { ArancelDetalleService } from 'src/modules/arancel/arancel-detalle/arancel-detalle.service';
+import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities/ingreso-tramite.entity';
+import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
+import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
+import { RequisitoEntregado } from 'src/modules/tramite-vut/requisito-entregado/entities/requisito-entregado.entity';
+import { TramiteAdjunto } from 'src/modules/tramite-vut/tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
+import { EstadoProgresoTramite } from './dto/actualizar-progreso-tramite.dto';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 @Injectable()
 export class TramiteService {
-  private readonly logger = new Logger(TramiteService.name);
-
-  private readonly maxIntentos = 3;
-
   constructor(
-    @InjectRepository(Tramite)
-    private readonly tramiteRepository: Repository<Tramite>,
-
-    private readonly arancelDetalleService: ArancelDetalleService,
-
+    @InjectRepository(Tramite) private readonly repository: Repository<Tramite>,
+    @InjectRepository(ArancelDetalle)
+    private readonly arancelDetalleRepository: Repository<ArancelDetalle>,
+    @InjectRepository(IngresoTramite)
+    private readonly ingresoRepository: Repository<IngresoTramite>,
+    @InjectRepository(RequisitoEntregado)
+    private readonly requisitoEntregadoRepository: Repository<RequisitoEntregado>,
+    @InjectRepository(Pago)
+    private readonly pagoRepository: Repository<Pago>,
     private readonly dataSource: DataSource,
   ) {}
 
   async crear(
     dto: CreateTramiteDto,
-    idUsuario: string,
+    usuarioId: string,
   ): Promise<TramiteResponse> {
-    validarSolicitante(dto);
-
+    if (Boolean(dto.persona_natural_id) === Boolean(dto.persona_juridica_id)) {
+      throw new BadRequestException(
+        'Seleccione una persona natural o jurídica.',
+      );
+    }
+    const arancel = await this.arancelDetalleRepository.findOne({
+      where: { id: dto.arancel_detalle_id, estado: 'ACTIVO' },
+    });
+    if (!arancel)
+      throw new BadRequestException(
+        'El servicio seleccionado no existe o está inactivo.',
+      );
     const gestion = new Date().getFullYear();
-
-    for (let intento = 1; intento <= this.maxIntentos; intento++) {
-      try {
-        const tramite = await this.dataSource.transaction(
-          'READ COMMITTED',
-          async (manager) => {
-            const repository = manager.getRepository(Tramite);
-
-            await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
-              73521,
-              gestion,
-            ]);
-
-            if (dto.arancel_det_id) {
-              await this.arancelDetalleService.validarArancelTipo(
-                dto.arancel_det_id,
-                dto.tipo_tramite_id,
-              );
-            }
-
-            const ultimoTramite = await repository.findOne({
-              where: { gestion },
-              order: { correlativo: 'DESC' },
-              select: {
-                id: true,
-                correlativo: true,
-              },
-            });
-
-            const correlativo = (ultimoTramite?.correlativo ?? 0) + 1;
-
-            const nroTramite = `${gestion}-${String(correlativo).padStart(6, '0')}`;
-
-            const nuevoTramite = repository.create({
-              ...dto,
-              gestion,
-              correlativo,
-              nro_tramite: nroTramite,
-              estado_tramite: 'REGISTRADO',
-              fecha_ingreso: new Date(),
+    const registro = await this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
+        73521,
+        gestion,
+      ]);
+      const repo = manager.getRepository(Tramite);
+      const ingresoRepo = manager.getRepository(IngresoTramite);
+      const requisitoRepo = manager.getRepository(RequisitoEntregado);
+      const reglasRepo = manager.getRepository(ArancelRequisito);
+      const total = await repo.count({ where: { gestion } });
+      const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
+      const nuevo = repo.create({
+        ...dto,
+        gestion,
+        nro_tramite: nroTramite,
+        fecha_ingreso:
+          dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10),
+        estado_tramite: dto.estado_tramite ?? 'REGISTRADO',
+        estado: 'ACTIVO',
+        observaciones: dto.observaciones ?? null,
+        persona_natural_id: dto.persona_natural_id ?? null,
+        persona_juridica_id: dto.persona_juridica_id ?? null,
+        user_created: usuarioId,
+      });
+      const tramite = await repo.save(nuevo);
+      const ingreso = ingresoRepo.create({
+        tramite_id: tramite.id,
+        arancel_detalle_id: dto.arancel_detalle_id,
+        fecha: dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10),
+        observacion: dto.observaciones ?? null,
+        estado: 'ACTIVO',
+        user_created: usuarioId,
+      });
+      const ingresoGuardado = await ingresoRepo.save(ingreso);
+      const reglasRequisito = await reglasRepo.find({
+        where: {
+          arancel_detalle_id: dto.arancel_detalle_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+        order: { orden: 'ASC' },
+      });
+      if (reglasRequisito.length) {
+        await requisitoRepo.save(
+          reglasRequisito.map((regla) =>
+            requisitoRepo.create({
+              ingreso_tramite_id: ingresoGuardado.id,
+              arancel_requisito_id: regla.id,
+              estado_revision: 'PENDIENTE',
+              observacion: null,
               estado: 'ACTIVO',
-              arancel_det_id: dto.arancel_det_id ?? null,
-              usuario_creador_id: idUsuario,
-            });
-
-            return repository.save(nuevoTramite);
-          },
-        );
-
-        const resultado = await this.tramiteRepository.findOne({
-          where: { id: tramite.id },
-          relations: {
-            usuario_creador: true,
-            usuario_actualizador: true,
-          },
-        });
-
-        if (!resultado) {
-          throw new InternalServerErrorException(
-            'No se pudo recuperar el trámite registrado',
-          );
-        }
-
-        return mapearRespuesta(resultado);
-      } catch (error) {
-        if (esErrorDuplicado(error)) {
-          throw new ConflictException(
-            'Ya existe un trámite con los datos generados',
-          );
-        }
-
-        this.logger.error(
-          `Error al crear trámite: ${(error as Error).message}`,
-          (error as Error).stack,
-        );
-
-        throw new InternalServerErrorException(
-          'Ocurrió un error al registrar el trámite',
+              user_created: usuarioId,
+            }),
+          ),
         );
       }
-    }
-
-    throw new ConflictException(
-      'No se pudo generar el número de trámite. Intente nuevamente',
-    );
+      return { tramiteId: tramite.id, ingresoId: ingresoGuardado.id };
+    });
+    return {
+      ...(await this.buscarPorId(registro.tramiteId)),
+      ingreso_tramite_id: registro.ingresoId,
+    };
   }
-
-  // LISTAR TRÁMITES
 
   async listar(
     query: QueryTramiteDto,
   ): Promise<PaginatedResponse<TramiteResponse>> {
-    try {
-      const {
-        page = 1,
-        limit = 10,
-        sortBy = 'createdAt',
-        sortOrder = 'DESC',
-        search,
-        startDate,
-        endDate,
-        status = 'ACTIVO',
-        gestion,
-        tipo_tramite_id,
-        estado_tramite,
-        solicitante_natural_id,
-        solicitante_juridica_id,
-      } = query;
-
-      const pagina = Math.max(1, Number(page) || 1);
-      const limite = Math.max(1, Number(limit) || 10);
-      const skip = (pagina - 1) * limite;
-
-      const columnasPermitidas: Record<string, keyof Tramite> = {
-        nro_tramite: 'nro_tramite',
-        gestion: 'gestion',
-        correlativo: 'correlativo',
-        nombre_solicitante: 'nombre_solicitante',
-        fecha_ingreso: 'fecha_ingreso',
-        estado: 'estado',
-        estado_tramite: 'estado_tramite',
-        createdAt: 'createdAt',
-      };
-
-      const columnaOrden = columnasPermitidas[sortBy] ?? 'createdAt';
-
-      const orden: 'ASC' | 'DESC' =
-        sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-
-      const filtros: FindOptionsWhere<Tramite> = {};
-
-      if (status !== 'TODOS') {
-        filtros.estado = status;
-      }
-
-      if (gestion) {
-        filtros.gestion = Number(gestion);
-      }
-
-      if (tipo_tramite_id) {
-        filtros.tipo_tramite_id = tipo_tramite_id;
-      }
-
-      if (estado_tramite) {
-        filtros.estado_tramite = estado_tramite;
-      }
-
-      if (solicitante_natural_id) {
-        filtros.solicitante_natural_id = solicitante_natural_id;
-      }
-
-      if (solicitante_juridica_id) {
-        filtros.solicitante_juridica_id = solicitante_juridica_id;
-      }
-
-      if (startDate || endDate) {
-        const condicionesFecha: FindOperator<Date>[] = [];
-
-        if (startDate) {
-          const fechaInicio = new Date(startDate);
-
-          if (Number.isNaN(fechaInicio.getTime())) {
-            throw new BadRequestException(
-              'La fecha inicial no tiene un formato válido',
-            );
-          }
-
-          condicionesFecha.push(MoreThanOrEqual(fechaInicio));
-        }
-
-        if (endDate) {
-          const fechaFin = new Date(endDate);
-
-          if (Number.isNaN(fechaFin.getTime())) {
-            throw new BadRequestException(
-              'La fecha final no tiene un formato válido',
-            );
-          }
-
-          if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
-            fechaFin.setUTCDate(fechaFin.getUTCDate() + 1);
-            condicionesFecha.push(LessThan(fechaFin));
-          } else {
-            condicionesFecha.push(LessThanOrEqual(fechaFin));
-          }
-        }
-
-        filtros.fecha_ingreso =
-          condicionesFecha.length === 2
-            ? And(condicionesFecha[0], condicionesFecha[1])
-            : condicionesFecha[0];
-      }
-
-      let where: FindOptionsWhere<Tramite> | FindOptionsWhere<Tramite>[] =
-        filtros;
-
-      if (search?.trim()) {
-        const termino = `%${search.trim()}%`;
-
-        where = [
-          { ...filtros, nro_tramite: ILike(termino) },
-          { ...filtros, nombre_solicitante: ILike(termino) },
-          { ...filtros, cod_ci: ILike(termino) },
-        ];
-      }
-
-      const [tramites, total] = await this.tramiteRepository.findAndCount({
-        where,
-        relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-        order: {
-          [columnaOrden]: orden,
-        },
-        skip,
-        take: limite,
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const builder = this.repository
+      .createQueryBuilder('tramite')
+      .leftJoinAndSelect('tramite.tipo_tramite', 'tipo_tramite')
+      .leftJoinAndSelect('tramite.persona_natural', 'persona_natural')
+      .leftJoinAndSelect('tramite.persona_juridica', 'persona_juridica')
+      .where('tramite._deleted_at IS NULL');
+    if (query.tipo_tramite_id)
+      builder.andWhere('tramite.tipo_tramite_id = :tipoId', {
+        tipoId: query.tipo_tramite_id,
       });
-
-      const totalPages = Math.ceil(total / limite);
-
-      return {
-        items: tramites.map(mapearRespuesta),
-        pagination: {
-          total,
-          page: pagina,
-          limit: limite,
-          totalPages,
-          hasNextPage: pagina < totalPages,
-          hasPreviousPage: pagina > 1,
-        },
-      };
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-
-      this.logger.error(
-        `Error al listar trámites: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error al obtener los trámites',
+    if (query.estado_tramite)
+      builder.andWhere('tramite.estado_tramite = :estadoTramite', {
+        estadoTramite: query.estado_tramite,
+      });
+    if (query.status && query.status !== 'TODOS')
+      builder.andWhere('tramite.estado = :estado', { estado: query.status });
+    if (query.startDate)
+      builder.andWhere('tramite.fecha_ingreso >= :desde', {
+        desde: query.startDate,
+      });
+    if (query.endDate)
+      builder.andWhere('tramite.fecha_ingreso <= :hasta', {
+        hasta: query.endDate,
+      });
+    if (query.search?.trim()) {
+      const term = `%${query.search.trim()}%`;
+      builder.andWhere(
+        '(tramite.nro_tramite ILIKE :term OR persona_natural.nombres ILIKE :term OR persona_juridica.razon_social ILIKE :term)',
+        { term },
       );
     }
+    const [rows, total] = await builder
+      .orderBy('tramite.fecha_ingreso', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+    return {
+      items: rows.map(mapearRespuesta),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
-
-  // BUSCAR POR ID
 
   async buscarPorId(id: string): Promise<TramiteResponse> {
-    try {
-      const tramite = await this.tramiteRepository.findOne({
-        where: { id },
-        relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-      });
-
-      if (!tramite) {
-        throw new NotFoundException('Trámite no encontrado');
-      }
-
-      return mapearRespuesta(tramite);
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-
-      this.logger.error(`Error al buscar trámite: ${(error as Error).message}`);
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error al buscar el trámite',
-      );
-    }
+    const tramite = await this.repository.findOne({
+      where: { id },
+      relations: {
+        tipo_tramite: true,
+        persona_natural: true,
+        persona_juridica: true,
+      },
+    });
+    if (!tramite || tramite.deleted_at)
+      throw new NotFoundException('Trámite no encontrado.');
+    return mapearRespuesta(tramite);
   }
 
-  // BUSCAR POR NÚMERO
+  async obtenerAtencionVut(id: string) {
+    const tramite = await this.buscarPorId(id);
+    const ingreso = await this.ingresoRepository.findOne({
+      where: { tramite_id: id, estado: 'ACTIVO' },
+      relations: { arancel_detalle: true },
+    });
+    if (!ingreso || ingreso.deleted_at)
+      throw new NotFoundException(
+        'No se encontró el ingreso VUT del expediente.',
+      );
+    const requisitos = await this.requisitoEntregadoRepository.find({
+      where: { ingreso_tramite_id: ingreso.id, estado: 'ACTIVO' },
+      relations: { arancel_requisito: { requisito: true }, adjuntos: true },
+      order: { created_at: 'ASC' },
+    });
+    return {
+      tramite,
+      ingreso_tramite_id: ingreso.id,
+      servicio: {
+        id: ingreso.arancel_detalle.id,
+        nro_arancel: ingreso.arancel_detalle.nro_arancel,
+        descripcion: ingreso.arancel_detalle.descripcion,
+        monto: ingreso.arancel_detalle.monto,
+        monto_variable: ingreso.arancel_detalle.monto_variable,
+      },
+      requisitos: requisitos
+        .filter(
+          (item) =>
+            item.arancel_requisito?.requisito &&
+            !item.arancel_requisito.requisito.deletedAt,
+        )
+        .map((item) => ({
+          id: item.id,
+          arancel_requisito_id: item.arancel_requisito_id,
+          codigo: item.arancel_requisito.requisito.codigo,
+          nombre: item.arancel_requisito.requisito.nombre,
+          descripcion: item.arancel_requisito.requisito.descripcion,
+          orden: item.arancel_requisito.orden,
+          estado_revision: item.estado_revision,
+          observacion: item.observacion,
+          adjuntos: (item.adjuntos ?? [])
+            .filter(
+              (adjunto: TramiteAdjunto) =>
+                adjunto.estado === 'ACTIVO' && !adjunto.deleted_at,
+            )
+            .map((adjunto: TramiteAdjunto) => ({
+              id: adjunto.id,
+              requisito_entregado_id: adjunto.requisito_entregado_id,
+              nombre_origen: adjunto.nombre_origen,
+              nombre_archivo: adjunto.nombre_archivo,
+              mime_type: adjunto.mime_type,
+              extension: adjunto.extension,
+              descripcion: adjunto.descripcion,
+              created_at: adjunto.created_at,
+            })),
+        })),
+    };
+  }
 
   async buscarPorNumero(nroTramite: string): Promise<TramiteResponse> {
-    try {
-      const tramite = await this.tramiteRepository.findOne({
-        where: {
-          nro_tramite: nroTramite.trim(),
-        },
-        relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-      });
-
-      if (!tramite) {
-        throw new NotFoundException(
-          `No se encontró el trámite con número ${nroTramite}`,
-        );
-      }
-
-      return mapearRespuesta(tramite);
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-
-      this.logger.error(
-        `Error al buscar trámite por número: ${(error as Error).message}`,
-      );
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error al buscar el trámite por número',
-      );
-    }
+    const tramite = await this.repository.findOne({
+      where: { nro_tramite: nroTramite },
+    });
+    if (!tramite) throw new NotFoundException('Trámite no encontrado.');
+    return this.buscarPorId(tramite.id);
   }
-
-  // ACTUALIZAR TRÁMITE
 
   async actualizar(
     id: string,
     dto: UpdateTramiteDto,
-    idUsuario: string,
+    usuarioId: string,
   ): Promise<TramiteResponse> {
-    try {
-      const tramite = await this.tramiteRepository.findOne({
-        where: { id },
-      });
-
-      if (!tramite) {
-        throw new NotFoundException('Trámite no encontrado');
-      }
-
-      const camposNoModificables = [
-        'id',
-        'nro_tramite',
-        'gestion',
-        'correlativo',
-        'createdAt',
-        'updatedAt',
-        'deletedAt',
-        'usuario_creador_id',
-        'usuario_creador',
-      ];
-
-      const datosActualizables = Object.fromEntries(
-        Object.entries(dto).filter(
-          ([campo]) => !camposNoModificables.includes(campo),
-        ),
-      ) as Partial<Tramite>;
-
-      const datosCombinados = {
-        ...tramite,
-        ...datosActualizables,
-      };
-
-      validarSolicitante(datosCombinados);
-
-      const arancelId = datosCombinados.arancel_det_id;
-      const tipoTramiteId = datosCombinados.tipo_tramite_id;
-
-      if (arancelId) {
-        await this.arancelDetalleService.validarArancelTipo(
-          arancelId,
-          tipoTramiteId,
-        );
-      }
-
-      Object.assign(tramite, datosActualizables);
-
-      tramite.usuario_actualizador_id = idUsuario;
-      tramite.updatedAt = new Date();
-
-      const actualizado = await this.tramiteRepository.save(tramite);
-
-      const resultado = await this.tramiteRepository.findOne({
-        where: { id: actualizado.id },
-        relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-      });
-
-      if (!resultado) {
-        throw new InternalServerErrorException(
-          'No se pudo recuperar el trámite actualizado',
-        );
-      }
-
-      return mapearRespuesta(resultado);
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException ||
-        error instanceof ConflictException
-      ) {
-        throw error;
-      }
-
-      if (esErrorDuplicado(error)) {
-        throw new ConflictException(
-          'Ya existe un trámite con los datos proporcionados',
-        );
-      }
-
-      this.logger.error(
-        `Error al actualizar trámite: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error al actualizar el trámite',
-      );
-    }
-  }
-
-  // CAMBIAR ESTADO
-
-  async cambiarEstado(id: string, idUsuario: string): Promise<TramiteResponse> {
-    try {
-      const tramite = await this.tramiteRepository.findOne({
-        where: { id },
-      });
-
-      if (!tramite) {
-        throw new NotFoundException('Trámite no encontrado');
-      }
-
-      const nuevoEstado = tramite.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-
-      tramite.estado = nuevoEstado;
-
-      if (nuevoEstado === 'INACTIVO') {
-        tramite.usuario_eliminador_id = idUsuario;
-        tramite.deletedAt = new Date();
-
-        tramite.usuario_actualizador_id = null;
-        tramite.updatedAt = null;
-      } else {
-        tramite.usuario_actualizador_id = idUsuario;
-        tramite.updatedAt = new Date();
-
-        tramite.usuario_eliminador_id = null;
-        tramite.deletedAt = null;
-      }
-
-      await this.tramiteRepository.save(tramite);
-
-      const resultado = await this.tramiteRepository.findOne({
-        where: { id },
-        relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-      });
-
-      if (!resultado) {
-        throw new InternalServerErrorException(
-          'No se pudo recuperar el trámite actualizado',
-        );
-      }
-
-      return mapearRespuesta(resultado);
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-
-      this.logger.error(
-        `Error al cambiar estado del trámite: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
-
-      throw new InternalServerErrorException(
-        'Ocurrió un error al cambiar el estado del trámite',
-      );
-    }
-  }
-
-  // VALIDAR TRÁMITE PARA COTIZACIÓN
-
-  async verificarTramiteActivo(id: string): Promise<void> {
-    const tramite = await this.tramiteRepository.findOne({
-      where: {
-        id,
-        estado: 'ACTIVO',
-        deletedAt: IsNull(),
-      },
-      select: {
-        id: true,
-        estado: true,
-        deletedAt: true,
-      },
+    const tramite = await this.repository.findOne({ where: { id } });
+    if (!tramite) throw new NotFoundException('Trámite no encontrado.');
+    Object.assign(tramite, dto, {
+      user_update: usuarioId,
+      updated_at: new Date(),
     });
-
-    if (!tramite) {
-      throw new NotFoundException(
-        'No se encontró un trámite activo para generar la cotización.',
-      );
-    }
+    await this.repository.save(tramite);
+    return this.buscarPorId(id);
   }
 
+  async actualizarProgreso(
+    id: string,
+    estadoTramite: EstadoProgresoTramite,
+    usuarioId: string,
+  ): Promise<TramiteResponse> {
+    const tramite = await this.repository.findOne({
+      where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
+    });
+    if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
+    if (tramite.estado_tramite === estadoTramite) return this.buscarPorId(id);
+
+    if (estadoTramite === 'LIQUIDACION') {
+      if (!['REGISTRADO', 'DOCUMENTOS'].includes(tramite.estado_tramite)) {
+        throw new BadRequestException(
+          'El trámite no se encuentra en el paso de documentos.',
+        );
+      }
+      const ingreso = await this.ingresoRepository.findOne({
+        where: {
+          tramite_id: tramite.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+      });
+      if (!ingreso)
+        throw new NotFoundException('No se encontró el ingreso VUT.');
+      const requisitos = await this.requisitoEntregadoRepository.find({
+        where: {
+          ingreso_tramite_id: ingreso.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+      });
+      if (requisitos.some((item) => item.estado_revision !== 'VERIFICADO')) {
+        throw new BadRequestException(
+          'Verifique todos los requisitos antes de avanzar a la liquidación.',
+        );
+      }
+    }
+
+    if (
+      estadoTramite === 'CONCLUIDO' &&
+      tramite.estado_tramite !== 'FINALIZACION'
+    ) {
+      throw new BadRequestException(
+        'Registre el pago antes de finalizar el trámite.',
+      );
+    }
+    if (estadoTramite === 'CONCLUIDO') {
+      const pagoConfirmado = await this.pagoRepository.findOne({
+        where: {
+          tramite_id: tramite.id,
+          estado: 'PAGADO',
+          deleted_at: IsNull(),
+        },
+      });
+      if (!pagoConfirmado) {
+        throw new BadRequestException(
+          'Confirme el pago antes de concluir el trámite.',
+        );
+      }
+    }
+
+    tramite.estado_tramite = estadoTramite;
+    tramite.user_update = usuarioId;
+    tramite.updated_at = new Date();
+    await this.repository.save(tramite);
+    return this.buscarPorId(id);
+  }
+
+  async cambiarEstado(id: string, usuarioId: string): Promise<TramiteResponse> {
+    const tramite = await this.repository.findOne({ where: { id } });
+    if (!tramite) throw new NotFoundException('Trámite no encontrado.');
+    tramite.estado = tramite.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+    tramite.user_update = usuarioId;
+    tramite.updated_at = new Date();
+    await this.repository.save(tramite);
+    return this.buscarPorId(id);
+  }
+
+  /** Alias conservado para archivos de los controladores VUT retirados. */
   async obtenerTramiteActivo(id: string): Promise<Tramite> {
-    const tramite = await this.tramiteRepository.findOne({
-      where: {
-        id,
-        estado: 'ACTIVO',
-        deletedAt: IsNull(),
-      },
+    const tramite = await this.repository.findOne({
+      where: { id, estado: 'ACTIVO' },
     });
-
-    if (!tramite) {
-      throw new NotFoundException(
-        'No se encontró un trámite activo con el identificador proporcionado.',
-      );
-    }
-
+    if (!tramite || tramite.deleted_at)
+      throw new NotFoundException('Trámite activo no encontrado.');
     return tramite;
+  }
+
+  /** Alias conservado para archivos de los controladores VUT retirados. */
+  async verificarTramiteActivo(id: string): Promise<void> {
+    await this.obtenerTramiteActivo(id);
   }
 }

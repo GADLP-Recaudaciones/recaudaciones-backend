@@ -6,6 +6,8 @@ import { RequisitoEntregado } from './entities/requisito-entregado.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
+import { IngresoTramite } from '../ingreso-tramite/entities/ingreso-tramite.entity';
+import { TramiteAdjunto } from '../tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities
       Tramite,
       Usuario,
       ArancelRequisito,
+      IngresoTramite,
+      TramiteAdjunto,
     ]),
   ],
   controllers: [RequisitoEntregadoController],

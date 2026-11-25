@@ -21,6 +21,7 @@ export interface TransmisionResponse {
   ufv_actual: string | null;
   ufv_hecho_generador: string | null;
   estado_transmision: string;
+  paso_actual: string;
   observaciones: string | null;
   estado: string;
   responsable_creacion: string | null;

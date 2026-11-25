@@ -1,126 +1,52 @@
-import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
-import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
-
 import {
-  Entity,
-  PrimaryGeneratedColumn,
   Column,
-  ManyToOne,
+  Entity,
   JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
+import { IngresoTramite } from '../../ingreso-tramite/entities/ingreso-tramite.entity';
+import { ArancelRequisito } from 'src/modules/arancel/arancel-requisito/entities/arancel-requisito.entity';
+import { TramiteAdjunto } from 'src/modules/tramite-vut/tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
 
 @Entity({ schema: 'tramite_vut', name: 'requisito_entregado' })
-@Unique('uq_requisito_entregado_tramite_arancel', [
-  'tramite_id',
+@Unique('uq_vut_requisito_entregado_ingreso_arancel', [
+  'ingreso_tramite_id',
   'arancel_requisito_id',
 ])
 export class RequisitoEntregado {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn('uuid') id!: string;
 
-  @Column({ type: 'uuid', name: 'tramite_id' })
-  tramite_id!: string;
+  @Column({ type: 'uuid', name: 'ingreso_tramite_id' })
+  ingreso_tramite_id!: string;
+  @ManyToOne(() => IngresoTramite, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'ingreso_tramite_id' })
+  ingreso_tramite!: IngresoTramite;
 
   @Column({ type: 'uuid', name: 'arancel_requisito_id' })
   arancel_requisito_id!: string;
-
-  @ManyToOne(() => Tramite, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'tramite_id', referencedColumnName: 'id' })
-  tramite!: Tramite;
-
-  @ManyToOne(() => ArancelRequisito, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'arancel_requisito_id',
-    referencedColumnName: 'id',
-  })
+  @ManyToOne(() => ArancelRequisito, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'arancel_requisito_id' })
   arancel_requisito!: ArancelRequisito;
+  @OneToMany(() => TramiteAdjunto, (adjunto) => adjunto.requisito_entregado)
+  adjuntos!: TramiteAdjunto[];
 
-  @Column({ type: 'boolean', default: false })
-  entregado!: boolean;
+  @Column({ type: 'varchar', length: 30, default: 'PENDIENTE' })
+  estado_revision!: string;
+  @Column({ type: 'text', nullable: true }) observacion!: string | null;
+  @Column({ type: 'varchar', length: 20, default: 'ACTIVO' }) estado!: string;
 
-  @Column({ type: 'text', nullable: true })
-  observacion!: string | null;
-
-  @Column({ type: 'uuid', name: 'verificado_por', nullable: true })
-  verificado_por!: string | null;
-
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'verificado_por',
-    referencedColumnName: 'id',
-  })
-  usuarioVerificador!: Usuario | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  fecha_verificacion!: Date | null;
-
-  @Column({ type: 'varchar', length: 20, default: 'ACTIVO' })
-  estado!: string;
-
-  // Auditoría
-
-  @Column({
-    type: 'timestamptz',
-    name: '_created_at',
-    default: () => 'clock_timestamp()',
-  })
-  createdAt!: Date;
-
-  @Column({
-    type: 'timestamptz',
-    name: '_updated_at',
-    default: () => 'clock_timestamp()',
-    nullable: true,
-  })
-  updatedAt!: Date | null;
-
-  @Column({
-    type: 'timestamptz',
-    name: '_deleted_at',
-    nullable: true,
-  })
-  deletedAt!: Date | null;
-
-  // Relaciones de auditoría
-
-  @ManyToOne(() => Usuario, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_created',
-    referencedColumnName: 'id',
-  })
-  usuarioCreador!: Usuario;
-
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_update',
-    referencedColumnName: 'id',
-  })
-  usuarioActualizador!: Usuario | null;
-
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: '_user_delete',
-    referencedColumnName: 'id',
-  })
-  usuarioEliminador!: Usuario | null;
+  @Column({ type: 'timestamptz', name: '_created_at', default: () => 'now()' })
+  created_at!: Date;
+  @Column({ type: 'timestamptz', name: '_updated_at', nullable: true })
+  updated_at!: Date | null;
+  @Column({ type: 'timestamptz', name: '_deleted_at', nullable: true })
+  deleted_at!: Date | null;
+  @Column({ type: 'uuid', name: '_user_created' }) user_created!: string;
+  @Column({ type: 'uuid', name: '_user_update', nullable: true }) user_update!:
+    string | null;
+  @Column({ type: 'uuid', name: '_user_delete', nullable: true }) user_delete!:
+    string | null;
 }

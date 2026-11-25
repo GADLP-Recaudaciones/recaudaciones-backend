@@ -1,306 +1,49 @@
-/**
- * Módulo: Pagos - Gestión de Recaudaciones
- * Archivo: pago.entity.ts
- * Descripción:
- * Define la estructura y las relaciones de la entidad Pago,
- * correspondiente a la tabla pago del esquema pago.
- *
- * Desarrollado por: Missael Apaza - Fecha: 15/11/2026
- */
-
-import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
-
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
-import { Cotizacion } from 'src/modules/tramite-vut/cotizacion/entities/cotizacion.entity';
-
-/**
- * Entidad Pago.
- * Representa el ingreso de dinero registrado en el sistema,
- * incluyendo su información de comprobante y verificación.
- *
- * Un pago puede estar relacionado con una cotización,
- * pero no equivale necesariamente a una aplicación de fondos.
- *
- * Desarrollado por: Missael Apaza - Fecha: 15/11/2026
- */
+import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 
 @Entity({ schema: 'pago', name: 'pago' })
 export class Pago {
-  /*
-   * Identificador único del pago.
-   * Generado y administrado desde el backend.
-   */
-  @PrimaryColumn('uuid')
-  id!: string;
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ type: 'uuid', name: 'tramite_id' }) tramite_id!: string;
+  @ManyToOne(() => Tramite, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'tramite_id' }) tramite!: Tramite;
+  @Column({ type: 'uuid', name: 'cuenta_bancaria_id' }) cuenta_bancaria_id!: string;
+  @ManyToOne(() => CuentaBancaria, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'cuenta_bancaria_id' }) cuenta_bancaria!: CuentaBancaria;
+  @Column({ type: 'numeric', precision: 14, scale: 2 }) monto!: string;
+  @Column({ type: 'date' }) fecha!: string;
+  @Column({ type: 'varchar', length: 80, nullable: true }) nro_comprobante!: string | null;
+  @Column({ type: 'varchar', length: 80, nullable: true }) nro_transaccion!: string | null;
+  @Column({ type: 'text', nullable: true }) observacion!: string | null;
+  @Column({ type: 'varchar', length: 30, default: 'PENDIENTE' }) estado!: string;
+  @Column({ type: 'timestamptz', name: '_created_at', default: () => 'now()' }) created_at!: Date;
+  @Column({ type: 'timestamptz', name: '_updated_at', nullable: true }) updated_at!: Date | null;
+  @Column({ type: 'timestamptz', name: '_deleted_at', nullable: true }) deleted_at!: Date | null;
+  @Column({ type: 'uuid', name: '_user_created' }) user_created!: string;
+  @Column({ type: 'uuid', name: '_user_update', nullable: true }) user_update!: string | null;
+  @Column({ type: 'uuid', name: '_user_delete', nullable: true }) user_delete!: string | null;
 
-  /*
-   * Identificador de la cotización relacionada.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'cotizacion_id',
-    nullable: true,
-  })
-  cotizacion_id!: string | null;
-
-  /*
-   * Relación con la cotización.
-   */
-  @ManyToOne(() => Cotizacion, {
-    nullable: true,
-  })
-  @JoinColumn({
-    name: 'cotizacion_id',
-    referencedColumnName: 'id',
-  })
-  cotizacion!: Cotizacion | null;
-
-  /*
-   * Tipo o medio de pago utilizado.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'tipo',
-    length: 30,
-  })
-  tipo!: string;
-
-  /*
-   * Importe registrado del pago.
-   */
-  @Column({
-    type: 'numeric',
-    name: 'monto',
-    precision: 14,
-    scale: 2,
-  })
-  monto!: string;
-
-  /*
-   * Fecha y hora en que se realizó el pago.
-   */
-  @Column({
-    type: 'timestamptz',
-    name: 'fecha_pago',
-  })
-  fecha_pago!: Date;
-
-  /*
-   * Identificador de la cuenta bancaria de destino.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'cuenta_destino_id',
-    nullable: true,
-  })
-  cuenta_destino_id!: string | null;
-
-  /*
-   * Relación con la cuenta bancaria de destino.
-   */
-  @ManyToOne(() => CuentaBancaria, {
-    nullable: true,
-  })
-  @JoinColumn({
-    name: 'cuenta_destino_id',
-    referencedColumnName: 'id',
-  })
-  cuenta_destino!: CuentaBancaria | null;
-
-  /*
-   * Número del comprobante de pago.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'nro_comprobante',
-    length: 70,
-    nullable: true,
-  })
-  nro_comprobante!: string | null;
-
-  /*
-   * Número de transacción del canal de pago.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'nro_transaccion',
-    length: 70,
-    nullable: true,
-  })
-  nro_transaccion!: string | null;
-
-  /*
-   * Estado funcional del pago.
-   * PENDIENTE / CONFIRMADO / RECHAZADO.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'estado_pago',
-    length: 20,
-  })
-  estado_pago!: string;
-
-  /*
-   * Identificador del usuario que verificó el pago.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'verificado_por_id',
-    nullable: true,
-  })
-  verificado_por_id!: string | null;
-
-  /*
-   * Relación con el usuario verificador.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'verificado_por_id',
-    referencedColumnName: 'id',
-  })
-  verificado_por!: Usuario | null;
-
-  /*
-   * Fecha y hora de verificación del pago.
-   */
-  @Column({
-    type: 'timestamptz',
-    name: 'fecha_verificacion',
-    nullable: true,
-  })
-  fecha_verificacion!: Date | null;
-
-  /*
-   * Referencia informativa del sistema SIGEP.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'referencia_sigep',
-    length: 100,
-    nullable: true,
-  })
-  referencia_sigep!: string | null;
-
-  /*
-   * Observaciones generales del pago.
-   */
-  @Column({
-    type: 'text',
-    name: 'observaciones',
-    nullable: true,
-  })
-  observaciones!: string | null;
-
-  /*
-   * Estado del registro: ACTIVO / INACTIVO.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'estado',
-    length: 10,
-  })
-  estado!: string;
-
-  /*
-   * Fecha y hora de creación.
-   * Administrada desde el backend.
-   */
-  @Column({
-    type: 'timestamptz',
-    name: '_created_at',
-  })
-  createdAt!: Date;
-
-  /*
-   * Fecha y hora de última actualización.
-   * Administrada desde el backend.
-   */
-  @Column({
-    type: 'timestamptz',
-    name: '_updated_at',
-    nullable: true,
-  })
-  updatedAt!: Date | null;
-
-  /*
-   * Fecha y hora de eliminación lógica.
-   */
-  @Column({
-    type: 'timestamptz',
-    name: '_deleted_at',
-    nullable: true,
-  })
-  deletedAt!: Date | null;
-
-  /*
-   * Identificador del usuario creador.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'usuario_creador_id',
-  })
-  usuario_creador_id!: string;
-
-  /*
-   * Relación con el usuario creador.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'usuario_creador_id',
-    referencedColumnName: 'id',
-  })
-  usuario_creador!: Usuario;
-
-  /*
-   * Identificador del usuario actualizador.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'usuario_actualizador_id',
-    nullable: true,
-  })
-  usuario_actualizador_id!: string | null;
-
-  /*
-   * Relación con el usuario actualizador.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'usuario_actualizador_id',
-    referencedColumnName: 'id',
-  })
-  usuario_actualizador!: Usuario | null;
-
-  /*
-   * Identificador del usuario que realizó la baja lógica.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'usuario_eliminador_id',
-    nullable: true,
-  })
-  usuario_eliminador_id!: string | null;
-
-  /*
-   * Relación con el usuario que realizó la baja lógica.
-   */
-  @ManyToOne(() => Usuario, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'usuario_eliminador_id',
-    referencedColumnName: 'id',
-  })
-  usuario_eliminador!: Usuario | null;
+  // Declaraciones de compatibilidad con el servicio anterior ya retirado.
+  declare cotizacion_id: string | null;
+  declare cotizacion: import('src/modules/tramite-vut/cotizacion/entities/cotizacion.entity').Cotizacion | null;
+  declare tipo: string;
+  declare fecha_pago: Date;
+  declare cuenta_destino_id: string | null;
+  declare cuenta_destino: CuentaBancaria | null;
+  declare estado_pago: string;
+  declare verificado_por_id: string | null;
+  declare verificado_por: import('src/modules/seguridad/usuario/entities/usuario.entity').Usuario | null;
+  declare fecha_verificacion: Date | null;
+  declare referencia_sigep: string | null;
+  declare observaciones: string | null;
+  declare usuario_creador_id: string;
+  declare usuario_creador: import('src/modules/seguridad/usuario/entities/usuario.entity').Usuario;
+  declare usuario_actualizador_id: string | null;
+  declare usuario_actualizador: import('src/modules/seguridad/usuario/entities/usuario.entity').Usuario | null;
+  declare usuario_eliminador_id: string | null;
+  declare usuario_eliminador: import('src/modules/seguridad/usuario/entities/usuario.entity').Usuario | null;
+  declare createdAt: Date;
+  declare updatedAt: Date | null;
+  declare deletedAt: Date | null;
 }
