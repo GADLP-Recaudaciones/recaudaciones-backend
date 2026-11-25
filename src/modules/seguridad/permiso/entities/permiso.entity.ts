@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 
 import { Usuario } from '../../usuario/entities/usuario.entity';
+import { Modulo } from '../../modulo/entities/modulo.entity';
 
 /**
  * Módulo: Seguridad / Permiso
@@ -17,6 +18,10 @@ import { Usuario } from '../../usuario/entities/usuario.entity';
  * Representa la tabla seguridad.permiso.
  * Administra el catálogo de acciones autorizables
  * dentro del sistema.
+ *
+ * Cada permiso pertenece a un módulo (seguridad.modulo), lo que
+ * permite agrupar el catálogo y filtrar los permisos por módulo
+ * al asignarlos a un rol.
  */
 @Entity({ schema: 'seguridad', name: 'permiso' })
 @Unique('UQ_permiso_codigo', ['codigo'])
@@ -24,6 +29,25 @@ export class Permiso {
   /** Identificador UUID del permiso. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
+
+  /** UUID del módulo al que pertenece el permiso. */
+  @Column({
+    name: 'modulo_id',
+    type: 'uuid',
+    nullable: false,
+  })
+  modulo_id!: string;
+
+  /** Relación con el módulo propietario del permiso. */
+  @ManyToOne(() => Modulo, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'modulo_id',
+    referencedColumnName: 'id',
+  })
+  modulo!: Modulo;
 
   /** Código funcional único del permiso. */
   @Column({

@@ -11,6 +11,9 @@ import { PermisoResponse } from '../interfaces/permiso-response.interface';
 export function mapearRespuesta(permiso: Permiso): PermisoResponse {
   return {
     id: permiso.id,
+    modulo_id: permiso.modulo_id,
+    modulo_codigo: permiso.modulo?.codigo ?? '',
+    modulo_nombre: permiso.modulo?.nombre ?? '',
     codigo: permiso.codigo,
     descripcion: permiso.descripcion,
     estado: permiso.estado,

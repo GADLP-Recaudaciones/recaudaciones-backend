@@ -7,6 +7,9 @@
 
 export interface PermisoResponse {
   id: string;
+  modulo_id: string;
+  modulo_codigo: string;
+  modulo_nombre: string;
   codigo: string;
   descripcion: string;
   estado: string;

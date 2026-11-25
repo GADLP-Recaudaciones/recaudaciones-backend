@@ -122,23 +122,39 @@ export function mapearRolModulosPermisos(
 
 /**
  * Construye el catálogo de módulos y permisos disponibles.
+ *
+ * Cada permiso se agrupa dentro del módulo al que pertenece
+ * (`seguridad.permiso.modulo_id`). Los módulos sin permisos
+ * aparecen con la lista vacía.
  */
 export function mapearCatalogoPermisos(
   modulos: Modulo[],
   permisos: Permiso[],
 ): CatalogoPermisosResponse {
+  const permisosPorModulo = new Map<
+    string,
+    CatalogoPermisosResponse['modulos'][number]['permisos']
+  >();
+
+  for (const permiso of permisos) {
+    if (!permisosPorModulo.has(permiso.modulo_id)) {
+      permisosPorModulo.set(permiso.modulo_id, []);
+    }
+
+    permisosPorModulo.get(permiso.modulo_id)!.push({
+      id: permiso.id,
+      codigo: permiso.codigo,
+      descripcion: permiso.descripcion,
+    });
+  }
+
   return {
     modulos: modulos.map((modulo) => ({
       id: modulo.id,
       nombre: modulo.nombre,
       codigo: modulo.codigo,
       ruta: modulo.ruta,
-    })),
-
-    permisos: permisos.map((permiso) => ({
-      id: permiso.id,
-      codigo: permiso.codigo,
-      descripcion: permiso.descripcion,
+      permisos: permisosPorModulo.get(modulo.id) ?? [],
     })),
   };
 }

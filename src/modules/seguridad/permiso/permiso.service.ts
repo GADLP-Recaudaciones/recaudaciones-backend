@@ -34,6 +34,8 @@ import {
   PermisoResponse,
 } from './interfaces/permiso-response.interface';
 
+import { ModuloService } from '../modulo/modulo.service';
+
 @Injectable()
 export class PermisoService {
   private readonly logger = new Logger(PermisoService.name);
@@ -41,6 +43,8 @@ export class PermisoService {
   constructor(
     @InjectRepository(Permiso)
     private readonly permisoRepository: Repository<Permiso>,
+
+    private readonly moduloService: ModuloService,
   ) { }
 
   /*
@@ -71,9 +75,13 @@ export class PermisoService {
       );
     }
 
+    const modulo = await this.moduloService.validarModulo(dto.modulo_id);
+
     const permiso = this.permisoRepository.create({
       codigo,
       descripcion: dto.descripcion.trim(),
+      modulo_id: modulo.id,
+      modulo: { id: modulo.id },
       usuario_creador: { id: idUsuario },
     });
 
@@ -155,6 +163,7 @@ export class PermisoService {
       if (search) {
         const resultado = await this.permisoRepository
           .createQueryBuilder('permiso')
+          .leftJoinAndSelect('permiso.modulo', 'modulo')
           .leftJoinAndSelect('permiso.usuario_creador', 'creador')
           .leftJoinAndSelect('permiso.usuario_actualizador', 'actualizador')
           .where('permiso.deletedAt IS NULL')
@@ -169,7 +178,9 @@ export class PermisoService {
           .andWhere(
             `(
               permiso.codigo ILIKE :search OR
-              permiso.descripcion ILIKE :search
+              permiso.descripcion ILIKE :search OR
+              modulo.nombre ILIKE :search OR
+              modulo.codigo ILIKE :search
             )`,
             { search: `%${search}%` },
           )
@@ -183,6 +194,7 @@ export class PermisoService {
         [registros, total] = await this.permisoRepository.findAndCount({
           where,
           relations: {
+            modulo: true,
             usuario_creador: true,
             usuario_actualizador: true,
           },
@@ -231,6 +243,7 @@ export class PermisoService {
         deletedAt: IsNull(),
       },
       relations: {
+        modulo: true,
         usuario_creador: true,
         usuario_actualizador: true,
       },
@@ -267,6 +280,12 @@ export class PermisoService {
 
     if (permiso.estado !== 'ACTIVO') {
       throw new ConflictException('No se puede actualizar un permiso inactivo');
+    }
+
+    if (dto.modulo_id !== undefined && dto.modulo_id !== permiso.modulo_id) {
+      const modulo = await this.moduloService.validarModulo(dto.modulo_id);
+      permiso.modulo_id = modulo.id;
+      permiso.modulo = { id: modulo.id } as Permiso['modulo'];
     }
 
     if (dto.codigo !== undefined) {
@@ -395,6 +414,9 @@ export class PermisoService {
       where: {
         estado: 'ACTIVO',
         deletedAt: IsNull(),
+      },
+      relations: {
+        modulo: true,
       },
       order: {
         codigo: 'ASC',

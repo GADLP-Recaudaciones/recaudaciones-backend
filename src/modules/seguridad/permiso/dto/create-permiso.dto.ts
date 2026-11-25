@@ -6,9 +6,17 @@
  */
 
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreatePermisoDto {
+  @ApiProperty({
+    description: 'Identificador UUID del módulo al que pertenece el permiso.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @IsNotEmpty({ message: 'El módulo es obligatorio' })
+  @IsUUID('4', { message: 'El identificador del módulo no es válido' })
+  modulo_id!: string;
+
   @ApiProperty({
     description: 'Código funcional único del permiso.',
     example: 'USUARIO_CREAR',

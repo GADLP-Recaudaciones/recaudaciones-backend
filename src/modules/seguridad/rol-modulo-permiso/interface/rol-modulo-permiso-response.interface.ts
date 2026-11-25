@@ -61,15 +61,18 @@ export interface RolModulosPermisosResponse {
   modulos: ModuloPermisoResponse[];
 }
 
+/** Representa un módulo con el catálogo de permisos disponibles. */
+export interface ModuloCatalogoResponse {
+  id: string;
+  nombre: string;
+  codigo: string;
+  ruta: string;
+  permisos: PermisoAsignadoResponse[];
+}
+
 /** Respuesta con el catálogo de módulos y permisos disponibles. */
 export interface CatalogoPermisosResponse {
-  modulos: {
-    id: string;
-    nombre: string;
-    codigo: string;
-    ruta: string;
-  }[];
-  permisos: PermisoAsignadoResponse[];
+  modulos: ModuloCatalogoResponse[];
 }
 
 /** Respuesta general de una operación. */
