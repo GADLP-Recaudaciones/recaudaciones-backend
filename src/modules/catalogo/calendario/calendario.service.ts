@@ -115,7 +115,6 @@ export class CalendarioService {
       descripcion: dto.descripcion ?? null,
       estado: 'ACTIVO',
       createdAt: new Date(),
-      updatedAt: new Date(),
       _user_created: idUsuario,
       _user_created_relacion: { id: idUsuario } as Usuario,
     });

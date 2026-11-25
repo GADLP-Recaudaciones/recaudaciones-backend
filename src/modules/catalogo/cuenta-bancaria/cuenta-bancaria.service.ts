@@ -125,7 +125,6 @@ export class CuentaBancariaService {
       tipo: dto.tipo,
       estado: 'ACTIVO',
       createdAt: new Date(),
-      updatedAt: new Date(),
       _user_created: id_usuario,
       _user_created_relacion: { id: id_usuario } as Usuario,
     });
