@@ -11,9 +11,9 @@ export interface RequisitoTransmisionResponse {
   transmision_id: string;
   requisito_trib_id: string;
   requisito_trib_descripcion: string | null;
-  subtipo_tramite_id: string;
-  subtipo_tramite_nombre: string | null;
+  requisito_trib_nombre?: string | null;
   entregado: boolean;
+  estado_revision: 'PENDIENTE' | 'OBSERVADO' | 'VERIFICADO';
   observaciones: string | null;
   verificado_por: string | null;
   verificador_username: string | null;

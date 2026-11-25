@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsUUID } from 'class-validator';
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
 /**
@@ -16,9 +16,4 @@ export class QuerySubtipoTramiteDto extends QueryPaginatedDto {
   @IsUUID('4')
   tipo_tramite_id?: string;
 
-  @ApiPropertyOptional({ description: 'Filtra por código' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  codigo?: string;
 }

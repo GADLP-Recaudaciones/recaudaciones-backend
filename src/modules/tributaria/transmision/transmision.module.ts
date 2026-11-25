@@ -9,6 +9,11 @@ import { Mueble } from '../mueble/entities/mueble.entity';
 import { TransmisionController } from './transmision.controller';
 import { TransmisionService } from './transmision.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
+import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
+import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
+import { RequisitoTributario } from '../requisito-tributario/entities/requisito-tributario.entity';
+import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -27,6 +32,11 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
       Inmueble,
       Mueble,
       Usuario,
+      TipoTramite,
+      PersonaNatural,
+      PersonaJuridica,
+      RequisitoTributario,
+      RequisitoTransmision,
     ]),
   ],
   controllers: [TransmisionController],

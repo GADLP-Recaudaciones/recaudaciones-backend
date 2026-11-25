@@ -78,9 +78,9 @@ export class CalculoTributarioService {
       );
     }
 
-    if (alicuota.subtipo_tramite_id !== dto.subtipo_tramite_id) {
+    if (alicuota.tipo_tramite_id !== subtipo.tipo_tramite_id) {
       throw new BadRequestException(
-        'El subtipo de trámite de la alícuota no coincide con el indicado.',
+        'El tipo de trámite de la alícuota no coincide con el subtipo de la transmisión.',
       );
     }
   }

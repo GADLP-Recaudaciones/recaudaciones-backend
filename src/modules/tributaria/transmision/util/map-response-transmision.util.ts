@@ -10,6 +10,14 @@ import { TransmisionResponse } from '../interface/transmision-response.interface
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
+  const tramite = entidad.tramite;
+  const personaNatural = tramite?.persona_natural;
+  const personaJuridica = tramite?.persona_juridica;
+  const nombreNatural = personaNatural
+    ? [personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno]
+        .filter(Boolean)
+        .join(' ')
+    : null;
   return {
     id: entidad.id,
     tramite_id: entidad.tramite_id,
@@ -30,5 +38,14 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
     responsable_actualizacion: entidad.usuario_actualizador?.username ?? null,
+    tipo_tramite_id: tramite?.tipo_tramite_id ?? null,
+    nro_tramite: tramite?.nro_tramite ?? null,
+    fecha_ingreso: tramite?.fecha_ingreso ?? null,
+    persona_natural_id: tramite?.persona_natural_id ?? null,
+    persona_juridica_id: tramite?.persona_juridica_id ?? null,
+    persona_nombre: nombreNatural || personaJuridica?.razon_social || null,
+    persona_documento: personaNatural
+      ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''}`
+      : personaJuridica?.nit ? `NIT ${personaJuridica.nit}` : null,
   };
 }

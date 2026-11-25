@@ -16,7 +16,6 @@ export function mapearRespuesta(
     id: entidad.id,
     tipo_tramite_id: entidad.tipo_tramite_id,
     tipo_tramite_nombre: entidad.tipo_tramite?.nombre ?? null,
-    codigo: entidad.codigo,
     nombre: entidad.nombre,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,

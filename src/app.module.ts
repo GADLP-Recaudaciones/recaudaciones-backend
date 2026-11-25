@@ -37,7 +37,6 @@ import { TramiteVutSchemaModule } from './modules/tramite-vut/tramite-vut-schema
 import { TipoTramiteModule } from './modules/tramite/tipo-tramite/tipo-tramite.module';
 import { TramiteModule } from './modules/tramite/tramite/tramite.module';
 import { UnidadOrganizacionalModule } from './modules/seguridad/unidad-organizacional/unidad-organizacional.module';
-import { TipoTramiteTributarioModule } from './modules/tributaria/tipo-tramite-tributario/tipo-tramite-tributario.module';
 import { SubtipoTramiteModule } from './modules/tributaria/subtipo-tramite/subtipo-tramite.module';
 import { RequisitoTributarioModule } from './modules/tributaria/requisito-tributario/requisito-tributario.module';
 import { AlicuotaModule } from './modules/tributaria/alicuota/alicuota.module';
@@ -99,7 +98,6 @@ import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adju
     SesionModule,
     PagoModule,
     UnidadOrganizacionalModule,
-    TipoTramiteTributarioModule,
     SubtipoTramiteModule,
     RequisitoTributarioModule,
     AlicuotaModule,

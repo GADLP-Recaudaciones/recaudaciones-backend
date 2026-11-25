@@ -1,5 +1,4 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { SubtipoTramite } from '../../subtipo-tramite/entities/subtipo-tramite.entity';
 import {
   Column,
   Entity,
@@ -23,21 +22,23 @@ export class Inmueble {
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
-  /** FK al subtipo de trámite. */
-  @Column({ type: 'uuid', name: 'subtipo_tramite_id' })
-  subtipo_tramite_id!: string;
-
-  /** Relación con el subtipo de trámite. */
-  @ManyToOne(() => SubtipoTramite, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'subtipo_tramite_id', referencedColumnName: 'id' })
-  subtipo_tramite!: SubtipoTramite;
-
   /** Código catastral del inmueble. */
-  @Column({ type: 'varchar', length: 50, name: 'codigo_catastral', nullable: true })
+  @Column({
+    type: 'varchar',
+    length: 50,
+    name: 'codigo_catastral',
+    nullable: true,
+  })
   codigo_catastral!: string | null;
+
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'superficie_transferida',
+    nullable: true,
+  })
+  superficie_transferida!: string | null;
 
   /** Folio real del inmueble. */
   @Column({ type: 'varchar', length: 80, name: 'folio_real', nullable: true })
@@ -51,25 +52,47 @@ export class Inmueble {
   @Column({ type: 'varchar', length: 150, nullable: true })
   localidad!: string | null;
 
-  /** Clasificación urbano/rural del inmueble. */
-  @Column({ type: 'varchar', length: 10, name: 'urbano_rural' })
-  urbano_rural!: string;
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  zona!: string | null;
 
   /** Superficie total del inmueble. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'superficie_total' })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'superficie_total',
+  })
   superficie_total!: string;
 
-  /** Tipo de vivienda del inmueble. */
-  @Column({ type: 'varchar', length: 50, name: 'tipo_vivienda', nullable: true })
-  tipo_vivienda!: string | null;
+  @Column({
+    type: 'varchar',
+    length: 80,
+    name: 'tipo_inmueble',
+    nullable: true,
+  })
+  tipo_inmueble!: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 30,
+    name: 'unidad_medida',
+    nullable: true,
+  })
+  unidad_medida!: string | null;
 
   /** Valor catastral del inmueble. */
-  @Column({ type: 'numeric', precision: 14, scale: 2, name: 'valor_catastral', nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 14,
+    scale: 2,
+    name: 'valor_catastral',
+    nullable: true,
+  })
   valor_catastral!: string | null;
 
   /** Gestión (año) del inmueble. */
-  @Column({ type: 'smallint' })
-  gestion!: number;
+  @Column({ type: 'smallint', name: 'gestion_catastro' })
+  gestion_catastro!: number;
 
   /** Estado del registro: ACTIVO o INACTIVO. */
   @Column({ type: 'varchar', default: 'ACTIVO' })

@@ -17,8 +17,11 @@ export interface MuebleResponse {
   placa: string | null;
   valor: string | null;
   detalle: Record<string, unknown> | null;
-  ruta: string | null;
-  codigo_catastral: string | null;
+  eslora: string | null;
+  material_construccion: string | null;
+  potencia_motor: string | null;
+  cilindrada: string | null;
+  procedencia: string | null;
   estado: string;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;

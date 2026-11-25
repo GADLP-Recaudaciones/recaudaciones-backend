@@ -6,9 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
-
+import { IsNull, Repository } from 'typeorm';
 import { RequisitoTributario } from './entities/requisito-tributario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.entity';
 import { CreateRequisitoTributarioDto } from './dto/create-requisito-tributario.dto';
@@ -24,14 +24,6 @@ import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { mapearRespuesta } from './util/map-response-requisito-tributario.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
-/**
- * Módulo: Tributaria - Requisito Tributario
- * Archivo: requisito-tributario.service.ts
- * Descripción:
- * Lógica de negocio para gestionar requisitos tributarios.
- *
- * Desarrollado por: Ronald - Fecha: 2026-11-15
- */
 @Injectable()
 export class RequisitoTributarioService {
   private readonly logger = new Logger(RequisitoTributarioService.name);
@@ -41,41 +33,51 @@ export class RequisitoTributarioService {
     private readonly requisitoTributarioRepository: Repository<RequisitoTributario>,
     @InjectRepository(SubtipoTramite)
     private readonly subtipoRepository: Repository<SubtipoTramite>,
+    @InjectRepository(TipoTramite)
+    private readonly tipoTramiteRepository: Repository<TipoTramite>,
     @InjectRepository(Requisito)
     private readonly requisitoRepository: Repository<Requisito>,
   ) {}
+
+  private async obtenerTipoTributario(id: string): Promise<TipoTramite> {
+    const tipo = await this.tipoTramiteRepository.findOne({
+      where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
+    });
+    if (!tipo || tipo.grupo !== 'TRIBUTARIO') {
+      throw new BadRequestException(
+        'Seleccione un tipo activo del grupo TRIBUTARIO.',
+      );
+    }
+    return tipo;
+  }
+
+  private async obtenerRequisito(id: string): Promise<Requisito> {
+    const requisito = await this.requisitoRepository.findOne({
+      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!requisito) {
+      throw new BadRequestException(
+        'Seleccione un requisito activo del catálogo.',
+      );
+    }
+    return requisito;
+  }
 
   async crear(
     dto: CreateRequisitoTributarioDto,
     idUsuario: string,
   ): Promise<RequisitoTributarioCreateResponse> {
-    const subtipo = await this.subtipoRepository.findOne({
-      where: { id: dto.subtipo_tramite_id },
-    });
-    if (!subtipo) {
-      throw new BadRequestException(
-        'No existe el subtipo de trámite indicado.',
-      );
-    }
-
-    const requisito = await this.requisitoRepository.findOne({
-      where: { id: dto.requisito_id },
-    });
-    if (!requisito) {
-      throw new BadRequestException(
-        'No existe el requisito del catálogo indicado.',
-      );
-    }
-
+    await this.obtenerTipoTributario(dto.tipo_tramite_id);
+    await this.obtenerRequisito(dto.requisito_id);
     const existente = await this.requisitoTributarioRepository.findOne({
       where: {
-        subtipo_tramite_id: dto.subtipo_tramite_id,
+        tipo_tramite_id: dto.tipo_tramite_id,
         requisito_id: dto.requisito_id,
       },
     });
     if (existente) {
       throw new ConflictException(
-        'Ya existe ese requisito asignado al subtipo de trámite.',
+        'Ese requisito ya está asignado al tipo de trámite.',
       );
     }
 
@@ -85,7 +87,6 @@ export class RequisitoTributarioService {
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
     });
-
     try {
       const guardada = await this.requisitoTributarioRepository.save(entidad);
       return {
@@ -95,11 +96,11 @@ export class RequisitoTributarioService {
     } catch (error) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ya existe ese requisito asignado al subtipo de trámite.',
+          'Ese requisito ya está asignado al tipo de trámite.',
         );
       }
       this.logger.error(
-        `Error al crear requisito tributario. Subtipo: ${dto.subtipo_tramite_id}`,
+        `Error al crear requisito tributario. Tipo: ${dto.tipo_tramite_id}`,
         error instanceof Error ? error.stack : String(error),
       );
       throw error;
@@ -109,132 +110,119 @@ export class RequisitoTributarioService {
   async listar(
     query: QueryRequisitoTributarioDto,
   ): Promise<PaginatedResponse<RequisitoTributarioResponse>> {
-    const {
-      page = 1,
-      limit = 10,
-      //search,
-      subtipo_tramite_id,
-      requisito_id,
-      obligatorio,
-      status,
-      sortBy,
-      sortOrder,
-    } = query;
-
-    const camposOrdenamiento: Record<string, keyof RequisitoTributario> = {
-      createdAt: 'createdAt',
-      orden: 'orden',
-    };
-    const campoOrdenamiento = camposOrdenamiento[sortBy] ?? 'orden';
-
-    const filtros: FindOptionsWhere<RequisitoTributario> = {};
-
-    if (status && status !== 'TODOS') {
-      filtros.estado = status;
-    } else if (!status) {
-      filtros.estado = 'ACTIVO';
-    }
-
-    if (subtipo_tramite_id) {
-      filtros.subtipo_tramite_id = subtipo_tramite_id;
-    }
-
-    if (requisito_id) {
-      filtros.requisito_id = requisito_id;
-    }
-
-    if (obligatorio !== undefined) {
-      filtros.obligatorio = obligatorio;
-    }
-
-    try {
-      const [entidades, total] =
-        await this.requisitoTributarioRepository.findAndCount({
-          where: filtros,
-          relations: {
-            subtipo_tramite: true,
-            requisito: true,
-            usuario_creador: true,
-            usuario_actualizador: true,
-          },
-          order: { [campoOrdenamiento]: sortOrder ?? 'ASC' },
-          skip: (page - 1) * limit,
-          take: limit,
-        });
-
-      const totalPages = Math.ceil(total / limit);
-
-      return {
-        items: entidades.map((e) => mapearRespuesta(e)),
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPreviousPage: page > 1,
-        },
-      };
-    } catch (error) {
-      this.logger.error(
-        `Error al listar requisitos tributarios. Página: ${page}`,
-        error instanceof Error ? error.stack : String(error),
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const builder = this.requisitoTributarioRepository
+      .createQueryBuilder('configuracion')
+      .leftJoinAndSelect('configuracion.tipo_tramite', 'tipo_tramite')
+      .leftJoinAndSelect('configuracion.requisito', 'requisito')
+      .leftJoinAndSelect('configuracion.usuario_creador', 'usuario_creador')
+      .leftJoinAndSelect(
+        'configuracion.usuario_actualizador',
+        'usuario_actualizador',
       );
-      throw error;
+
+    if (query.status && query.status !== 'TODOS') {
+      builder.andWhere('configuracion.estado = :estado', {
+        estado: query.status,
+      });
     }
+    if (query.tipo_tramite_id) {
+      builder.andWhere('configuracion.tipo_tramite_id = :tipoId', {
+        tipoId: query.tipo_tramite_id,
+      });
+    }
+    if (query.requisito_id) {
+      builder.andWhere('configuracion.requisito_id = :requisitoId', {
+        requisitoId: query.requisito_id,
+      });
+    }
+    if (query.search?.trim()) {
+      builder.andWhere(
+        '(tipo_tramite.nombre ILIKE :busqueda OR requisito.nombre ILIKE :busqueda OR requisito.codigo ILIKE :busqueda OR requisito.descripcion ILIKE :busqueda)',
+        { busqueda: `%${query.search.trim()}%` },
+      );
+    }
+
+    const orden = query.sortOrder ?? 'ASC';
+    const ordenamiento: Record<string, string> = {
+      orden: 'configuracion.orden',
+      tipo_tramite_nombre: 'tipo_tramite.nombre',
+      requisito_nombre: 'requisito.nombre',
+      estado: 'configuracion.estado',
+      createdAt: 'configuracion.createdAt',
+    };
+    const sortBy =
+      ordenamiento[query.sortBy ?? 'orden'] ?? 'configuracion.orden';
+    const [entidades, total] = await builder
+      .orderBy(sortBy, orden)
+      .addOrderBy('requisito.nombre', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+    return {
+      items: entidades.map(mapearRespuesta),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
-  /**
-   * Obtiene los requisitos tributarios de un subtipo de trámite,
-   * ordenados según el campo orden.
-   */
-  async listarPorSubtipo(
-    subtipo_tramite_id: string,
+  async listarPorTipoTramite(
+    tipo_tramite_id: string,
   ): Promise<RequisitoTributarioResponse[]> {
-    const subtipo = await this.subtipoRepository.findOne({
-      where: { id: subtipo_tramite_id },
-    });
-
-    if (!subtipo) {
-      throw new NotFoundException('No existe el subtipo de trámite indicado.');
-    }
-
+    await this.obtenerTipoTributario(tipo_tramite_id);
     const entidades = await this.requisitoTributarioRepository.find({
       where: {
-        subtipo_tramite_id,
+        tipo_tramite_id,
         estado: 'ACTIVO',
+        deletedAt: IsNull(),
       },
       relations: {
-        subtipo_tramite: true,
+        tipo_tramite: true,
         requisito: true,
         usuario_creador: true,
         usuario_actualizador: true,
       },
-      order: {
-        orden: 'ASC',
-      },
+      order: { orden: 'ASC', requisito: { nombre: 'ASC' } },
     });
+    return entidades.map(mapearRespuesta);
+  }
 
-    return entidades.map((entidad) => mapearRespuesta(entidad));
+  /** Compatibilidad: los requisitos se configuran por tipo, no por subtipo. */
+  async listarPorSubtipo(
+    subtipo_tramite_id: string,
+  ): Promise<RequisitoTributarioResponse[]> {
+    const subtipo = await this.subtipoRepository.findOne({
+      where: { id: subtipo_tramite_id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!subtipo) {
+      throw new NotFoundException('No existe el subtipo de trámite indicado.');
+    }
+    return this.listarPorTipoTramite(subtipo.tipo_tramite_id);
   }
 
   async buscarPorId(id: string): Promise<RequisitoTributarioResponse> {
     const entidad = await this.requisitoTributarioRepository.findOne({
       where: { id },
       relations: {
-        subtipo_tramite: true,
+        tipo_tramite: true,
         requisito: true,
         usuario_creador: true,
         usuario_actualizador: true,
       },
     });
-
     if (!entidad) {
       throw new NotFoundException(
         'No se encontró el requisito tributario solicitado.',
       );
     }
-
     return mapearRespuesta(entidad);
   }
 
@@ -246,59 +234,32 @@ export class RequisitoTributarioService {
     const entidad = await this.requisitoTributarioRepository.findOne({
       where: { id },
     });
-
     if (!entidad) {
       throw new NotFoundException(
         'No se encontró el requisito tributario solicitado.',
       );
     }
-
     if (entidad.estado !== 'ACTIVO') {
       throw new BadRequestException(
         'No se puede actualizar un requisito tributario inactivo.',
       );
     }
 
-    if (
-      dto.subtipo_tramite_id &&
-      dto.subtipo_tramite_id !== entidad.subtipo_tramite_id
-    ) {
-      const subtipo = await this.subtipoRepository.findOne({
-        where: { id: dto.subtipo_tramite_id },
-      });
-      if (!subtipo) {
-        throw new BadRequestException(
-          'No existe el subtipo de trámite indicado.',
-        );
-      }
-    }
-
-    if (dto.requisito_id && dto.requisito_id !== entidad.requisito_id) {
-      const requisito = await this.requisitoRepository.findOne({
-        where: { id: dto.requisito_id },
-      });
-      if (!requisito) {
-        throw new BadRequestException(
-          'No existe el requisito del catálogo indicado.',
-        );
-      }
-    }
-
-    const subtipoNuevo = dto.subtipo_tramite_id ?? entidad.subtipo_tramite_id;
+    const tipoNuevo = dto.tipo_tramite_id ?? entidad.tipo_tramite_id;
     const requisitoNuevo = dto.requisito_id ?? entidad.requisito_id;
+    if (dto.tipo_tramite_id) await this.obtenerTipoTributario(tipoNuevo);
+    if (dto.requisito_id) await this.obtenerRequisito(requisitoNuevo);
+
     if (
-      subtipoNuevo !== entidad.subtipo_tramite_id ||
+      tipoNuevo !== entidad.tipo_tramite_id ||
       requisitoNuevo !== entidad.requisito_id
     ) {
       const existente = await this.requisitoTributarioRepository.findOne({
-        where: {
-          subtipo_tramite_id: subtipoNuevo,
-          requisito_id: requisitoNuevo,
-        },
+        where: { tipo_tramite_id: tipoNuevo, requisito_id: requisitoNuevo },
       });
       if (existente && existente.id !== id) {
         throw new ConflictException(
-          'Ya existe ese requisito asignado al subtipo de trámite.',
+          'Ese requisito ya está asignado al tipo de trámite.',
         );
       }
     }
@@ -306,16 +267,13 @@ export class RequisitoTributarioService {
     Object.assign(entidad, dto);
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
-
     try {
       await this.requisitoTributarioRepository.save(entidad);
-      return {
-        message: 'Requisito tributario actualizado correctamente.',
-      };
+      return { message: 'Requisito tributario actualizado correctamente.' };
     } catch (error) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ya existe ese requisito asignado al subtipo de trámite.',
+          'Ese requisito ya está asignado al tipo de trámite.',
         );
       }
       this.logger.error(
@@ -333,7 +291,6 @@ export class RequisitoTributarioService {
     const entidad = await this.requisitoTributarioRepository.findOne({
       where: { id },
     });
-
     if (!entidad) {
       throw new NotFoundException(
         'No se encontró el requisito tributario solicitado.',
@@ -342,26 +299,15 @@ export class RequisitoTributarioService {
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     entidad.estado = nuevoEstado;
-
-    if (nuevoEstado === 'INACTIVO') {
-      entidad.deletedAt = new Date();
-      entidad._user_delete = idUsuario;
-      entidad.usuario_eliminador = { id: idUsuario } as Usuario;
-    } else {
-      entidad.deletedAt = null;
-      entidad._user_delete = null;
-      entidad.usuario_eliminador = null;
-    }
-
+    entidad.deletedAt = nuevoEstado === 'INACTIVO' ? new Date() : null;
+    entidad._user_delete = nuevoEstado === 'INACTIVO' ? idUsuario : null;
+    entidad.usuario_eliminador =
+      nuevoEstado === 'INACTIVO' ? ({ id: idUsuario } as Usuario) : null;
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
-
     await this.requisitoTributarioRepository.save(entidad);
-
     return {
-      message: `Requisito tributario ${
-        nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
-      } correctamente.`,
+      message: `Requisito tributario ${nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente.`,
     };
   }
 }

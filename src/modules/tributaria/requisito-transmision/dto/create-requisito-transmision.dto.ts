@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -16,6 +17,11 @@ import {
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export class CreateRequisitoTransmisionDto {
+  @ApiPropertyOptional({ enum: ['PENDIENTE', 'OBSERVADO', 'VERIFICADO'] })
+  @IsOptional()
+  @IsIn(['PENDIENTE', 'OBSERVADO', 'VERIFICADO'])
+  estado_revision?: 'PENDIENTE' | 'OBSERVADO' | 'VERIFICADO';
+
   @ApiProperty({
     example: 'EL-UUID-DE-LA-TRANSMISION',
     description: 'UUID de la transmisión',
@@ -29,13 +35,6 @@ export class CreateRequisitoTransmisionDto {
   })
   @IsUUID('4', { message: 'El requisito_trib_id debe ser un UUID válido' })
   requisito_trib_id!: string;
-
-  @ApiProperty({
-    example: '19091325-8cbe-4007-be2a-0b3a11398e5e',
-    description: 'UUID del subtipo de trámite',
-  })
-  @IsUUID('4', { message: 'El subtipo_tramite_id debe ser un UUID válido' })
-  subtipo_tramite_id!: string;
 
   @ApiPropertyOptional({ example: false, default: false })
   @IsOptional()

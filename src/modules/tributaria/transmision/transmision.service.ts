@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, Repository } from 'typeorm';
 
 import { Transmision } from './entities/transmision.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
@@ -25,6 +25,13 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { mapearRespuesta } from './util/map-response-transmision.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
+import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
+import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
+import { RequisitoTributario } from '../requisito-tributario/entities/requisito-tributario.entity';
+import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
+import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.dto';
+import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -39,13 +46,12 @@ export class TransmisionService {
   private readonly logger = new Logger(TransmisionService.name);
   private readonly pasosAtencion = [
     'SOLICITUD',
-    'BIEN',
-    'PARTICIPANTES',
     'DOCUMENTOS',
-    'VALORACION',
+    'PARTICIPANTES',
+    'BIEN_SERVICIOS',
+    'LIQUIDACION',
     'PAGO',
-    'CONTROL',
-    'ENTREGA',
+    'FINALIZACION',
   ];
 
   constructor(
@@ -59,7 +65,115 @@ export class TransmisionService {
     private readonly inmuebleRepository: Repository<Inmueble>,
     @InjectRepository(Mueble)
     private readonly muebleRepository: Repository<Mueble>,
+    private readonly dataSource: DataSource,
   ) {}
+
+  async iniciarAtencion(
+    dto: IniciarAtencionTributariaDto,
+    idUsuario: string,
+  ): Promise<AtencionTributariaCreateResponse> {
+    if (Boolean(dto.persona_natural_id) === Boolean(dto.persona_juridica_id)) {
+      throw new BadRequestException('Seleccione una persona natural o jurídica.');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const tipoRepository = manager.getRepository(TipoTramite);
+      const subtipoRepository = manager.getRepository(SubtipoTramite);
+      const naturalRepository = manager.getRepository(PersonaNatural);
+      const juridicaRepository = manager.getRepository(PersonaJuridica);
+      const tramiteRepository = manager.getRepository(Tramite);
+      const transmisionRepository = manager.getRepository(Transmision);
+      const requisitoRepository = manager.getRepository(RequisitoTributario);
+      const requisitoEntregadoRepository = manager.getRepository(RequisitoTransmision);
+
+      const tipo = await tipoRepository.findOne({
+        where: { id: dto.tipo_tramite_id, grupo: 'TRIBUTARIO', estado: 'ACTIVO' },
+      });
+      if (!tipo) {
+        throw new BadRequestException('Seleccione un tipo de trámite activo del grupo TRIBUTARIO.');
+      }
+
+      const subtipo = await subtipoRepository.findOne({
+        where: { id: dto.subtipo_tramite_id, tipo_tramite_id: tipo.id, estado: 'ACTIVO' },
+      });
+      if (!subtipo) {
+        throw new BadRequestException('El subtipo no corresponde al tipo de trámite seleccionado.');
+      }
+
+      if (dto.persona_natural_id) {
+        const persona = await naturalRepository.findOne({
+          where: { id: dto.persona_natural_id, estado: 'ACTIVO' },
+        });
+        if (!persona) throw new BadRequestException('La persona natural no existe o está inactiva.');
+      }
+      if (dto.persona_juridica_id) {
+        const persona = await juridicaRepository.findOne({
+          where: { id: dto.persona_juridica_id, estado: 'ACTIVO' },
+        });
+        if (!persona) throw new BadRequestException('La persona jurídica no existe o está inactiva.');
+      }
+
+      const gestion = new Date().getFullYear();
+      await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [73521, gestion]);
+      const total = await tramiteRepository.count({ where: { gestion } });
+      const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
+      const fechaIngreso = dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10);
+      const tramite = await tramiteRepository.save(tramiteRepository.create({
+        tipo_tramite_id: tipo.id,
+        nro_tramite: nroTramite,
+        fecha_ingreso: fechaIngreso,
+        persona_natural_id: dto.persona_natural_id ?? null,
+        persona_juridica_id: dto.persona_juridica_id ?? null,
+        gestion,
+        observaciones: dto.observaciones?.trim() || null,
+        estado_tramite: 'REGISTRADO',
+        estado: 'ACTIVO',
+        user_created: idUsuario,
+      }));
+
+      const transmision = await transmisionRepository.save(transmisionRepository.create({
+        tramite_id: tramite.id,
+        subtipo_tramite_id: subtipo.id,
+        inmueble_id: null,
+        mueble_id: null,
+        fecha_hecho_generador: null,
+        fecha_liquidacion: null,
+        estado_transmision: 'BORRADOR',
+        paso_actual: 'SOLICITUD',
+        observaciones: dto.observaciones?.trim() || null,
+        estado: 'ACTIVO',
+        _user_created: idUsuario,
+        usuario_creador: { id: idUsuario } as Usuario,
+      }));
+
+      const requisitos = await requisitoRepository.find({
+        where: { tipo_tramite_id: tipo.id, estado: 'ACTIVO' },
+        order: { orden: 'ASC' },
+      });
+      if (requisitos.length > 0) {
+        await requisitoEntregadoRepository.save(requisitos.map((requisito) =>
+          requisitoEntregadoRepository.create({
+            transmision_id: transmision.id,
+            requisito_trib_id: requisito.id,
+            estado_revision: 'PENDIENTE',
+            entregado: false,
+            observaciones: null,
+            estado: 'ACTIVO',
+            _user_created: idUsuario,
+            usuario_creador: { id: idUsuario } as Usuario,
+          }),
+        ));
+      }
+
+      return {
+        message: 'La atención tributaria se inició correctamente.',
+        tramite_id: tramite.id,
+        transmision_id: transmision.id,
+        nro_tramite: tramite.nro_tramite,
+        paso_actual: transmision.paso_actual,
+      };
+    });
+  }
 
   private validarBienUnico(
     inmuebleId: string | null | undefined,
@@ -202,6 +316,7 @@ export class TransmisionService {
         where: filtros,
         relations: {
           subtipo_tramite: true,
+          tramite: { persona_natural: true, persona_juridica: true },
           usuario_creador: true,
           usuario_actualizador: true,
         },
@@ -237,6 +352,7 @@ export class TransmisionService {
       where: { id },
       relations: {
         subtipo_tramite: true,
+        tramite: { persona_natural: true, persona_juridica: true },
         usuario_creador: true,
         usuario_actualizador: true,
       },

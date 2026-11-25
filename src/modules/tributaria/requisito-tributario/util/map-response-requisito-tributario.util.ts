@@ -14,11 +14,12 @@ export function mapearRespuesta(
 ): RequisitoTributarioResponse {
   return {
     id: entidad.id,
-    subtipo_tramite_id: entidad.subtipo_tramite_id,
-    subtipo_tramite_nombre: entidad.subtipo_tramite?.nombre ?? null,
+    tipo_tramite_id: entidad.tipo_tramite_id,
+    tipo_tramite_nombre: entidad.tipo_tramite?.nombre ?? null,
     requisito_id: entidad.requisito_id,
+    requisito_nombre: entidad.requisito?.nombre ?? null,
+    requisito_codigo: entidad.requisito?.codigo ?? null,
     requisito_descripcion: entidad.requisito?.descripcion ?? null,
-    obligatorio: entidad.obligatorio,
     orden: entidad.orden,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,

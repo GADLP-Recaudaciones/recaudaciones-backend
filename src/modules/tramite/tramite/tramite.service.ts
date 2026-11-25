@@ -119,6 +119,19 @@ export class TramiteService {
   async listar(
     query: QueryTramiteDto,
   ): Promise<PaginatedResponse<TramiteResponse>> {
+    return this.listarDesdeEsquema(query, false);
+  }
+
+  async listarVut(
+    query: QueryTramiteDto,
+  ): Promise<PaginatedResponse<TramiteResponse>> {
+    return this.listarDesdeEsquema(query, true);
+  }
+
+  private async listarDesdeEsquema(
+    query: QueryTramiteDto,
+    soloVut: boolean,
+  ): Promise<PaginatedResponse<TramiteResponse>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const builder = this.repository
@@ -127,6 +140,14 @@ export class TramiteService {
       .leftJoinAndSelect('tramite.persona_natural', 'persona_natural')
       .leftJoinAndSelect('tramite.persona_juridica', 'persona_juridica')
       .where('tramite._deleted_at IS NULL');
+    if (soloVut) {
+      builder.innerJoin(
+        IngresoTramite,
+        'ingreso_vut',
+        'ingreso_vut.tramite_id = tramite.id AND ingreso_vut.estado = :estadoIngreso AND ingreso_vut._deleted_at IS NULL',
+        { estadoIngreso: 'ACTIVO' },
+      );
+    }
     if (query.tipo_tramite_id)
       builder.andWhere('tramite.tipo_tramite_id = :tipoId', {
         tipoId: query.tipo_tramite_id,

@@ -4,10 +4,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RequisitoTransmision } from './entities/requisito-transmision.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
 import { RequisitoTributario } from '../requisito-tributario/entities/requisito-tributario.entity';
-import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { RequisitoTransmisionController } from './requisito-transmision.controller';
 import { RequisitoTransmisionService } from './requisito-transmision.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 
 /**
  * Módulo: Tributaria - Requisito de Transmisión

@@ -1,5 +1,8 @@
 import { Entity, PrimaryGeneratedColumn, Column, Unique } from 'typeorm';
 
+export const GRUPOS_TIPO_TRAMITE = ['VUT', 'TRIBUTARIO'] as const;
+export type GrupoTipoTramite = (typeof GRUPOS_TIPO_TRAMITE)[number];
+
 @Entity({ schema: 'tramite', name: 'tipo_tramite' })
 @Unique('uq_tipo_tramite_nombre', ['nombre'])
 export class TipoTramite {
@@ -8,6 +11,9 @@ export class TipoTramite {
 
   @Column({ type: 'varchar', length: 150 })
   nombre!: string;
+
+  @Column({ type: 'varchar', length: 30, default: 'VUT' })
+  grupo!: GrupoTipoTramite;
 
   @Column({ type: 'text', nullable: true })
   descripcion!: string | null;

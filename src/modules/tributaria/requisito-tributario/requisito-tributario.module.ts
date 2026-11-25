@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { RequisitoTributario } from './entities/requisito-tributario.entity';
-import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.entity';
 import { RequisitoTributarioController } from './requisito-tributario.controller';
 import { RequisitoTributarioService } from './requisito-tributario.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
+import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 
 /**
  * Módulo: Tributaria - Requisito Tributario
@@ -21,6 +22,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
     TypeOrmModule.forFeature([
       RequisitoTributario,
       SubtipoTramite,
+      TipoTramite,
       Requisito,
       Usuario,
     ]),

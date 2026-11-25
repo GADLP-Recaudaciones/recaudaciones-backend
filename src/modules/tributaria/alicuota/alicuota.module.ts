@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Alicuota } from './entities/alicuota.entity';
-import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { AlicuotaController } from './alicuota.controller';
 import { AlicuotaService } from './alicuota.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 
 /**
  * Módulo: Tributaria - Alícuota
@@ -17,7 +17,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Alicuota, SubtipoTramite, Usuario]),
+    TypeOrmModule.forFeature([Alicuota, TipoTramite, Usuario]),
   ],
   controllers: [AlicuotaController],
   providers: [AlicuotaService],

@@ -19,19 +19,19 @@ import {
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-@Entity({ schema: 'tributaria', name: 'sujeto_transmision' })
+@Entity({ schema: 'tributaria', name: 'actuantes_operacion' })
 export class SujetoTransmision {
   /** Identificador UUID del sujeto de transmisión. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
   /** FK a la transmisión. */
-  @Column({ type: 'uuid', name: 'transmision_id' })
+  @Column({ type: 'uuid', name: 'liquidacion_id' })
   transmision_id!: string;
 
   /** Relación con la transmisión. */
   @ManyToOne(() => Transmision, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'transmision_id', referencedColumnName: 'id' })
+  @JoinColumn({ name: 'liquidacion_id', referencedColumnName: 'id' })
   transmision!: Transmision;
 
   /** FK a la persona natural (opcional). */
