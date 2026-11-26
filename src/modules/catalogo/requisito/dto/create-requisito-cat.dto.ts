@@ -8,6 +8,7 @@
  */
 
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 
 export class CreateRequisitoDtocat {
@@ -18,6 +19,9 @@ export class CreateRequisitoDtocat {
     maxLength: 300,
     type: String,
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsNotEmpty({ message: 'El nombre no puede estar vacío' })
   @IsString({ message: 'El nombre debe ser un texto' })
   @Matches(/\S/, { message: 'El nombre no puede estar vacío' })
@@ -47,6 +51,9 @@ export class CreateRequisitoDtocat {
     maxLength: 300,
     type: String,
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsNotEmpty({ message: 'La descripción no puede estar vacía' })
   @IsString({ message: 'La descripción debe ser un texto' })
   @MaxLength(300, {

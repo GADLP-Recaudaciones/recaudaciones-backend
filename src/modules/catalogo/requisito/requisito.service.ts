@@ -111,9 +111,8 @@ export class RequisitoService {
       descripcion: dto.descripcion,
       estado: 'ACTIVO',
       createdAt: new Date(),
-      updatedAt: new Date(),
       _user_created: idUsuario,
-      usuario_creador: { id: idUsuario } as Usuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
     });
 
     try {
@@ -224,9 +223,9 @@ export class RequisitoService {
       const [requisitos, total] = await this.requisitoRepository.findAndCount({
         where: condiciones,
         relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
-          usuario_eliminador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
+          _user_delete_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder ?? 'DESC',
@@ -274,9 +273,9 @@ export class RequisitoService {
     const requisito = await this.requisitoRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
-        usuario_eliminador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -310,9 +309,9 @@ export class RequisitoService {
         deletedAt: IsNull(),
       },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
-        usuario_eliminador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
       },
     });
 
@@ -399,7 +398,7 @@ export class RequisitoService {
 
     requisito.updatedAt = new Date();
     requisito._user_update = idUsuario;
-    requisito.usuario_actualizador = { id: idUsuario } as Usuario;
+    requisito._user_update_relacion = { id: idUsuario } as Usuario;
 
     try {
       await this.requisitoRepository.save(requisito);
@@ -460,18 +459,18 @@ export class RequisitoService {
       // Registra quién y cuándo realizó la desactivación.
       requisito._user_delete = idUsuario;
       requisito.deletedAt = new Date();
-      requisito.usuario_eliminador = { id: idUsuario } as Usuario;
+      requisito._user_delete_relacion = { id: idUsuario } as Usuario;
       requisito._user_update = null;
       requisito.updatedAt = null;
-      requisito.usuario_actualizador = null;
+      requisito._user_update_relacion = null;
     } else {
       // Al reactivar, limpia los datos de eliminación lógica.
       requisito._user_update = idUsuario;
       requisito.updatedAt = new Date();
-      requisito.usuario_actualizador = { id: idUsuario } as Usuario;
+      requisito._user_update_relacion = { id: idUsuario } as Usuario;
       requisito._user_delete = null;
       requisito.deletedAt = null;
-      requisito.usuario_eliminador = null;
+      requisito._user_delete_relacion = null;
     }
 
     try {

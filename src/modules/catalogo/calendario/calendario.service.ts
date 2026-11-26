@@ -115,9 +115,8 @@ export class CalendarioService {
       descripcion: dto.descripcion ?? null,
       estado: 'ACTIVO',
       createdAt: new Date(),
-      updatedAt: new Date(),
       _user_created: idUsuario,
-      usuario_creador: { id: idUsuario } as Usuario,
+      _user_created_relacion: { id: idUsuario } as Usuario,
     });
 
     try {
@@ -210,7 +209,7 @@ export class CalendarioService {
                 createdAt: fechaActual,
                 updatedAt: fechaActual,
                 _user_created: idUsuario,
-                usuario_creador: { id: idUsuario } as Usuario,
+                _user_created_relacion: { id: idUsuario } as Usuario,
               }),
             );
 
@@ -349,8 +348,8 @@ export class CalendarioService {
       const [registros, total] = await this.calendarioRepository.findAndCount({
         where: condiciones,
         relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder ?? 'DESC',
@@ -404,8 +403,8 @@ export class CalendarioService {
         estado: 'ACTIVO',
       },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -446,8 +445,8 @@ export class CalendarioService {
     const calendario = await this.calendarioRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -526,7 +525,7 @@ export class CalendarioService {
 
     calendario.updatedAt = new Date();
     calendario._user_update = idUsuario;
-    calendario.usuario_actualizador = { id: idUsuario } as Usuario;
+    calendario._user_update_relacion = { id: idUsuario } as Usuario;
 
     try {
       await this.calendarioRepository.save(calendario);
@@ -581,16 +580,16 @@ export class CalendarioService {
 
     calendario.updatedAt = new Date();
     calendario._user_update = idUsuario;
-    calendario.usuario_actualizador = { id: idUsuario } as Usuario;
+    calendario._user_update_relacion = { id: idUsuario } as Usuario;
 
     if (calendario.estado === 'INACTIVO') {
       calendario.deletedAt = new Date();
       calendario._user_delete = idUsuario;
-      calendario.usuario_eliminador = { id: idUsuario } as Usuario;
+      calendario._user_delete_relacion = { id: idUsuario } as Usuario;
     } else {
       calendario.deletedAt = null;
       calendario._user_delete = null;
-      calendario.usuario_eliminador = null;
+      calendario._user_delete_relacion = null;
     }
 
     try {

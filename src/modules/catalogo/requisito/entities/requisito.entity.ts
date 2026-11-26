@@ -123,7 +123,7 @@ export class Requisito {
     name: '_user_created',
     referencedColumnName: 'id',
   })
-  usuario_creador!: Usuario;
+  _user_created_relacion!: Usuario;
 
   /*
    * Identificador del usuario que actualizó el registro.
@@ -143,7 +143,7 @@ export class Requisito {
     name: '_user_update',
     referencedColumnName: 'id',
   })
-  usuario_actualizador!: Usuario | null;
+  _user_update_relacion!: Usuario | null;
 
   /*
    * Identificador del usuario que realizó la baja lógica.
@@ -163,5 +163,5 @@ export class Requisito {
     name: '_user_delete',
     referencedColumnName: 'id',
   })
-  usuario_eliminador!: Usuario | null;
+  _user_delete_relacion!: Usuario | null;
 }
