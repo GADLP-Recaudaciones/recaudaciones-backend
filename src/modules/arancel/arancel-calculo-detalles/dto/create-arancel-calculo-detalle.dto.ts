@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsNumber, IsOptional, Min, Max, IsInt } from 'class-validator';
+
+import { IsUUID, IsNumber, IsOptional, Min, Max } from 'class-validator';
+
 import { Type } from 'class-transformer';
 
 export class CreateArancelCalculoDetalleDto {
@@ -10,14 +12,17 @@ export class CreateArancelCalculoDetalleDto {
   @IsUUID()
   arancel_calculo_id!: string;
 
-  @ApiProperty({ example: 100.0, description: 'Límite inferior del tramo.' })
+  @ApiProperty({
+    example: 100,
+    description: 'Límite inferior del tramo.',
+  })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   desde!: number;
 
   @ApiPropertyOptional({
-    example: 1000.0,
+    example: 1000,
     description: 'Límite superior. NULL indica que no existe límite.',
     nullable: true,
   })
@@ -28,13 +33,13 @@ export class CreateArancelCalculoDetalleDto {
   hasta?: number | null;
 
   @ApiProperty({
-    example: 0.05,
-    description: 'Porcentaje de la base expresado en decimal. 5% = 0.05.',
+    example: 5,
+    description: 'Porcentaje base expresado de 0 a 100. Ejemplo: 5 = 5%.',
   })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0)
-  @Max(1)
+  @Max(100)
   porcentaje_base!: number;
 
   @ApiProperty({
@@ -47,22 +52,12 @@ export class CreateArancelCalculoDetalleDto {
   monto_base!: number;
 
   @ApiProperty({
-    example: 0.04,
-    description: 'Porcentaje sobre el excedente. 4% = 0.04.',
+    example: 4,
+    description: 'Porcentaje sobre el excedente. Ejemplo: 4 = 4%.',
   })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0)
-  @Max(1)
+  @Max(100)
   porcentaje_excedente!: number;
-
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Orden del tramo.',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  orden?: number;
 }

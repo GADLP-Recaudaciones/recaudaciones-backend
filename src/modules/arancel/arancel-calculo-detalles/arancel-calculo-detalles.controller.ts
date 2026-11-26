@@ -37,6 +37,7 @@ import { QueryArancelCalculoDetalleDto } from './dto/query-arancel-calculo-detal
 
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { ArancelCalculoDetalleService } from './arancel-calculo-detalles.service';
+import { CreateVariosArancelCalculoDetalleDto } from './dto/create-varios-arancel-calculo-detalle.dto';
 
 /**
  * Controlador: ArancelCalculoDetalleController
@@ -113,6 +114,38 @@ export class ArancelCalculoDetalleController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.arancelCalculoDetalleService.crear(dto, userId);
+  }
+
+  /*
+   * Registrar varios detalles de cálculo.
+   */
+  @Post('varios')
+  @ApiOperation({
+    summary: 'Registrar varios detalles de cálculo',
+    description:
+      'Registra múltiples rangos de cálculo y asigna automáticamente el orden de cada uno.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Detalles de cálculo registrados correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos de entrada inválidos.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Una configuración de cálculo no existe o está inactiva.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Existe un conflicto con los rangos registrados.',
+  })
+  crearVarios(
+    @Body() dto: CreateVariosArancelCalculoDetalleDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.arancelCalculoDetalleService.crearVarios(dto, userId);
   }
 
   /*

@@ -18,7 +18,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, IsNull, Not, Repository } from 'typeorm';
 
 import { ArancelCalculoDetalle } from './entities/arancel-calculo-detalle.entity';
 import { ArancelCalculo } from '../arancel-calculo/entities/arancel-calculo.entity';
@@ -54,6 +54,10 @@ export class ArancelCalculoDetalleService {
   /*
    * Registrar un nuevo detalle de configuración de cálculo.
    */
+  /*
+   * Registrar un nuevo detalle de configuración de cálculo.
+   * El orden se asigna automáticamente.
+   */
   async crear(
     dto: CreateArancelCalculoDetalleDto,
     idUsuario: string,
@@ -62,36 +66,55 @@ export class ArancelCalculoDetalleService {
 
     this.validarRango(dto.desde, dto.hasta);
 
-    await this.validarOrden(
-      this.arancelCalculoDetalleRepository,
-      dto.arancel_calculo_id,
-      dto.orden,
-    );
-
-    const detalle = this.arancelCalculoDetalleRepository.create({
-      arancel_calculo_id: dto.arancel_calculo_id,
-      desde: String(dto.desde),
-      hasta: dto.hasta != null ? String(dto.hasta) : null,
-      porcentaje_base: String(dto.porcentaje_base),
-      monto_base: String(dto.monto_base),
-      porcentaje_excedente: String(dto.porcentaje_excedente),
-      orden: dto.orden,
-      estado: 'ACTIVO',
-      _created_at: new Date(),
-      _updated_at: null,
-      _deleted_at: null,
-      _user_created: idUsuario,
-      _user_update: null,
-      _user_delete: null,
-    });
-
     try {
-      await this.arancelCalculoDetalleRepository.save(detalle);
+      return await this.arancelCalculoDetalleRepository.manager.transaction(
+        async (manager) => {
+          const repository = manager.getRepository(ArancelCalculoDetalle);
 
-      return {
-        message: 'Detalle de cálculo registrado correctamente',
-      };
+          const orden = await this.obtenerSiguienteOrden(
+            repository,
+            dto.arancel_calculo_id,
+          );
+
+          await this.validarRangoInfinito(
+            repository,
+            dto.arancel_calculo_id,
+            dto.hasta,
+          );
+
+          const detalle = repository.create({
+            arancel_calculo_id: dto.arancel_calculo_id,
+            desde: String(dto.desde),
+            hasta: dto.hasta != null ? String(dto.hasta) : null,
+            porcentaje_base: String(dto.porcentaje_base),
+            monto_base: String(dto.monto_base),
+            porcentaje_excedente: String(dto.porcentaje_excedente),
+            orden,
+            estado: 'ACTIVO',
+            _created_at: new Date(),
+            _updated_at: null,
+            _deleted_at: null,
+            _user_created: idUsuario,
+            _user_update: null,
+            _user_delete: null,
+          });
+
+          await repository.save(detalle);
+
+          return {
+            message: `Detalle de cálculo registrado correctamente con orden ${orden}`,
+          };
+        },
+      );
     } catch (error: unknown) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'El detalle de cálculo ya se encuentra registrado',
@@ -106,7 +129,6 @@ export class ArancelCalculoDetalleService {
       throw new InternalServerErrorException('No se pudo guardar el registro');
     }
   }
-
   /*
    * Registrar varios detalles de una configuración de cálculo.
    * La operación es transaccional.
@@ -124,54 +146,70 @@ export class ArancelCalculoDetalleService {
 
           const calculoRepository = manager.getRepository(ArancelCalculo);
 
-          // Evitar órdenes repetidos dentro del mismo envío.
-          const ordenesRegistradas = new Set<string>();
+          // 1. Validar configuración de cálculo.
+          const calculo = await calculoRepository.findOne({
+            where: {
+              id: dto.arancel_calculo_id,
+              estado: 'ACTIVO',
+              _deleted_at: IsNull(),
+            },
+          });
 
-          for (const detalleDto of dto.detalles) {
-            const calculo = await calculoRepository.findOne({
-              where: {
-                id: detalleDto.arancel_calculo_id,
-                estado: 'ACTIVO',
-                _deleted_at: IsNull(),
-              },
-            });
-
-            if (!calculo) {
-              throw new NotFoundException(
-                `No existe una configuración de cálculo activa con el identificador ${detalleDto.arancel_calculo_id}`,
-              );
-            }
-
-            this.validarRango(detalleDto.desde, detalleDto.hasta);
-
-            if (detalleDto.orden !== undefined) {
-              const claveOrden = `${detalleDto.arancel_calculo_id}:${detalleDto.orden}`;
-
-              if (ordenesRegistradas.has(claveOrden)) {
-                throw new ConflictException(
-                  `El orden ${detalleDto.orden} está repetido dentro de los detalles enviados`,
-                );
-              }
-
-              ordenesRegistradas.add(claveOrden);
-            }
-
-            await this.validarOrden(
-              detalleRepository,
-              detalleDto.arancel_calculo_id,
-              detalleDto.orden,
+          if (!calculo) {
+            throw new NotFoundException(
+              'No existe una configuración de cálculo activa con ese identificador',
             );
           }
 
-          const registros = dto.detalles.map((detalleDto) =>
-            detalleRepository.create({
-              arancel_calculo_id: detalleDto.arancel_calculo_id,
+          // 2. Validar que existan detalles.
+          if (!dto.detalles || dto.detalles.length === 0) {
+            throw new BadRequestException(
+              'Debe enviar al menos un detalle de cálculo',
+            );
+          }
+
+          // 3. Validar rangos y detectar rangos infinitos repetidos.
+          let existeRangoInfinito = false;
+
+          for (const detalleDto of dto.detalles) {
+            this.validarRango(detalleDto.desde, detalleDto.hasta);
+
+            if (detalleDto.hasta == null) {
+              if (existeRangoInfinito) {
+                throw new ConflictException(
+                  'No puede registrar más de un rango sin límite superior',
+                );
+              }
+
+              existeRangoInfinito = true;
+            }
+          }
+
+          // 4. Obtener siguiente orden.
+          let siguienteOrden = await this.obtenerSiguienteOrden(
+            detalleRepository,
+            dto.arancel_calculo_id,
+          );
+
+          // 5. Validar rango infinito existente.
+          if (existeRangoInfinito) {
+            await this.validarRangoInfinito(
+              detalleRepository,
+              dto.arancel_calculo_id,
+              null,
+            );
+          }
+
+          // 6. Crear detalles con orden automático.
+          const registros = dto.detalles.map((detalleDto) => {
+            const detalle = detalleRepository.create({
+              arancel_calculo_id: dto.arancel_calculo_id,
               desde: String(detalleDto.desde),
               hasta: detalleDto.hasta != null ? String(detalleDto.hasta) : null,
               porcentaje_base: String(detalleDto.porcentaje_base),
               monto_base: String(detalleDto.monto_base),
               porcentaje_excedente: String(detalleDto.porcentaje_excedente),
-              orden: detalleDto.orden,
+              orden: siguienteOrden++,
               estado: 'ACTIVO',
               _created_at: new Date(),
               _updated_at: null,
@@ -179,8 +217,10 @@ export class ArancelCalculoDetalleService {
               _user_created: idUsuario,
               _user_update: null,
               _user_delete: null,
-            }),
-          );
+            });
+
+            return detalle;
+          });
 
           await detalleRepository.save(registros);
         },
@@ -377,40 +417,43 @@ export class ArancelCalculoDetalleService {
       );
     }
 
-    // La configuración padre no se modifica desde este DTO.
+    // Mantener los límites actuales cuando no se envíen.
     const desde = dto.desde ?? detalle.desde;
 
     const hasta = dto.hasta !== undefined ? dto.hasta : detalle.hasta;
 
+    // Validar los límites del rango.
     this.validarRango(desde, hasta);
 
-    // Validar el orden únicamente cuando se envía.
-    if (dto.orden !== undefined) {
-      await this.validarOrden(
+    // Validar que no exista otro rango infinito.
+    if (dto.hasta !== undefined) {
+      await this.validarRangoInfinito(
         this.arancelCalculoDetalleRepository,
         detalle.arancel_calculo_id,
-        dto.orden,
+        dto.hasta,
         id,
       );
     }
 
+    // Actualizar únicamente los parámetros permitidos.
     Object.assign(detalle, {
       desde: String(desde),
       hasta: hasta != null ? String(hasta) : null,
+
       ...(dto.porcentaje_base !== undefined && {
         porcentaje_base: String(dto.porcentaje_base),
       }),
+
       ...(dto.monto_base !== undefined && {
         monto_base: String(dto.monto_base),
       }),
+
       ...(dto.porcentaje_excedente !== undefined && {
         porcentaje_excedente: String(dto.porcentaje_excedente),
       }),
-      ...(dto.orden !== undefined && {
-        orden: dto.orden,
-      }),
     });
 
+    // Mantener el orden asignado automáticamente.
     detalle._user_update = idUsuario;
     detalle._user_update_relacion = {
       id: idUsuario,
@@ -483,6 +526,14 @@ export class ArancelCalculoDetalleService {
         this.arancelCalculoDetalleRepository,
         detalle.arancel_calculo_id,
         detalle.orden,
+        id,
+      );
+
+      // Evitar reactivar un detalle con rango infinito si ya existe otro.
+      await this.validarRangoInfinito(
+        this.arancelCalculoDetalleRepository,
+        detalle.arancel_calculo_id,
+        detalle.hasta,
         id,
       );
     }
@@ -561,23 +612,17 @@ export class ArancelCalculoDetalleService {
       return;
     }
 
-    const query = repository
-      .createQueryBuilder('detalle')
-      .where('detalle.arancel_calculo_id = :calculoId', {
-        calculoId,
-      })
-      .andWhere('detalle.orden = :orden', {
-        orden,
-      })
-      .andWhere('detalle._deleted_at IS NULL');
+    const where: FindOptionsWhere<ArancelCalculoDetalle> = {
+      arancel_calculo_id: calculoId,
+      orden,
+      _deleted_at: IsNull(),
+    };
 
     if (excluirId) {
-      query.andWhere('detalle.id != :excluirId', {
-        excluirId,
-      });
+      where.id = Not(excluirId);
     }
 
-    const duplicado = await query.getOne();
+    const duplicado = await repository.findOne({ where });
 
     if (duplicado) {
       throw new ConflictException(
@@ -612,5 +657,59 @@ export class ArancelCalculoDetalleService {
         'El valor hasta debe ser mayor o igual al valor desde',
       );
     }
+  }
+
+  /*
+   * Validar que no exista otro rango sin límite superior activo
+   * dentro de la misma configuración.
+   */
+  private async validarRangoInfinito(
+    repository: Repository<ArancelCalculoDetalle>,
+    calculoId: string,
+    hasta: string | number | null | undefined,
+    excluirId?: string,
+  ): Promise<void> {
+    if (hasta !== null && hasta !== undefined) {
+      return;
+    }
+
+    const where: FindOptionsWhere<ArancelCalculoDetalle> = {
+      arancel_calculo_id: calculoId,
+      hasta: IsNull(),
+      estado: 'ACTIVO',
+      _deleted_at: IsNull(),
+    };
+
+    if (excluirId) {
+      where.id = Not(excluirId);
+    }
+
+    const existente = await repository.findOne({ where });
+
+    if (existente) {
+      throw new ConflictException(
+        'Ya existe un rango sin límite superior para esta configuración',
+      );
+    }
+  }
+  /*
+   * Obtener automáticamente el siguiente orden disponible
+   * dentro de una configuración de cálculo.
+   */
+  private async obtenerSiguienteOrden(
+    repository: Repository<ArancelCalculoDetalle>,
+    calculoId: string,
+  ): Promise<number> {
+    const ultimoDetalle = await repository.findOne({
+      where: {
+        arancel_calculo_id: calculoId,
+        _deleted_at: IsNull(),
+      },
+      order: {
+        orden: 'DESC',
+      },
+    });
+
+    return ultimoDetalle ? ultimoDetalle.orden + 1 : 1;
   }
 }

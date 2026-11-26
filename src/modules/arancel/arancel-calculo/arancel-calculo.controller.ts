@@ -29,6 +29,9 @@ import {
   ApiResponse,
   ApiParam,
   ApiOkResponse,
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiBody,
 } from '@nestjs/swagger';
 
 import { ArancelCalculoService } from './arancel-calculo.service';
@@ -38,6 +41,7 @@ import { UpdateArancelCalculoDto } from './dto/update-arancel-calculo.dto';
 import { QueryArancelCalculoDto } from './dto/query-arancel-calculo.dto';
 
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { CalcularArancelDto } from './dto/calcule-arancel-calculo.dto';
 
 @ApiTags('Arancel / Arancel Cálculo')
 @ApiBearerAuth('JWT')
@@ -87,6 +91,37 @@ export class ArancelCalculoController {
     return this.arancelCalculoService.crear(dto, userId);
   }
 
+  @Post('calcular')
+  @ApiOperation({
+    summary: 'Calcular arancel de protocolización',
+    description:
+      'Calcula el monto a pagar según el monto del contrato y los rangos configurados para el arancel.',
+  })
+  @ApiBody({
+    type: CalcularArancelDto,
+  })
+  @ApiOkResponse({
+    description: 'Cálculo realizado correctamente',
+    schema: {
+      example: {
+        monto_a_pagar: 165.99,
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'Datos inválidos o monto fuera de los rangos configurados',
+  })
+  @ApiNotFoundResponse({
+    description: 'Arancel o configuración de cálculo no encontrada',
+  })
+  calcular(
+    @Body() dto: CalcularArancelDto,
+  ): Promise<{ monto_a_pagar: number }> {
+    return this.arancelCalculoService.calcular(
+      dto.arancel_detalle_id,
+      dto.monto_contrato,
+    );
+  }
   /*
    * Nombre de la ruta: arancel-calculo
    * Método HTTP: GET
@@ -148,6 +183,25 @@ export class ArancelCalculoController {
   })
   obtenerPorId(@Param('id') id: string) {
     return this.arancelCalculoService.buscarPorId(id);
+  }
+
+  @Get('tiene-configuracion/:arancelDetalleId')
+  @ApiOperation({
+    summary: 'Verificar si un arancel tiene configuración de cálculo',
+  })
+  @ApiParam({
+    name: 'arancelDetalleId',
+    description: 'Identificador del detalle de arancel',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de configuración obtenido correctamente',
+  })
+  async tieneConfiguracion(
+    @Param('arancelDetalleId') arancelDetalleId: string,
+  ): Promise<{ permite_calculo: boolean }> {
+    return this.arancelCalculoService.tieneConfiguracion(arancelDetalleId);
   }
 
   /*

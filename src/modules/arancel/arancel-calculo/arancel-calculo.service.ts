@@ -16,7 +16,6 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
@@ -389,5 +388,145 @@ export class ArancelCalculoService {
         'No se pudo cambiar el estado del registro',
       );
     }
+  }
+
+  /*
+   * Calcular el arancel de protocolización según
+   * el monto del contrato y los rangos configurados.
+   */
+
+  async calcular(
+    arancelDetalleId: string,
+    montoContrato: number,
+  ): Promise<{ monto_a_pagar: number }> {
+    // 2. Buscar el arancel por su identificador.
+    const arancelDetalle = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: arancelDetalleId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!arancelDetalle) {
+      throw new NotFoundException(
+        'El arancel no existe o se encuentra inactivo',
+      );
+    }
+
+    // 3. Buscar la configuración de cálculo activa.
+    const calculo = await this.arancelCalculoRepository.findOne({
+      where: {
+        arancel_detalle_id: arancelDetalle.id,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+      relations: {
+        detalles: true,
+      },
+      order: {
+        vigencia_desde: 'DESC',
+      },
+    });
+
+    if (!calculo) {
+      throw new NotFoundException(
+        'No existe una configuración de cálculo activa para este arancel',
+      );
+    }
+
+    // 4. Obtener rangos activos.
+    const detalles = calculo.detalles
+      .filter(
+        (detalle) =>
+          detalle.estado === 'ACTIVO' && detalle._deleted_at === null,
+      )
+      .sort((a, b) => a.orden - b.orden);
+
+    if (detalles.length === 0) {
+      throw new NotFoundException(
+        'La configuración no tiene rangos de cálculo activos',
+      );
+    }
+
+    // 5. Validar parámetros numéricos de los rangos.
+    for (const detalle of detalles) {
+      const valores = [
+        detalle.desde,
+        detalle.monto_base,
+        detalle.porcentaje_excedente,
+      ];
+
+      if (
+        valores.some(
+          (valor) => !Number.isFinite(Number(valor)) || Number(valor) < 0,
+        )
+      ) {
+        throw new BadRequestException(
+          'La configuración contiene parámetros de cálculo inválidos',
+        );
+      }
+
+      if (
+        detalle.hasta !== null &&
+        (!Number.isFinite(Number(detalle.hasta)) ||
+          Number(detalle.hasta) < Number(detalle.desde))
+      ) {
+        throw new BadRequestException(
+          'La configuración contiene límites de rango inválidos',
+        );
+      }
+    }
+
+    // 6. Identificar el rango correspondiente.
+    const rango = detalles.find((detalle) => {
+      const desde = Number(detalle.desde);
+      const hasta = detalle.hasta !== null ? Number(detalle.hasta) : null;
+
+      return (
+        montoContrato >= desde && (hasta === null || montoContrato <= hasta)
+      );
+    });
+
+    if (!rango) {
+      throw new BadRequestException(
+        'El monto del contrato no corresponde a ningún rango configurado',
+      );
+    }
+
+    // 7. Aplicar fórmula:
+    // ((Monto contrato - Desde) * % excedente) + Monto base
+
+    const desde = Number(rango.desde);
+    const montoBase = Number(rango.monto_base);
+
+    const porcentajeExcedente = Number(rango.porcentaje_excedente) / 100;
+
+    const excedente = montoContrato - desde;
+
+    const montoPagar = montoBase + excedente * porcentajeExcedente;
+
+    // 8. Redondear a dos decimales.
+    const montoFinal = Math.round((montoPagar + Number.EPSILON) * 100) / 100;
+
+    // 9. Devolver resultado.
+    return {
+      monto_a_pagar: montoFinal,
+    };
+  }
+  async tieneConfiguracion(
+    arancelDetalleId: string,
+  ): Promise<{ permite_calculo: boolean }> {
+    const calculo = await this.arancelCalculoRepository.findOne({
+      where: {
+        arancel_detalle_id: arancelDetalleId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    return {
+      permite_calculo: !!calculo,
+    };
   }
 }

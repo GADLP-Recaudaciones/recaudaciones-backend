@@ -2,9 +2,18 @@ import { Module } from '@nestjs/common';
 import { ArancelCalculoService } from './arancel-calculo.service';
 import { ArancelCalculoController } from './arancel-calculo.controller';
 import { ArancelCalculoDetallesModule } from '../arancel-calculo-detalles/arancel-calculo-detalles.module';
+import { ArancelDetalleModule } from '../arancel-detalle/arancel-detalle.module';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ArancelDetalle } from '../arancel-detalle/entities/arancel-detalle.entity';
+import { ArancelCalculo } from './entities/arancel-calculo.entity';
 
 @Module({
-  imports: [ArancelCalculoModule, ArancelCalculoDetallesModule],
+  imports: [
+    TypeOrmModule.forFeature([ArancelDetalle, ArancelCalculo]),
+    ArancelCalculoModule,
+    ArancelCalculoDetallesModule,
+    ArancelDetalleModule,
+  ],
   controllers: [ArancelCalculoController],
   providers: [ArancelCalculoService],
 })
