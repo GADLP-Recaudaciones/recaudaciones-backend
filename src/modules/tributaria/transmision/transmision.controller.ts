@@ -174,7 +174,7 @@ export class TransmisionController {
   ): Promise<TransmisionResponse> {
     return this.transmisionService.actualizarProgreso(
       id,
-      dto.paso_actual,
+      dto.estado_tramite,
       idUsuario,
     );
   }

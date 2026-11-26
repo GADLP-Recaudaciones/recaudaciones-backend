@@ -124,15 +124,6 @@ export class Transmision {
   @Column({ type: 'varchar', length: 30, name: 'estado_transmision' })
   estado_transmision!: string;
 
-  /** Último paso completado del wizard de atención tributaria. */
-  @Column({
-    type: 'varchar',
-    length: 30,
-    name: 'paso_actual',
-    default: 'SOLICITUD',
-  })
-  paso_actual!: string;
-
   /** Observaciones adicionales. */
   @Column({ type: 'text', nullable: true })
   observaciones!: string | null;

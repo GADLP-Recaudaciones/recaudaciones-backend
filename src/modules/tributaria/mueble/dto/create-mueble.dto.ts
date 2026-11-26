@@ -18,6 +18,12 @@ import {
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export class CreateMuebleDto {
+  @ApiProperty({ example: 'MUE-000001', maxLength: 50 })
+  @IsString({ message: 'El número de mueble debe ser un texto' })
+  @Matches(/\S/, { message: 'El número de mueble no puede estar vacío' })
+  @MaxLength(50)
+  numero_mueble!: string;
+
   @ApiProperty({ example: 'VEHICULO', maxLength: 50 })
   @IsString({ message: 'El tipo de bien debe ser un texto' })
   @Matches(/\S/, { message: 'El tipo de bien no puede estar vacío' })

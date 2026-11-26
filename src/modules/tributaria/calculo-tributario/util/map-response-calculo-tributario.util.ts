@@ -35,6 +35,8 @@ export function mapearRespuesta(
     fecha_calculo: entidad.fecha_calculo,
     vigente: entidad.vigente,
     estado: entidad.estado,
+    puede_pagar: entidad.vigente && entidad.estado === 'ACTIVO',
+    recargos_pendientes: entidad.parametros_aplicados?.recargos_pendientes === true,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
     responsable_actualizacion: entidad.usuario_actualizador?.username ?? null,
   };

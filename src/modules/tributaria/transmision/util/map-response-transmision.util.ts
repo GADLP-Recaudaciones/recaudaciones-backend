@@ -33,7 +33,6 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     ufv_actual: entidad.ufv_actual,
     ufv_hecho_generador: entidad.ufv_hecho_generador,
     estado_transmision: entidad.estado_transmision,
-    paso_actual: entidad.paso_actual ?? 'SOLICITUD',
     observaciones: entidad.observaciones,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
@@ -47,5 +46,51 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     persona_documento: personaNatural
       ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''}`
       : personaJuridica?.nit ? `NIT ${personaJuridica.nit}` : null,
+    tipo_tramite_nombre: tramite?.tipo_tramite?.nombre ?? null,
+    estado_tramite: tramite?.estado_tramite ?? 'SOLICITUD',
+    bien_descripcion: entidad.inmueble
+      ? [`Inmueble ${entidad.inmueble.numero_inmueble}`, entidad.inmueble.direccion, entidad.inmueble.codigo_catastral ? `Catastro ${entidad.inmueble.codigo_catastral}` : null]
+          .filter(Boolean)
+          .join(' · ')
+      : entidad.mueble
+        ? [`Mueble ${entidad.mueble.numero_mueble}`, entidad.mueble.descripcion, entidad.mueble.placa, entidad.mueble.matricula]
+            .filter(Boolean)
+            .join(' · ')
+        : null,
+    inmueble_datos: entidad.inmueble
+      ? {
+          numero_inmueble: entidad.inmueble.numero_inmueble,
+          codigo_catastral: entidad.inmueble.codigo_catastral,
+          folio_real: entidad.inmueble.folio_real,
+          direccion: entidad.inmueble.direccion,
+          superficie_transferida: entidad.inmueble.superficie_transferida,
+          localidad: entidad.inmueble.localidad,
+          zona: entidad.inmueble.zona,
+          superficie_total: entidad.inmueble.superficie_total,
+          tipo_inmueble: entidad.inmueble.tipo_inmueble,
+          valor_catastral: entidad.inmueble.valor_catastral,
+          unidad_medida: entidad.inmueble.unidad_medida,
+          gestion_catastro: entidad.inmueble.gestion_catastro,
+        }
+      : null,
+    mueble_datos: entidad.mueble
+      ? {
+          numero_mueble: entidad.mueble.numero_mueble,
+          tipo_bien: entidad.mueble.tipo_bien,
+          descripcion: entidad.mueble.descripcion,
+          matricula: entidad.mueble.matricula,
+          marca: entidad.mueble.marca,
+          modelo: entidad.mueble.modelo,
+          anio: entidad.mueble.anio,
+          placa: entidad.mueble.placa,
+          valor: entidad.mueble.valor,
+          detalle: entidad.mueble.detalle,
+          eslora: entidad.mueble.eslora,
+          material_construccion: entidad.mueble.material_construccion,
+          potencia_motor: entidad.mueble.potencia_motor,
+          cilindrada: entidad.mueble.cilindrada,
+          procedencia: entidad.mueble.procedencia,
+        }
+      : null,
   };
 }

@@ -7,11 +7,19 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiResponse,
@@ -29,15 +37,42 @@ import {
 } from './interface/tributario-adjunto-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { UploadTributarioAdjuntoDto } from './dto/upload-tributario-adjunto.dto';
 
 @ApiTags('Tributaria / Adjunto')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('tributaria/tributario-adjunto')
 export class TributarioAdjuntoController {
-  constructor(
-    private readonly adjuntoService: TributarioAdjuntoService,
-  ) {}
+  constructor(private readonly adjuntoService: TributarioAdjuntoService) {}
+
+  @Post('subir')
+  @ApiOperation({ summary: 'Subir un archivo para un requisito tributario' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['requisito_entregado_id', 'archivo'],
+      properties: {
+        requisito_entregado_id: { type: 'string', format: 'uuid' },
+        descripcion: { type: 'string' },
+        archivo: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('archivo', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  subirArchivo(
+    @Body() dto: UploadTributarioAdjuntoDto,
+    @UploadedFile() archivo: Express.Multer.File,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ) {
+    return this.adjuntoService.subirArchivo(dto, archivo, idUsuario);
+  }
 
   /*
   Nombre de la ruta: tributaria/tributario-adjunto
@@ -113,6 +148,16 @@ export class TributarioAdjuntoController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TributarioAdjuntoResponse> {
     return this.adjuntoService.buscarPorId(id);
+  }
+
+  @Get(':id/descargar')
+  @ApiOperation({ summary: 'Descargar un archivo adjunto tributario' })
+  async descargar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const archivo = await this.adjuntoService.obtenerRutaDescarga(id);
+    return res.download(archivo.ruta, archivo.nombre);
   }
 
   /*

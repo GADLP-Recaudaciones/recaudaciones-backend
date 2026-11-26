@@ -43,8 +43,14 @@ export class InmuebleService {
     dto: CreateInmuebleDto,
     idUsuario: string,
   ): Promise<InmuebleCreateResponse> {
+    const numero = dto.numero_inmueble.trim().toUpperCase();
+    const existente = await this.inmuebleRepository.findOne({ where: { numero_inmueble: numero } });
+    if (existente) {
+      throw new ConflictException('Ya existe un inmueble con ese número.');
+    }
     const entidad = this.inmuebleRepository.create({
       ...dto,
+      numero_inmueble: numero,
       estado: 'ACTIVO',
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
@@ -58,7 +64,7 @@ export class InmuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un inmueble con esos datos.');
+        throw new ConflictException('Ya existe un inmueble con ese número.');
       }
       this.logger.error(
         `Error al crear inmueble. Código catastral: ${dto.codigo_catastral ?? 'N/A'}`,
@@ -75,6 +81,7 @@ export class InmuebleService {
       page = 1,
       limit = 10,
       search,
+      numero_inmueble,
       codigo_catastral,
       gestion_catastro,
       status,
@@ -101,6 +108,10 @@ export class InmuebleService {
       filtros.codigo_catastral = codigo_catastral;
     }
 
+    if (numero_inmueble?.trim()) {
+      filtros.numero_inmueble = ILike(numero_inmueble.trim());
+    }
+
     if (gestion_catastro) {
       filtros.gestion_catastro = gestion_catastro;
     }
@@ -111,6 +122,7 @@ export class InmuebleService {
       const busqueda = ILike(`%${search.trim()}%`);
       condiciones.push(
         { ...filtros, direccion: busqueda },
+        { ...filtros, numero_inmueble: busqueda },
         { ...filtros, localidad: busqueda },
         { ...filtros, codigo_catastral: busqueda },
         { ...filtros, folio_real: busqueda },
@@ -186,6 +198,16 @@ export class InmuebleService {
       );
     }
 
+    if (dto.numero_inmueble && dto.numero_inmueble.trim().toUpperCase() !== entidad.numero_inmueble) {
+      const existente = await this.inmuebleRepository.findOne({
+        where: { numero_inmueble: ILike(dto.numero_inmueble.trim()) },
+      });
+      if (existente && existente.id !== id) {
+        throw new ConflictException('Ya existe un inmueble con ese número.');
+      }
+      dto.numero_inmueble = dto.numero_inmueble.trim().toUpperCase();
+    }
+
     Object.assign(entidad, dto);
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
@@ -197,7 +219,7 @@ export class InmuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un inmueble con esos datos.');
+        throw new ConflictException('Ya existe un inmueble con ese número.');
       }
       this.logger.error(
         `Error al actualizar inmueble. ID: ${id}`,

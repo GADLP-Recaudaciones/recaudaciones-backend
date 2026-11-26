@@ -12,6 +12,7 @@ import { MuebleResponse } from '../interface/mueble-response.interface';
 export function mapearRespuesta(entidad: Mueble): MuebleResponse {
   return {
     id: entidad.id,
+    numero_mueble: entidad.numero_mueble,
     tipo_bien: entidad.tipo_bien,
     descripcion: entidad.descripcion,
     matricula: entidad.matricula,

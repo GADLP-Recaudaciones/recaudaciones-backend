@@ -5,10 +5,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Pago } from './entities/pago.entity';
 import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
+import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Pago, CuentaBancaria, Tramite]),
+    TypeOrmModule.forFeature([Pago, CuentaBancaria, Tramite, Transmision, CalculoTributario]),
   ],
   controllers: [PagoController],
   providers: [PagoService],

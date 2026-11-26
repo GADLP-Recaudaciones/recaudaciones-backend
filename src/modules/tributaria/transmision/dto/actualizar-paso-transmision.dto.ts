@@ -12,7 +12,7 @@ export const PASOS_ATENCION_TRIBUTARIA = [
 ] as const;
 
 export class ActualizarPasoTransmisionDto {
-  @ApiProperty({ enum: PASOS_ATENCION_TRIBUTARIA })
+  @ApiProperty({ enum: PASOS_ATENCION_TRIBUTARIA, name: 'estado_tramite' })
   @IsIn(PASOS_ATENCION_TRIBUTARIA)
-  paso_actual!: (typeof PASOS_ATENCION_TRIBUTARIA)[number];
+  estado_tramite!: (typeof PASOS_ATENCION_TRIBUTARIA)[number];
 }
