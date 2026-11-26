@@ -185,6 +185,30 @@ export class ArancelCalculoController {
     return this.arancelCalculoService.buscarPorId(id);
   }
 
+  @Get('por-arancel-detalle/:arancelDetalleId')
+  @ApiOperation({
+    summary: 'Obtener configuración de cálculo por detalle de arancel',
+    description:
+      'Obtiene la configuración de cálculo asociada a un detalle de arancel.',
+  })
+  @ApiParam({
+    name: 'arancelDetalleId',
+    description: 'Identificador UUID del detalle de arancel.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Configuración encontrada.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe configuración para el detalle de arancel.',
+  })
+  obtenerPorArancelDetalle(
+    @Param('arancelDetalleId') arancelDetalleId: string,
+  ) {
+    return this.arancelCalculoService.buscarPorArancelDetalle(arancelDetalleId);
+  }
+
   @Get('tiene-configuracion/:arancelDetalleId')
   @ApiOperation({
     summary: 'Verificar si un arancel tiene configuración de cálculo',

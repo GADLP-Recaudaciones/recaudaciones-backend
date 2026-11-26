@@ -232,6 +232,35 @@ export class ArancelCalculoDetalleController {
     return this.arancelCalculoDetalleService.buscarPorId(id);
   }
 
+  @Get('por-configuracion/:arancelCalculoId')
+  @ApiOperation({
+    summary: 'Listar detalles por configuración de cálculo',
+    description:
+      'Obtiene todos los detalles asociados a una configuración de cálculo de arancel, ordenados por su número de orden.',
+  })
+  @ApiParam({
+    name: 'arancelCalculoId',
+    description: 'Identificador UUID de la configuración de cálculo.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @ApiOkResponse({
+    description:
+      'Detalles de la configuración de cálculo obtenidos correctamente.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Acceso denegado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No existe la configuración de cálculo indicada.',
+  })
+  listarPorConfiguracion(@Param('arancelCalculoId') arancelCalculoId: string) {
+    return this.arancelCalculoDetalleService.listarPorConfiguracion(
+      arancelCalculoId,
+    );
+  }
+
   /*
    * Nombre de la ruta: arancel-calculo-detalle/:id
    * Método HTTP: PATCH
@@ -257,6 +286,7 @@ export class ArancelCalculoDetalleController {
    * Notas adicionales:
    * El identificador del usuario se obtiene desde el JWT.
    */
+
   @Patch(':id')
   @ApiOperation({
     summary: 'Actualizar detalle de cálculo',

@@ -529,4 +529,22 @@ export class ArancelCalculoService {
       permite_calculo: !!calculo,
     };
   }
+  async buscarPorArancelDetalle(
+    arancelDetalleId: string,
+  ): Promise<ArancelCalculoResponse> {
+    const configuracion = await this.arancelCalculoRepository.findOne({
+      where: {
+        arancel_detalle_id: arancelDetalleId,
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!configuracion) {
+      throw new NotFoundException(
+        'No existe configuración de cálculo para este detalle de arancel.',
+      );
+    }
+
+    return configuracion;
+  }
 }

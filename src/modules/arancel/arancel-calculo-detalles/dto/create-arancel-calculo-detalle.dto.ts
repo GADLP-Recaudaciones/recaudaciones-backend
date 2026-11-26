@@ -33,11 +33,11 @@ export class CreateArancelCalculoDetalleDto {
   hasta?: number | null;
 
   @ApiProperty({
-    example: 5,
+    example: 5.0,
     description: 'Porcentaje base expresado de 0 a 100. Ejemplo: 5 = 5%.',
   })
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
   porcentaje_base!: number;
@@ -52,11 +52,11 @@ export class CreateArancelCalculoDetalleDto {
   monto_base!: number;
 
   @ApiProperty({
-    example: 4,
-    description: 'Porcentaje sobre el excedente. Ejemplo: 4 = 4%.',
+    example: 1.5,
+    description: 'Porcentaje sobre el excedente. Ejemplo: 1.50 = 1.50%.',
   })
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
   porcentaje_excedente!: number;

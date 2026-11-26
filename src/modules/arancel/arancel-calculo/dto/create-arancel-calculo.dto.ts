@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsUUID,
   IsString,
@@ -21,6 +22,9 @@ export class CreateArancelCalculoDto {
     example: 'Tabla de protocolización 2026',
     maxLength: 150,
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @IsNotEmpty()
   @MaxLength(150)

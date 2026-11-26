@@ -712,4 +712,47 @@ export class ArancelCalculoDetalleService {
 
     return ultimoDetalle ? ultimoDetalle.orden + 1 : 1;
   }
+
+  /*
+   * Listar todos los detalles asociados a una configuración de cálculo.
+   * Los registros se ordenan según su orden de cálculo.
+   */
+  async listarPorConfiguracion(
+    arancelCalculoId: string,
+  ): Promise<ArancelCalculoDetalleResponse[]> {
+    // 1. Verificar que exista la configuración de cálculo.
+    const configuracion = await this.arancelCalculoRepository.findOne({
+      where: {
+        id: arancelCalculoId,
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!configuracion) {
+      throw new NotFoundException(
+        'No existe una configuración de cálculo con ese identificador',
+      );
+    }
+
+    // 2. Obtener los detalles asociados a la configuración.
+    const detalles = await this.arancelCalculoDetalleRepository.find({
+      where: {
+        arancel_calculo_id: arancelCalculoId,
+        _deleted_at: IsNull(),
+        estado: 'ACTIVO',
+      },
+      relations: {
+        arancel_calculo: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
+      },
+      order: {
+        orden: 'ASC',
+      },
+    });
+
+    // 3. Mapear la respuesta.
+    return detalles.map((detalle) => mapearRespuestaDetalle(detalle));
+  }
 }

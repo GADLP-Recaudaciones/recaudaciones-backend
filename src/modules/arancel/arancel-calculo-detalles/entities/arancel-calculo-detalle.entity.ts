@@ -47,11 +47,12 @@ export class ArancelCalculoDetalle {
   })
   hasta!: string | null;
 
+  // Porcentaje base: máximo 2 decimales.
   @Column({
     type: 'numeric',
     name: 'porcentaje_base',
     precision: 10,
-    scale: 6,
+    scale: 2,
   })
   porcentaje_base!: string;
 
@@ -63,11 +64,12 @@ export class ArancelCalculoDetalle {
   })
   monto_base!: string;
 
+  // Porcentaje excedente: máximo 2 decimales.
   @Column({
     type: 'numeric',
     name: 'porcentaje_excedente',
     precision: 10,
-    scale: 6,
+    scale: 2,
   })
   porcentaje_excedente!: string;
 
@@ -118,7 +120,7 @@ export class ArancelCalculoDetalle {
   _deleted_at!: Date | null;
 
   /*
-   * id del usuario creador.
+   * ID del usuario creador.
    */
   @Column({
     type: 'varchar',
@@ -140,7 +142,7 @@ export class ArancelCalculoDetalle {
   _user_created_relacion!: Usuario;
 
   /*
-   * id del usuario actualizador.
+   * ID del usuario actualizador.
    */
   @Column({
     type: 'varchar',
@@ -163,7 +165,7 @@ export class ArancelCalculoDetalle {
   _user_update_relacion!: Usuario | null;
 
   /*
-   * id del usuario que realizó la baja lógica.
+   * ID del usuario que realizó la baja lógica.
    */
   @Column({
     type: 'varchar',
