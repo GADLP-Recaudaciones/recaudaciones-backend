@@ -29,6 +29,7 @@ import {
 } from './interface/calculo-tributario-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
 
 @ApiTags('Tributaria / Cálculo Tributario')
 @ApiBearerAuth('JWT')
@@ -38,6 +39,26 @@ export class CalculoTributarioController {
   constructor(
     private readonly calculoTributarioService: CalculoTributarioService,
   ) {}
+
+  @Post('calcular')
+  @ApiOperation({ summary: 'Calcular y guardar la liquidación tributaria' })
+  @ApiResponse({ status: 201, description: 'Cálculo generado.' })
+  @ApiResponse({ status: 400, description: 'Faltan datos o UFV para calcular.' })
+  async calcular(
+    @Body() dto: CalcularCalculoTributarioDto,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ): Promise<CalculoTributarioResponse> {
+    return this.calculoTributarioService.calcular(dto, idUsuario);
+  }
+
+  @Get(':transmisionId/impresion')
+  @ApiOperation({ summary: 'Generar la proforma imprimible de una liquidación tributaria' })
+  @ApiParam({ name: 'transmisionId', description: 'UUID de la liquidación tributaria' })
+  async imprimirLiquidacion(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+  ): Promise<{ html: string }> {
+    return { html: await this.calculoTributarioService.generarDocumentoImpresion(transmisionId) };
+  }
 
   /*
   Nombre de la ruta: tributaria/calculo-tributario

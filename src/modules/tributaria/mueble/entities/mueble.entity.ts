@@ -3,6 +3,7 @@ import {
   Column,
   Entity,
   JoinColumn,
+  Index,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -17,10 +18,15 @@ import {
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 @Entity({ schema: 'tributaria', name: 'mueble' })
+@Index('uq_tributaria_mueble_numero', ['numero_mueble'], { unique: true })
 export class Mueble {
   /** Identificador UUID del mueble. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
+
+  /** Número único utilizado para identificar y buscar el mueble. */
+  @Column({ type: 'varchar', length: 50, name: 'numero_mueble' })
+  numero_mueble!: string;
 
   /** Tipo de bien mueble. */
   @Column({ type: 'varchar', length: 50, name: 'tipo_bien' })

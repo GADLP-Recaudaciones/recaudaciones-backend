@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { RequisitoTributario } from './entities/requisito-tributario.entity';
 import { TipoTramite } from 'src/modules/tramite/tipo-tramite/entities/tipo-tramite.entity';
 import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
@@ -68,35 +68,71 @@ export class RequisitoTributarioService {
     idUsuario: string,
   ): Promise<RequisitoTributarioCreateResponse> {
     await this.obtenerTipoTributario(dto.tipo_tramite_id);
-    await this.obtenerRequisito(dto.requisito_id);
-    const existente = await this.requisitoTributarioRepository.findOne({
-      where: {
-        tipo_tramite_id: dto.tipo_tramite_id,
-        requisito_id: dto.requisito_id,
-      },
-    });
-    if (existente) {
-      throw new ConflictException(
-        'Ese requisito ya está asignado al tipo de trámite.',
+    const requisitoIds = [
+      ...new Set(
+        dto.requisito_ids ?? (dto.requisito_id ? [dto.requisito_id] : []),
+      ),
+    ];
+    if (requisitoIds.length === 0) {
+      throw new BadRequestException(
+        'Seleccione al menos un requisito del catálogo.',
+      );
+    }
+    if (dto.requisito_ids && dto.requisito_id) {
+      throw new BadRequestException(
+        'Envíe requisito_ids o requisito_id, no ambos.',
       );
     }
 
-    const entidad = this.requisitoTributarioRepository.create({
-      ...dto,
-      estado: 'ACTIVO',
-      _user_created: idUsuario,
-      usuario_creador: { id: idUsuario } as Usuario,
+    const requisitos = await this.requisitoRepository.find({
+      where: { id: In(requisitoIds), estado: 'ACTIVO', deletedAt: IsNull() },
     });
+    if (requisitos.length !== requisitoIds.length) {
+      throw new BadRequestException(
+        'Uno o más requisitos no existen o están inactivos.',
+      );
+    }
+
+    const existentes = await this.requisitoTributarioRepository.find({
+      where: requisitoIds.map((requisitoId) => ({
+        tipo_tramite_id: dto.tipo_tramite_id,
+        requisito_id: requisitoId,
+      })),
+    });
+    if (existentes.length > 0) {
+      throw new ConflictException(
+        'Uno o más requisitos seleccionados ya están asignados al tipo de trámite.',
+      );
+    }
+
     try {
-      const guardada = await this.requisitoTributarioRepository.save(entidad);
+      const guardadas =
+        await this.requisitoTributarioRepository.manager.transaction(
+          async (manager) => {
+            const repositorio = manager.getRepository(RequisitoTributario);
+            const entidades = requisitoIds.map((requisitoId, indice) =>
+              repositorio.create({
+                tipo_tramite_id: dto.tipo_tramite_id,
+                requisito_id: requisitoId,
+                orden: (dto.orden ?? 0) + indice,
+                estado: 'ACTIVO',
+                _user_created: idUsuario,
+                usuario_creador: { id: idUsuario } as Usuario,
+              }),
+            );
+            return repositorio.save(entidades);
+          },
+        );
       return {
-        message: 'Requisito tributario registrado correctamente.',
-        id: guardada.id,
+        message: `${guardadas.length} requisito(s) tributario(s) registrado(s) correctamente.`,
+        id: guardadas[0].id,
+        ids: guardadas.map((requisito) => requisito.id),
+        total: guardadas.length,
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
-          'Ese requisito ya está asignado al tipo de trámite.',
+          'Uno o más requisitos seleccionados ya están asignados al tipo de trámite.',
         );
       }
       this.logger.error(

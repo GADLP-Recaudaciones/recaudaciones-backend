@@ -3,6 +3,7 @@ import {
   Column,
   Entity,
   JoinColumn,
+  Index,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -17,10 +18,15 @@ import {
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 @Entity({ schema: 'tributaria', name: 'inmueble' })
+@Index('uq_tributaria_inmueble_numero', ['numero_inmueble'], { unique: true })
 export class Inmueble {
   /** Identificador UUID del inmueble. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
+
+  /** Número único utilizado para identificar y buscar el inmueble. */
+  @Column({ type: 'varchar', length: 50, name: 'numero_inmueble' })
+  numero_inmueble!: string;
 
   /** Código catastral del inmueble. */
   @Column({

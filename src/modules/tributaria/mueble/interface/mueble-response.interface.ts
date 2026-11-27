@@ -8,6 +8,7 @@
  */
 export interface MuebleResponse {
   id: string;
+  numero_mueble: string;
   tipo_bien: string;
   descripcion: string;
   matricula: string | null;

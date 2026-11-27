@@ -8,6 +8,7 @@
  */
 export interface InmuebleResponse {
   id: string;
+  numero_inmueble: string;
   codigo_catastral: string | null;
   folio_real: string | null;
   direccion: string;

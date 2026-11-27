@@ -15,6 +15,7 @@ export function mapearRespuesta(
   return {
     id: entidad.id,
     transmision_id: entidad.transmision_id,
+    requisito_entregado_id: entidad.requisito_entregado_id,
     nombre_origen: entidad.nombre_origen,
     nombre_archivo: entidad.nombre_archivo,
     ruta: entidad.ruta,

@@ -23,6 +23,8 @@ export interface RequisitoTributarioResponse {
 export interface RequisitoTributarioCreateResponse {
   message: string;
   id: string;
+  ids: string[];
+  total: number;
 }
 
 export interface RequisitoTributarioMessageResponse {

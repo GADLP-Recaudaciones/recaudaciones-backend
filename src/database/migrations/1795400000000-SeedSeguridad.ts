@@ -94,6 +94,7 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         ('TRAMITES', 'TRAMITE_VER', 'Consultar trámites.'), ('TRAMITES', 'TRAMITE_CREAR', 'Registrar trámites.'),
         ('TRAMITES', 'TRAMITE_EDITAR', 'Editar trámites.'), ('TRAMITES', 'TRAMITE_ESTADO', 'Cambiar estado de trámites.'),
         ('TRAMITES', 'TIPO_TRAMITE_VER', 'Consultar tipos de trámite.'), ('TRAMITES', 'TIPO_TRAMITE_CREAR', 'Registrar tipos de trámite.'),
+        ('TRAMITES', 'TIPO_TRAMITE_EDITAR', 'Editar tipos de trámite.'), ('TRAMITES', 'TIPO_TRAMITE_ESTADO', 'Activar e inactivar tipos de trámite.'),
         ('TRAMITES', 'PAGO_VER', 'Consultar pagos de trámites.'), ('TRAMITES', 'PAGO_GESTIONAR', 'Registrar y gestionar pagos de trámites.')
       ) AS p(modulo_codigo, codigo, descripcion)
       INNER JOIN seguridad.modulo m

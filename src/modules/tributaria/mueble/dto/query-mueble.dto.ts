@@ -12,6 +12,12 @@ import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export class QueryMuebleDto extends QueryPaginatedDto {
+  @ApiPropertyOptional({ description: 'Busca por número exacto de mueble' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  numero_mueble?: string;
+
   @ApiPropertyOptional({ description: 'Filtra por tipo de bien' })
   @IsOptional()
   @IsString()

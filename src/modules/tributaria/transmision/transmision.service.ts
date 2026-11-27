@@ -126,7 +126,7 @@ export class TransmisionService {
         persona_juridica_id: dto.persona_juridica_id ?? null,
         gestion,
         observaciones: dto.observaciones?.trim() || null,
-        estado_tramite: 'REGISTRADO',
+        estado_tramite: 'SOLICITUD',
         estado: 'ACTIVO',
         user_created: idUsuario,
       }));
@@ -139,7 +139,6 @@ export class TransmisionService {
         fecha_hecho_generador: null,
         fecha_liquidacion: null,
         estado_transmision: 'BORRADOR',
-        paso_actual: 'SOLICITUD',
         observaciones: dto.observaciones?.trim() || null,
         estado: 'ACTIVO',
         _user_created: idUsuario,
@@ -170,7 +169,7 @@ export class TransmisionService {
         tramite_id: tramite.id,
         transmision_id: transmision.id,
         nro_tramite: tramite.nro_tramite,
-        paso_actual: transmision.paso_actual,
+        estado_tramite: tramite.estado_tramite,
       };
     });
   }
@@ -277,6 +276,7 @@ export class TransmisionService {
     const {
       page = 1,
       limit = 10,
+        search,
       tramite_id,
       subtipo_tramite_id,
       estado_transmision,
@@ -312,18 +312,60 @@ export class TransmisionService {
     }
 
     try {
-      const [entidades, total] = await this.transmisionRepository.findAndCount({
-        where: filtros,
-        relations: {
-          subtipo_tramite: true,
-          tramite: { persona_natural: true, persona_juridica: true },
-          usuario_creador: true,
-          usuario_actualizador: true,
-        },
-        order: { [campoOrdenamiento]: sortOrder ?? 'DESC' },
-        skip: (page - 1) * limit,
-        take: limit,
-      });
+      const builder = this.transmisionRepository
+        .createQueryBuilder('transmision')
+        .leftJoinAndSelect('transmision.subtipo_tramite', 'subtipo')
+        .leftJoinAndSelect('transmision.inmueble', 'inmueble')
+        .leftJoinAndSelect('transmision.mueble', 'mueble')
+        .leftJoinAndSelect('transmision.tramite', 'tramite')
+        .leftJoinAndSelect('tramite.persona_natural', 'personaNatural')
+        .leftJoinAndSelect('tramite.persona_juridica', 'personaJuridica')
+        .leftJoinAndSelect('tramite.tipo_tramite', 'tipoTramite')
+        .leftJoinAndSelect('transmision.usuario_creador', 'creador')
+        .leftJoinAndSelect('transmision.usuario_actualizador', 'actualizador');
+
+      if (filtros.estado) {
+        builder.andWhere('transmision.estado = :estado', { estado: filtros.estado });
+      }
+      if (filtros.tramite_id) {
+        builder.andWhere('transmision.tramite_id = :tramiteId', { tramiteId: filtros.tramite_id });
+      }
+      if (filtros.subtipo_tramite_id) {
+        builder.andWhere('transmision.subtipo_tramite_id = :subtipoId', { subtipoId: filtros.subtipo_tramite_id });
+      }
+      if (filtros.estado_transmision) {
+        builder.andWhere('transmision.estado_transmision = :estadoTransmision', {
+          estadoTransmision: filtros.estado_transmision,
+        });
+      }
+      if (search?.trim()) {
+        const busqueda = `%${search.trim()}%`;
+        builder.andWhere(
+          `(
+            tramite.nro_tramite ILIKE :busqueda OR
+            tipoTramite.nombre ILIKE :busqueda OR
+            subtipo.nombre ILIKE :busqueda OR
+            CONCAT_WS(' ', personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno) ILIKE :busqueda OR
+            personaNatural.numero_documento ILIKE :busqueda OR
+            personaJuridica.razon_social ILIKE :busqueda OR
+            personaJuridica.nit ILIKE :busqueda OR
+            inmueble.direccion ILIKE :busqueda OR
+            inmueble.numero_inmueble ILIKE :busqueda OR
+            inmueble.codigo_catastral ILIKE :busqueda OR
+            mueble.numero_mueble ILIKE :busqueda OR
+            mueble.descripcion ILIKE :busqueda OR
+            mueble.placa ILIKE :busqueda OR
+            mueble.matricula ILIKE :busqueda
+          )`,
+          { busqueda },
+        );
+      }
+
+      const [entidades, total] = await builder
+        .orderBy(`transmision.${campoOrdenamiento}`, sortOrder ?? 'DESC')
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getManyAndCount();
 
       const totalPages = Math.ceil(total / limit);
 
@@ -352,7 +394,9 @@ export class TransmisionService {
       where: { id },
       relations: {
         subtipo_tramite: true,
-        tramite: { persona_natural: true, persona_juridica: true },
+        inmueble: true,
+        mueble: true,
+        tramite: { persona_natural: true, persona_juridica: true, tipo_tramite: true },
         usuario_creador: true,
         usuario_actualizador: true,
       },
@@ -436,35 +480,48 @@ export class TransmisionService {
 
   async actualizarProgreso(
     id: string,
-    pasoActual: string,
+    estadoTramite: string,
     idUsuario: string,
   ): Promise<TransmisionResponse> {
-    const entidad = await this.transmisionRepository.findOne({
-      where: { id, estado: 'ACTIVO' },
+    await this.dataSource.transaction(async (manager) => {
+      const transmisionRepository = manager.getRepository(Transmision);
+      const tramiteRepository = manager.getRepository(Tramite);
+      const entidad = await transmisionRepository.findOne({
+        where: { id, estado: 'ACTIVO' },
+      });
+      if (!entidad) {
+        throw new NotFoundException('No se encontró la transmisión activa.');
+      }
+
+      const tramite = await tramiteRepository.findOne({
+        where: { id: entidad.tramite_id, estado: 'ACTIVO' },
+      });
+      if (!tramite) {
+        throw new NotFoundException('No se encontró el trámite activo asociado.');
+      }
+
+      const pasoDestino = this.pasosAtencion.indexOf(estadoTramite);
+      const pasoEstadoTramite = this.pasosAtencion.indexOf(tramite.estado_tramite);
+      const pasoGuardado = pasoEstadoTramite >= 0 ? pasoEstadoTramite : 0;
+      if (pasoDestino < 0) {
+        throw new BadRequestException(
+          'El paso de atención tributaria no es válido.',
+        );
+      }
+      if (Math.abs(pasoDestino - pasoGuardado) > 1) {
+        throw new BadRequestException(
+          'Navegue los pasos de la atención en orden, uno por uno.',
+        );
+      }
+
+      entidad._user_update = idUsuario;
+      entidad.usuario_actualizador = { id: idUsuario } as Usuario;
+      tramite.estado_tramite = estadoTramite;
+      tramite.user_update = idUsuario;
+      tramite.updated_at = new Date();
+      await transmisionRepository.save(entidad);
+      await tramiteRepository.save(tramite);
     });
-    if (!entidad) {
-      throw new NotFoundException('No se encontró la transmisión activa.');
-    }
-
-    const pasoDestino = this.pasosAtencion.indexOf(pasoActual);
-    const pasoGuardado = this.pasosAtencion.indexOf(
-      entidad.paso_actual || 'SOLICITUD',
-    );
-    if (pasoDestino < 0) {
-      throw new BadRequestException(
-        'El paso de atención tributaria no es válido.',
-      );
-    }
-    if (Math.abs(pasoDestino - pasoGuardado) > 1) {
-      throw new BadRequestException(
-        'Navegue los pasos de la atención en orden, uno por uno.',
-      );
-    }
-
-    entidad.paso_actual = pasoActual;
-    entidad._user_update = idUsuario;
-    entidad.usuario_actualizador = { id: idUsuario } as Usuario;
-    await this.transmisionRepository.save(entidad);
     return this.buscarPorId(id);
   }
 

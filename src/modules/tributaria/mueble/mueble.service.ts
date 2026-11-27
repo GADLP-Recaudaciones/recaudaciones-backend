@@ -43,6 +43,13 @@ export class MuebleService {
     dto: CreateMuebleDto,
     idUsuario: string,
   ): Promise<MuebleCreateResponse> {
+    const existeNumero = await this.muebleRepository.findOne({
+      where: { numero_mueble: ILike(dto.numero_mueble.trim()) },
+    });
+    if (existeNumero) {
+      throw new ConflictException('Ya existe un mueble con ese número.');
+    }
+
     if (dto.placa) {
       const existe = await this.muebleRepository.findOne({
         where: { placa: dto.placa },
@@ -54,6 +61,7 @@ export class MuebleService {
 
     const entidad = this.muebleRepository.create({
       ...dto,
+      numero_mueble: dto.numero_mueble.trim().toUpperCase(),
       estado: 'ACTIVO',
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
@@ -67,7 +75,7 @@ export class MuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un mueble con esa placa.');
+        throw new ConflictException('Ya existe un mueble con ese número o placa.');
       }
       this.logger.error(
         `Error al crear mueble. Placa: ${dto.placa ?? 'N/A'}`,
@@ -84,6 +92,7 @@ export class MuebleService {
       page = 1,
       limit = 10,
       search,
+      numero_mueble,
       tipo_bien,
       placa,
       anio,
@@ -112,6 +121,10 @@ export class MuebleService {
       filtros.tipo_bien = tipo_bien;
     }
 
+    if (numero_mueble?.trim()) {
+      filtros.numero_mueble = ILike(numero_mueble.trim());
+    }
+
     if (placa) {
       filtros.placa = placa;
     }
@@ -125,6 +138,7 @@ export class MuebleService {
     if (search?.trim()) {
       const busqueda = ILike(`%${search.trim()}%`);
       condiciones.push(
+        { ...filtros, numero_mueble: busqueda },
         { ...filtros, descripcion: busqueda },
         { ...filtros, marca: busqueda },
         { ...filtros, modelo: busqueda },
@@ -206,6 +220,16 @@ export class MuebleService {
       );
     }
 
+    if (dto.numero_mueble && dto.numero_mueble.trim().toUpperCase() !== entidad.numero_mueble) {
+      const existeNumero = await this.muebleRepository.findOne({
+        where: { numero_mueble: ILike(dto.numero_mueble.trim()) },
+      });
+      if (existeNumero && existeNumero.id !== id) {
+        throw new ConflictException('Ya existe un mueble con ese número.');
+      }
+      dto.numero_mueble = dto.numero_mueble.trim().toUpperCase();
+    }
+
     if (dto.placa && dto.placa !== entidad.placa) {
       const existe = await this.muebleRepository.findOne({
         where: { placa: dto.placa },
@@ -226,7 +250,7 @@ export class MuebleService {
       };
     } catch (error) {
       if (esErrorDuplicado(error)) {
-        throw new ConflictException('Ya existe un mueble con esa placa.');
+        throw new ConflictException('Ya existe un mueble con ese número o placa.');
       }
       this.logger.error(
         `Error al actualizar mueble. ID: ${id}`,

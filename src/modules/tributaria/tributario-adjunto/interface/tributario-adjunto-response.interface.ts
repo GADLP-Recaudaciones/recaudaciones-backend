@@ -9,6 +9,7 @@
 export interface TributarioAdjuntoResponse {
   id: string;
   transmision_id: string;
+  requisito_entregado_id: string | null;
   nombre_origen: string;
   nombre_archivo: string;
   ruta: string;

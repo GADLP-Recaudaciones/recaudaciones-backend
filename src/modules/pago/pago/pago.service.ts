@@ -11,6 +11,8 @@ import { CreatePagoDto } from './dto/create-pago.dto';
 import { UpdatePagoDto } from './dto/update-pago.dto';
 import { QueryPagoDto } from './dto/query-pago.dto';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
+import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
 
 @Injectable()
 export class PagoService {
@@ -18,6 +20,10 @@ export class PagoService {
     @InjectRepository(Pago) private readonly repository: Repository<Pago>,
     @InjectRepository(Tramite)
     private readonly tramiteRepository: Repository<Tramite>,
+    @InjectRepository(Transmision)
+    private readonly transmisionRepository: Repository<Transmision>,
+    @InjectRepository(CalculoTributario)
+    private readonly calculoTributarioRepository: Repository<CalculoTributario>,
   ) {}
 
   async crear(dto: CreatePagoDto, usuarioId: string): Promise<Pago> {
@@ -25,6 +31,32 @@ export class PagoService {
       where: { id: dto.tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
     });
     if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
+
+    const transmisionTributaria = await this.transmisionRepository.findOne({
+      where: { tramite_id: tramite.id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (transmisionTributaria) {
+      const calculo = await this.calculoTributarioRepository.findOne({
+        where: {
+          transmision_id: transmisionTributaria.id,
+          estado: 'ACTIVO',
+          vigente: true,
+          deletedAt: IsNull(),
+        },
+        order: { fecha_calculo: 'DESC' },
+      });
+      if (!calculo) {
+        throw new BadRequestException(
+          'No se puede registrar el pago: la liquidación está pendiente de recargos o aún no fue calculada.',
+        );
+      }
+      if (Number(dto.monto) > Number(calculo.total_pagar) + 0.001) {
+        throw new BadRequestException(
+          'El monto del pago no puede superar el total vigente de la liquidación.',
+        );
+      }
+    }
+
     const pago = this.repository.create({
       ...dto,
       fecha: dto.fecha ?? new Date().toISOString().slice(0, 10),
