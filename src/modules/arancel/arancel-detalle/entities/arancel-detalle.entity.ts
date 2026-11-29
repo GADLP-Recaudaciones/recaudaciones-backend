@@ -78,6 +78,17 @@ export class ArancelDetalle {
   unidad_ejecutora_id!: string;
 
   /*
+   * Identificador del arancel detalle padre.
+   * Es nullable porque no todos los aranceles tendrán un padre.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'padre_id',
+    nullable: true,
+  })
+  padre_id!: string | null;
+
+  /*
    * Relación con la unidad ejecutora.
    */
   @ManyToOne(() => UnidadEjecutora, {
@@ -243,6 +254,25 @@ export class ArancelDetalle {
     referencedColumnName: 'id',
   })
   _user_delete_relacion!: Usuario | null;
+
+  /*
+   * Relación con el arancel detalle padre.
+   */
+  @ManyToOne(() => ArancelDetalle, (detalle) => detalle.hijos, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'padre_id',
+    referencedColumnName: 'id',
+  })
+  padre!: ArancelDetalle | null;
+
+  /*
+   * Relación con los aranceles detalle hijos.
+   */
+  @OneToMany(() => ArancelDetalle, (detalle) => detalle.padre)
+  hijos!: ArancelDetalle[];
 
   @OneToMany(() => ArancelTarifa, (tarifa) => tarifa.arancel_detalle)
   tarifas!: ArancelTarifa[];

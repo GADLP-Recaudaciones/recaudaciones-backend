@@ -16,7 +16,15 @@ export function mapearRespuesta(
     monto_variable: detalle.monto_variable,
     monto: detalle.monto,
     estado: detalle.estado,
+    padre_id: detalle.padre_id,
 
+    padre: detalle.padre
+      ? {
+          id: detalle.padre.id,
+          nro_arancel: detalle.padre.nro_arancel,
+          descripcion: detalle.padre.descripcion,
+        }
+      : null,
     _created_at: detalle._created_at,
     _updated_at: detalle._updated_at,
     _deleted_at: detalle._deleted_at,

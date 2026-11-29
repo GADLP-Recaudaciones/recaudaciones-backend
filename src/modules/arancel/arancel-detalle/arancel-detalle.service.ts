@@ -178,6 +178,7 @@ export class ArancelDetalleService {
     const relaciones = {
       arancel_general: true,
       unidad_ejecutora: true,
+      padre: true,
       _user_created_relacion: true,
       _user_update_relacion: true,
       _user_delete_relacion: true,
@@ -279,6 +280,7 @@ export class ArancelDetalleService {
       relations: {
         arancel_general: true,
         unidad_ejecutora: true,
+        padre: true,
         _user_created_relacion: true,
         _user_update_relacion: true,
         _user_delete_relacion: true,
@@ -320,6 +322,10 @@ export class ArancelDetalleService {
         'No se puede actualizar un arancel detalle inactivo',
       );
     }
+    const idPadre =
+      dto.padre_id !== undefined ? dto.padre_id : detalle.padre_id;
+
+    await this.validarArancelPadre(idPadre, id);
 
     const arancelGeneralId =
       dto.arancel_general_id ?? detalle.arancel_general_id;
@@ -455,6 +461,7 @@ export class ArancelDetalleService {
       relations: {
         arancel_general: true,
         unidad_ejecutora: true,
+        padre: true,
         requisitos: {
           requisito: true,
         },
@@ -485,7 +492,14 @@ export class ArancelDetalleService {
       _user_created: detalle._user_created,
       _user_update: detalle._user_update,
       _user_delete: detalle._user_delete,
-
+      padre_id: detalle.padre_id,
+      padre: detalle.padre
+        ? {
+            id: detalle.padre.id,
+            nro_arancel: detalle.padre.nro_arancel,
+            descripcion: detalle.padre.descripcion,
+          }
+        : null,
       requisitos: detalle.requisitos
         .filter(
           (item) =>
@@ -520,5 +534,32 @@ export class ArancelDetalleService {
           estado: t.estado,
         })),
     };
+  }
+
+  private async validarArancelPadre(
+    idPadre: string | null | undefined,
+    idActual?: string,
+  ): Promise<void> {
+    if (!idPadre) return;
+
+    if (idActual && idPadre === idActual) {
+      throw new BadRequestException(
+        'Un arancel detalle no puede ser su propio padre',
+      );
+    }
+
+    const padre = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: idPadre,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!padre) {
+      throw new NotFoundException(
+        'No existe un arancel padre activo con ese identificador',
+      );
+    }
   }
 }
