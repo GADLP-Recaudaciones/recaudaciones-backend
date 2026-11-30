@@ -3,9 +3,11 @@
  * Archivo: arancel-detalle.controller.ts
  * Descripción:
  * Controlador encargado de exponer los endpoints para el registro,
- * consulta, actualización y cambio de estado de los detalles de arancel.
+ * consulta, actualización y cambio de estado de los detalles de arancel,
+ * incluyendo la administración de sus relaciones jerárquicas.
  *
- * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
+ * Desarrollado por: Missael Apaza
+ * Fecha: 19/11/2026
  */
 
 import {
@@ -35,43 +37,21 @@ import { ArancelDetalleService } from './arancel-detalle.service';
 import { CreateArancelDetalleDto } from './dto/create-arancel-detalle.dto';
 import { UpdateArancelDetalleDto } from './dto/update-arancel-detalle.dto';
 import { QueryArancelDetalleDto } from './dto/query-arancel-detalle.dto';
+import { CreateArancelDetalleRelacionDto } from './dto/create-arancel-detalle-relacion-dto';
 
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 
-/**
- * Controlador: ArancelDetalleController
- * Descripción:
- * Gestiona las solicitudes HTTP relacionadas con los detalles de arancel
- * y delega su procesamiento al servicio correspondiente.
- *
- * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
- */
-
-@ApiTags(' Arancel / Arancel Detalle')
+@ApiTags('Arancel / Arancel Detalle')
 @ApiBearerAuth('JWT')
 @UseGuards(AuthGuard('jwt'))
 @Controller('arancel-detalle')
 export class ArancelDetalleController {
   constructor(private readonly arancelDetalleService: ArancelDetalleService) {}
 
-  /*
-  Nombre de la ruta: arancel-detalle
-  Método HTTP: POST
-  Descripción: Registra un nuevo detalle de arancel asociado
-  a un arancel general y una unidad ejecutora.
-  Cuerpo de la solicitud (Body):
-    - CreateArancelDetalleDto: Datos del detalle de arancel.
-  Respuestas posibles:
-    - 201: Detalle de arancel registrado correctamente.
-    - 400: Datos de entrada inválidos.
-    - 403: Acceso denegado.
-    - 404: Arancel general o unidad ejecutora no encontrados.
-    - 409: Registro duplicado.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  Notas adicionales: El identificador del usuario se obtiene mediante
-  el decorador IdUsuarioAutenticado desde el JWT.
-  */
+  /**
+   * Registrar un nuevo detalle de arancel.
+   * POST /arancel-detalle
+   */
   @Post()
   @ApiOperation({
     summary: 'Registrar detalle de arancel',
@@ -87,12 +67,12 @@ export class ArancelDetalleController {
     description: 'Datos de entrada inválidos.',
   })
   @ApiResponse({
-    status: 403,
-    description: 'Acceso denegado.',
+    status: 401,
+    description: 'No autenticado.',
   })
   @ApiResponse({
-    status: 404,
-    description: 'Arancel general o unidad ejecutora no encontrados.',
+    status: 403,
+    description: 'Acceso denegado.',
   })
   @ApiResponse({
     status: 409,
@@ -106,19 +86,10 @@ export class ArancelDetalleController {
     return this.arancelDetalleService.crear(dto, userId);
   }
 
-  /*
-  Nombre de la ruta: arancel-detalle
-  Método HTTP: GET
-  Descripción: Obtiene los detalles de arancel aplicando filtros,
-  ordenamiento y paginación.
-  Parámetros de consulta (Query):
-    - QueryArancelDetalleDto: Filtros de búsqueda, orden y paginación.
-  Respuestas posibles:
-    - 200: Listado obtenido correctamente.
-    - 403: Acceso denegado.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  */
+  /**
+   * Listar detalles de arancel.
+   * GET /arancel-detalle
+   */
   @Get()
   @ApiOperation({
     summary: 'Listar detalles de arancel',
@@ -129,46 +100,26 @@ export class ArancelDetalleController {
     description: 'Listado de detalles de arancel obtenido correctamente.',
   })
   @ApiResponse({
-    status: 403,
-    description: 'Acceso denegado.',
+    status: 400,
+    description: 'Parámetros de consulta inválidos.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
   })
   listar(@Query() query: QueryArancelDetalleDto) {
     return this.arancelDetalleService.listar(query);
   }
 
-  /*
-  Nombre de la ruta: arancel-detalle/:id
-  Método HTTP: GET
-  Descripción: Obtiene un detalle de arancel mediante su identificador único.
-  Parámetros de ruta (Param):
-    - id: Identificador UUID del detalle de arancel.
-  Respuestas posibles:
-    - 200: Registro encontrado.
-    - 403: Acceso denegado.
-    - 404: Registro no encontrado.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  */
-
-  /*
-  Nombre de la ruta: arancel-detalle/:id
-  Método HTTP: GET
-  Descripción: Obtiene un detalle de arancel mediante su identificador
-  único, incluyendo todos sus requisitos activos ordenados.
-  Parámetros de ruta (Param):
-    - id: Identificador UUID del detalle de arancel.
-  Respuestas posibles:
-    - 200: Registro encontrado.
-    - 403: Acceso denegado.
-    - 404: Registro no encontrado.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  */
+  /**
+   * Obtener detalle de arancel por ID.
+   * GET /arancel-detalle/:id
+   */
   @Get(':id')
   @ApiOperation({
     summary: 'Obtener detalle de arancel por ID',
     description:
-      'Obtiene un detalle de arancel mediante su identificador único, incluyendo sus requisitos activos ordenados por número de presentación.',
+      'Obtiene un detalle de arancel mediante su identificador único, incluyendo requisitos, tarifas y relaciones jerárquicas.',
   })
   @ApiParam({
     name: 'id',
@@ -177,11 +128,11 @@ export class ArancelDetalleController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Detalle de arancel y sus requisitos obtenidos correctamente.',
+    description: 'Detalle de arancel obtenido correctamente.',
   })
   @ApiResponse({
-    status: 403,
-    description: 'Acceso denegado.',
+    status: 401,
+    description: 'No autenticado.',
   })
   @ApiResponse({
     status: 404,
@@ -191,24 +142,10 @@ export class ArancelDetalleController {
     return this.arancelDetalleService.findById(id);
   }
 
-  /*
-  Nombre de la ruta: arancel-detalle/:id
-  Método HTTP: PATCH
-  Descripción: Actualiza parcialmente los datos de un detalle de arancel.
-  Parámetros de ruta (Param):
-    - id: Identificador UUID del detalle de arancel.
-  Cuerpo de la solicitud (Body):
-    - UpdateArancelDetalleDto: Campos que se desean actualizar.
-  Respuestas posibles:
-    - 200: Detalle de arancel actualizado correctamente.
-    - 400: Datos de actualización inválidos.
-    - 403: Acceso denegado.
-    - 404: Registro no encontrado.
-    - 409: No se puede actualizar un registro inactivo.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  Notas adicionales: El identificador del usuario se obtiene desde el JWT.
-  */
+  /**
+   * Actualizar detalle de arancel.
+   * PATCH /arancel-detalle/:id
+   */
   @Patch(':id')
   @ApiOperation({
     summary: 'Actualizar detalle de arancel',
@@ -228,8 +165,8 @@ export class ArancelDetalleController {
     description: 'Datos de actualización inválidos.',
   })
   @ApiResponse({
-    status: 403,
-    description: 'Acceso denegado.',
+    status: 401,
+    description: 'No autenticado.',
   })
   @ApiResponse({
     status: 404,
@@ -237,7 +174,7 @@ export class ArancelDetalleController {
   })
   @ApiResponse({
     status: 409,
-    description: 'No se puede actualizar un detalle de arancel inactivo.',
+    description: 'No se puede actualizar el registro o existe duplicidad.',
   })
   actualizar(
     @Param('id') id: string,
@@ -247,21 +184,10 @@ export class ArancelDetalleController {
     return this.arancelDetalleService.actualizar(id, dto, userId);
   }
 
-  /*
-  Nombre de la ruta: arancel-detalle/:id/estado
-  Método HTTP: PATCH
-  Descripción: Cambia el estado de un detalle de arancel
-  entre ACTIVO e INACTIVO.
-  Parámetros de ruta (Param):
-    - id: Identificador UUID del detalle de arancel.
-  Respuestas posibles:
-    - 200: Estado actualizado correctamente.
-    - 403: Acceso denegado.
-    - 404: Registro no encontrado.
-  Fecha de creación: 2026-11-19
-  Autor: Missael Apaza
-  Notas adicionales: No requiere body; el nuevo estado se deriva del estado actual.
-  */
+  /**
+   * Cambiar estado del detalle de arancel.
+   * PATCH /arancel-detalle/:id/estado
+   */
   @Patch(':id/estado')
   @ApiOperation({
     summary: 'Cambiar estado del detalle de arancel',
@@ -277,17 +203,218 @@ export class ArancelDetalleController {
     description: 'Estado actualizado correctamente.',
   })
   @ApiResponse({
-    status: 403,
-    description: 'Acceso denegado.',
+    status: 401,
+    description: 'No autenticado.',
   })
   @ApiResponse({
     status: 404,
     description: 'Detalle de arancel no encontrado.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'No se puede activar el registro por duplicidad.',
   })
   cambiarEstado(
     @Param('id') id: string,
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.arancelDetalleService.cambiarEstado(id, userId);
+  }
+
+  // ============================================================
+  // RELACIONES JERÁRQUICAS DE ARANCELES
+  // ============================================================
+
+  /**
+   * Registrar relación entre aranceles.
+   * POST /arancel-detalle/relaciones
+   */
+  @Post('relaciones')
+  @ApiOperation({
+    summary: 'Registrar relación entre aranceles',
+    description:
+      'Registra una relación jerárquica entre un arancel padre y un arancel hijo. Valida que ambos existan, estén activos y que no se generen dependencias circulares.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Relación entre aranceles registrada correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Los aranceles no pueden relacionarse consigo mismos o se genera un ciclo.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Arancel padre o hijo no encontrado.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'La relación ya existe.',
+  })
+  crearRelacion(
+    @Body() dto: CreateArancelDetalleRelacionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.arancelDetalleService.crearRelacion(dto, userId);
+  }
+
+  /**
+   * Obtener hijos de un arancel padre.
+   * GET /arancel-detalle/:padreId/hijos
+   */
+  @Get(':padreId/hijos')
+  @ApiOperation({
+    summary: 'Obtener hijos de un arancel',
+    description:
+      'Obtiene todos los aranceles hijos activos asociados a un arancel padre. Permite filtrar por tipo de relación.',
+  })
+  @ApiParam({
+    name: 'padreId',
+    description: 'Identificador UUID del arancel padre.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de aranceles hijos obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Arancel padre no encontrado.',
+  })
+  obtenerHijosPorPadre(
+    @Param('padreId') padreId: string,
+    @Query('tipoRelacion') tipoRelacion?: string,
+  ) {
+    return this.arancelDetalleService.obtenerHijosPorPadre(
+      padreId,
+      tipoRelacion,
+    );
+  }
+
+  /**
+   * Obtener padres de un arancel hijo.
+   * GET /arancel-detalle/:hijoId/padres
+   */
+  @Get(':hijoId/padres')
+  @ApiOperation({
+    summary: 'Obtener padres de un arancel',
+    description:
+      'Obtiene todos los aranceles padres activos asociados a un arancel hijo. Permite filtrar por tipo de relación.',
+  })
+  @ApiParam({
+    name: 'hijoId',
+    description: 'Identificador UUID del arancel hijo.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de aranceles padres obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Arancel hijo no encontrado.',
+  })
+  obtenerPadresPorHijo(
+    @Param('hijoId') hijoId: string,
+    @Query('tipoRelacion') tipoRelacion?: string,
+  ) {
+    return this.arancelDetalleService.obtenerPadresPorHijo(
+      hijoId,
+      tipoRelacion,
+    );
+  }
+
+  /**
+   * Actualizar una relación entre aranceles.
+   * PATCH /arancel-detalle/relaciones/:id
+   */
+  @Patch('relaciones/:id')
+  @ApiOperation({
+    summary: 'Actualizar relación entre aranceles',
+    description:
+      'Actualiza el arancel padre, hijo o tipo de relación. Verifica duplicidades y dependencias circulares.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la relación.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Relación actualizada correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'La actualización genera una dependencia circular.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Relación o arancel no encontrado.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'La relación ya existe o está inactiva.',
+  })
+  actualizarRelacion(
+    @Param('id') id: string,
+    @Body() dto: CreateArancelDetalleRelacionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.arancelDetalleService.actualizarRelacion(id, dto, userId);
+  }
+
+  /**
+   * Cambiar estado de una relación.
+   * PATCH /arancel-detalle/relaciones/:id/estado
+   */
+  @Patch('relaciones/:id/estado')
+  @ApiOperation({
+    summary: 'Cambiar estado de una relación entre aranceles',
+    description:
+      'Alterna el estado de una relación entre ACTIVO e INACTIVO. Al reactivarla verifica que ambos aranceles estén activos y que no existan duplicidades ni ciclos.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la relación.',
+    example: '47f7d3be-e28e-46f9-a1b9-b89fb81dc2ee',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado de la relación actualizado correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Relación no encontrada.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'No se puede reactivar la relación.',
+  })
+  cambiarEstadoRelacion(
+    @Param('id') id: string,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.arancelDetalleService.cambiarEstadoRelacion(id, userId);
   }
 }

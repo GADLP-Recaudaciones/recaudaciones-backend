@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
 export class QueryArancelDetalleDto extends QueryPaginatedDto {
@@ -9,9 +10,25 @@ export class QueryArancelDetalleDto extends QueryPaginatedDto {
     type: String,
   })
   @IsOptional()
-  @IsString({ message: 'El grupo debe ser una cadena de texto.' })
-  @MaxLength(100, {
-    message: 'El grupo no puede superar los 100 caracteres.',
-  })
+  @IsString()
+  @MaxLength(100)
   grupo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por tipo de relación jerárquica.',
+    example: 'SECUNDARIO',
+    enum: ['SECUNDARIO', 'OPCIONAL', 'VALORES'],
+  })
+  @IsOptional()
+  @IsString()
+  @IsIn(['SECUNDARIO', 'OPCIONAL', 'VALORES'])
+  tipo_relacion?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filtrar por identificador del arancel padre.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsOptional()
+  @IsUUID()
+  padre_id?: string;
 }

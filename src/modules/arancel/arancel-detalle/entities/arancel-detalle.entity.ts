@@ -9,7 +9,6 @@
  */
 
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-
 import {
   Entity,
   Column,
@@ -24,6 +23,7 @@ import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutor
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
 import { ArancelTarifa } from '../../arancel-tarifa/entities/arancel-tarifa.entity';
 import { ArancelRequisito } from '../../arancel-requisito/entities/arancel-requisito.entity';
+import { ArancelDetalleRelacion } from './arancel-detalle-relacion.entity';
 
 /**
  * Entidad ArancelDetalle.
@@ -77,17 +77,6 @@ export class ArancelDetalle {
     name: 'unidad_ejecutora_id',
   })
   unidad_ejecutora_id!: string;
-
-  /*
-   * Identificador del arancel detalle padre.
-   * Es nullable porque no todos los aranceles tendrán un padre.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'padre_id',
-    nullable: true,
-  })
-  padre_id!: string | null;
 
   /*
    * Relación con la unidad ejecutora.
@@ -256,25 +245,6 @@ export class ArancelDetalle {
   })
   _user_delete_relacion!: Usuario | null;
 
-  /*
-   * Relación con el arancel detalle padre.
-   */
-  @ManyToOne(() => ArancelDetalle, (detalle) => detalle.hijos, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'padre_id',
-    referencedColumnName: 'id',
-  })
-  padre!: ArancelDetalle | null;
-
-  /*
-   * Relación con los aranceles detalle hijos.
-   */
-  @OneToMany(() => ArancelDetalle, (detalle) => detalle.padre)
-  hijos!: ArancelDetalle[];
-
   @OneToMany(() => ArancelTarifa, (tarifa) => tarifa.arancel_detalle)
   tarifas!: ArancelTarifa[];
 
@@ -283,4 +253,16 @@ export class ArancelDetalle {
     (arancelRequisito) => arancelRequisito.arancel_detalle,
   )
   requisitos!: ArancelRequisito[];
+
+  /*
+   * Relaciones donde este arancel es padre.
+   */
+  @OneToMany(() => ArancelDetalleRelacion, (relacion) => relacion.padre)
+  hijos!: ArancelDetalleRelacion[];
+
+  /*
+   * Relaciones donde este arancel es hijo.
+   */
+  @OneToMany(() => ArancelDetalleRelacion, (relacion) => relacion.hijo)
+  padres!: ArancelDetalleRelacion[];
 }

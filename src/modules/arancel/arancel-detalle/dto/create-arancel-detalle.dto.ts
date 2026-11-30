@@ -4,7 +4,6 @@ import {
   IsBoolean,
   IsNotEmpty,
   IsNumber,
-  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -14,40 +13,37 @@ import {
 
 export class CreateArancelDetalleDto {
   @ApiProperty({ example: 'UUID_ARANCEL_GENERAL' })
-  @IsNotEmpty()
-  @IsUUID()
+  @IsNotEmpty({ message: 'El ID del arancel general es obligatorio.' })
+  @IsUUID('all', {
+    message: 'El ID del arancel general debe ser un UUID válido.',
+  })
   arancel_general_id!: string;
 
   @ApiProperty({ example: 'UUID_UNIDAD_EJECUTORA' })
-  @IsNotEmpty()
-  @IsUUID()
-  unidad_ejecutora_id!: string;
-
-  @ApiPropertyOptional({
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    description: 'Identificador del arancel detalle padre. Puede ser null.',
-    nullable: true,
+  @IsNotEmpty({ message: 'El ID de la unidad ejecutora es obligatorio.' })
+  @IsUUID('all', {
+    message: 'El ID de la unidad ejecutora debe ser un UUID válido.',
   })
-  @IsOptional()
-  @IsUUID()
-  padre_id?: string | null;
+  unidad_ejecutora_id!: string;
 
   @ApiProperty({ example: 'AR-001', maxLength: 50 })
   @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
-  @IsNotEmpty()
-  @IsString()
-  @MaxLength(50)
+  @IsNotEmpty({ message: 'El número de arancel es obligatorio.' })
+  @IsString({ message: 'El número de arancel debe ser un texto.' })
+  @MaxLength(50, {
+    message: 'El número de arancel no debe superar los 50 caracteres.',
+  })
   nro_arancel!: string;
 
   @ApiProperty({ example: 'VALORES', maxLength: 50 })
   @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
-  @IsNotEmpty()
-  @IsString()
-  @MaxLength(50)
+  @IsNotEmpty({ message: 'El grupo es obligatorio.' })
+  @IsString({ message: 'El grupo debe ser un texto.' })
+  @MaxLength(50, { message: 'El grupo no debe superar los 50 caracteres.' })
   grupo!: string;
 
   @ApiProperty({
@@ -56,12 +52,12 @@ export class CreateArancelDetalleDto {
   @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
-  @IsNotEmpty()
-  @IsString()
+  @IsNotEmpty({ message: 'La descripción es obligatoria.' })
+  @IsString({ message: 'La descripción debe ser un texto.' })
   descripcion!: string;
 
   @ApiProperty({ example: false, default: false })
-  @IsBoolean()
+  @IsBoolean({ message: 'El campo monto_variable debe ser verdadero o falso.' })
   monto_variable!: boolean;
 
   @ApiPropertyOptional({
@@ -70,8 +66,13 @@ export class CreateArancelDetalleDto {
   })
   @ValidateIf((dto: CreateArancelDetalleDto) => dto.monto_variable === true)
   @Type(() => Number)
-  @IsNotEmpty()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @IsNotEmpty({
+    message: 'El monto es obligatorio cuando el arancel es variable.',
+  })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El monto debe ser un número con máximo 2 decimales.' },
+  )
+  @Min(0, { message: 'El monto no puede ser un valor negativo.' })
   monto!: number | null;
 }

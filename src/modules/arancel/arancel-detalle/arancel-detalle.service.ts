@@ -9,7 +9,6 @@ import {
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
-
 import { ArancelDetalle } from './entities/arancel-detalle.entity';
 import { CreateArancelDetalleDto } from './dto/create-arancel-detalle.dto';
 import { UpdateArancelDetalleDto } from './dto/update-arancel-detalle.dto';
@@ -19,12 +18,15 @@ import {
   ArancelDetalleResponse,
   ArancelDetalleMessageResponse,
   ArancelDetalleIdResponse,
+  ArancelDetalleRelacionItem,
 } from './interface/arancel-detalle-response.interface';
 
 import { mapearRespuesta } from './util/map-response-arancel-detalle.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { ArancelDetalleRelacion } from './entities/arancel-detalle-relacion.entity';
+import { CreateArancelDetalleRelacionDto } from './dto/create-arancel-detalle-relacion-dto';
 
 @Injectable()
 export class ArancelDetalleService {
@@ -33,6 +35,8 @@ export class ArancelDetalleService {
   constructor(
     @InjectRepository(ArancelDetalle)
     private readonly arancelDetalleRepository: Repository<ArancelDetalle>,
+    @InjectRepository(ArancelDetalleRelacion)
+    private readonly relacionRepository: Repository<ArancelDetalleRelacion>,
   ) {}
 
   /** Compatibilidad para los procesos de trámites que consultan el detalle vigente. */
@@ -140,10 +144,10 @@ export class ArancelDetalleService {
       throw new InternalServerErrorException('No se pudo guardar el registro');
     }
   }
-
   /*
    * Listar aranceles detalle con paginación y filtros.
    */
+
   async listar(
     query: QueryArancelDetalleDto,
   ): Promise<PaginatedResponse<ArancelDetalleResponse>> {
@@ -155,6 +159,8 @@ export class ArancelDetalleService {
       search,
       status,
       grupo,
+      tipo_relacion,
+      padre_id,
     } = query;
 
     const camposOrdenamiento: Record<string, keyof ArancelDetalle> = {
@@ -175,18 +181,9 @@ export class ArancelDetalleService {
     const estado =
       status && status !== 'TODOS' ? status : !status ? 'ACTIVO' : undefined;
 
-    const relaciones = {
-      arancel_general: true,
-      unidad_ejecutora: true,
-      padre: true,
-      _user_created_relacion: true,
-      _user_update_relacion: true,
-      _user_delete_relacion: true,
+    const filtroBase: FindOptionsWhere<ArancelDetalle> = {
+      _deleted_at: IsNull(),
     };
-
-    const where: FindOptionsWhere<ArancelDetalle>[] = [];
-
-    const filtroBase: FindOptionsWhere<ArancelDetalle> = {};
 
     if (estado) {
       filtroBase.estado = estado;
@@ -195,6 +192,24 @@ export class ArancelDetalleService {
     if (grupo) {
       filtroBase.grupo = grupo;
     }
+
+    // Filtro de jerarquía mediante la tabla intermedia.
+    if (padre_id || tipo_relacion) {
+      filtroBase.padres = {
+        ...(padre_id
+          ? {
+              padre: {
+                id: padre_id,
+              },
+            }
+          : {}),
+        ...(tipo_relacion ? { tipo_relacion } : {}),
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      };
+    }
+
+    const where: FindOptionsWhere<ArancelDetalle>[] = [];
 
     if (search?.trim()) {
       const busqueda = ILike(`%${search.trim()}%`);
@@ -234,8 +249,20 @@ export class ArancelDetalleService {
     try {
       const [registros, total] =
         await this.arancelDetalleRepository.findAndCount({
-          relations: relaciones,
           where,
+          relations: {
+            arancel_general: true,
+            unidad_ejecutora: true,
+            padres: {
+              padre: true,
+            },
+            hijos: {
+              hijo: true,
+            },
+            _user_created_relacion: true,
+            _user_update_relacion: true,
+            _user_delete_relacion: true,
+          },
           order: {
             [campoOrdenamiento]: sortOrder,
           },
@@ -258,7 +285,7 @@ export class ArancelDetalleService {
           hasPreviousPage: page > 1,
         },
       };
-    } catch (error) {
+    } catch (error: unknown) {
       this.logger.error(
         `Error al listar aranceles detalle. Página: ${page}`,
         error instanceof Error ? error.stack : String(error),
@@ -280,7 +307,15 @@ export class ArancelDetalleService {
       relations: {
         arancel_general: true,
         unidad_ejecutora: true,
-        padre: true,
+
+        padres: {
+          padre: true,
+        },
+
+        hijos: {
+          hijo: true,
+        },
+
         _user_created_relacion: true,
         _user_update_relacion: true,
         _user_delete_relacion: true,
@@ -322,10 +357,6 @@ export class ArancelDetalleService {
         'No se puede actualizar un arancel detalle inactivo',
       );
     }
-    const idPadre =
-      dto.padre_id !== undefined ? dto.padre_id : detalle.padre_id;
-
-    await this.validarArancelPadre(idPadre, id);
 
     const arancelGeneralId =
       dto.arancel_general_id ?? detalle.arancel_general_id;
@@ -335,6 +366,7 @@ export class ArancelDetalleService {
 
     const nroArancel = dto.nro_arancel ?? detalle.nro_arancel;
 
+    // Validar duplicados.
     const duplicado = await this.arancelDetalleRepository
       .createQueryBuilder('detalle')
       .where('detalle.arancel_general_id = :arancelGeneralId', {
@@ -355,18 +387,27 @@ export class ArancelDetalleService {
       );
     }
 
+    // Manejo correcto del monto variable.
     const montoVariable = dto.monto_variable ?? detalle.monto_variable;
-    const monto = dto.monto ?? detalle.monto;
+
+    const monto = dto.monto !== undefined ? dto.monto : detalle.monto;
+
+    if (montoVariable && monto == null) {
+      throw new BadRequestException(
+        'Debe proporcionar un monto cuando el arancel sea variable',
+      );
+    }
 
     Object.assign(detalle, {
       ...dto,
-      monto: montoVariable ? monto : null,
+      monto: montoVariable ? String(monto) : null,
     });
 
     detalle._user_update = idUsuario;
     detalle._user_update_relacion = {
       id: idUsuario,
     } as Usuario;
+
     detalle._updated_at = new Date();
 
     try {
@@ -414,13 +455,38 @@ export class ArancelDetalleService {
 
     const nuevoEstado = detalle.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
+    // Validar duplicados antes de reactivar.
+    if (nuevoEstado === 'ACTIVO') {
+      const duplicado = await this.arancelDetalleRepository
+        .createQueryBuilder('detalle')
+        .where('detalle.arancel_general_id = :arancelGeneralId', {
+          arancelGeneralId: detalle.arancel_general_id,
+        })
+        .andWhere('detalle.unidad_ejecutora_id = :unidadEjecutoraId', {
+          unidadEjecutoraId: detalle.unidad_ejecutora_id,
+        })
+        .andWhere('detalle.nro_arancel = :nroArancel', {
+          nroArancel: detalle.nro_arancel,
+        })
+        .andWhere('detalle.id != :id', { id })
+        .getOne();
+
+      if (duplicado) {
+        throw new ConflictException(
+          'No se puede activar el arancel porque ya existe otro registro con el mismo número para esta unidad ejecutora',
+        );
+      }
+    }
+
     detalle.estado = nuevoEstado;
 
     if (nuevoEstado === 'INACTIVO') {
       detalle._user_delete = idUsuario;
+
       detalle._user_delete_relacion = {
         id: idUsuario,
       } as Usuario;
+
       detalle._deleted_at = new Date();
     } else {
       detalle._user_delete = null;
@@ -428,9 +494,11 @@ export class ArancelDetalleService {
       detalle._deleted_at = null;
 
       detalle._user_update = idUsuario;
+
       detalle._user_update_relacion = {
         id: idUsuario,
       } as Usuario;
+
       detalle._updated_at = new Date();
     }
 
@@ -442,7 +510,13 @@ export class ArancelDetalleService {
           nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
         } correctamente`,
       };
-    } catch (error) {
+    } catch (error: unknown) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'No se puede activar el arancel porque ya existe otro registro con los mismos datos',
+        );
+      }
+
       this.logger.error(
         `Error al cambiar estado de arancel detalle. ID: ${id}`,
         error instanceof Error ? error.stack : String(error),
@@ -453,6 +527,7 @@ export class ArancelDetalleService {
       );
     }
   }
+
   async findById(id: string): Promise<ArancelDetalleIdResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
@@ -461,10 +536,13 @@ export class ArancelDetalleService {
       relations: {
         arancel_general: true,
         unidad_ejecutora: true,
-        padre: true,
-        requisitos: {
-          requisito: true,
-        },
+
+        padres: { padre: true },
+
+        hijos: { hijo: true },
+
+        requisitos: { requisito: true },
+
         tarifas: true,
       },
       order: {
@@ -492,14 +570,29 @@ export class ArancelDetalleService {
       _user_created: detalle._user_created,
       _user_update: detalle._user_update,
       _user_delete: detalle._user_delete,
-      padre_id: detalle.padre_id,
-      padre: detalle.padre
-        ? {
-            id: detalle.padre.id,
-            nro_arancel: detalle.padre.nro_arancel,
-            descripcion: detalle.padre.descripcion,
-          }
-        : null,
+      padres: (detalle.padres ?? [])
+        .filter(
+          (relacion) =>
+            relacion.estado === 'ACTIVO' && relacion._deleted_at === null,
+        )
+        .map((relacion) => ({
+          id: relacion.padre.id,
+          nro_arancel: relacion.padre.nro_arancel,
+          descripcion: relacion.padre.descripcion,
+          tipo_relacion: relacion.tipo_relacion,
+        })),
+
+      hijos: (detalle.hijos ?? [])
+        .filter(
+          (relacion) =>
+            relacion.estado === 'ACTIVO' && relacion._deleted_at === null,
+        )
+        .map((relacion) => ({
+          id: relacion.hijo.id,
+          nro_arancel: relacion.hijo.nro_arancel,
+          descripcion: relacion.hijo.descripcion,
+          tipo_relacion: relacion.tipo_relacion,
+        })),
       requisitos: detalle.requisitos
         .filter(
           (item) =>
@@ -519,8 +612,6 @@ export class ArancelDetalleService {
       tarifas: (detalle.tarifas ?? [])
         .filter((t) => t._deleted_at === null)
         .sort((a, b) => {
-          // Ordena por vigente_desde descendente (la mas reciente primero).
-          // Si prefieres ascendente, invierte la resta.
           return (
             new Date(b.vigente_desde).getTime() -
             new Date(a.vigente_desde).getTime()
@@ -536,21 +627,13 @@ export class ArancelDetalleService {
     };
   }
 
-  private async validarArancelPadre(
-    idPadre: string | null | undefined,
-    idActual?: string,
-  ): Promise<void> {
-    if (!idPadre) return;
-
-    if (idActual && idPadre === idActual) {
-      throw new BadRequestException(
-        'Un arancel detalle no puede ser su propio padre',
-      );
-    }
-
+  async obtenerHijosPorPadre(
+    padreId: string,
+    tipoRelacion?: string,
+  ): Promise<ArancelDetalleRelacionItem[]> {
     const padre = await this.arancelDetalleRepository.findOne({
       where: {
-        id: idPadre,
+        id: padreId,
         estado: 'ACTIVO',
         _deleted_at: IsNull(),
       },
@@ -561,5 +644,438 @@ export class ArancelDetalleService {
         'No existe un arancel padre activo con ese identificador',
       );
     }
+
+    const where: FindOptionsWhere<ArancelDetalleRelacion> = {
+      padre_id: padreId,
+      estado: 'ACTIVO',
+      _deleted_at: IsNull(),
+      ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
+      hijo: {
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    };
+
+    const relaciones = await this.relacionRepository.find({
+      where,
+      relations: {
+        hijo: true,
+      },
+    });
+
+    return relaciones.map((relacion) => ({
+      id: relacion.hijo.id,
+      nro_arancel: relacion.hijo.nro_arancel,
+      descripcion: relacion.hijo.descripcion,
+      tipo_relacion: relacion.tipo_relacion,
+    }));
+  }
+
+  async crearRelacion(
+    dto: CreateArancelDetalleRelacionDto,
+    idUsuario: string,
+  ): Promise<ArancelDetalleMessageResponse> {
+    if (dto.padre_id === dto.hijo_id) {
+      throw new BadRequestException(
+        'Un arancel no puede relacionarse consigo mismo',
+      );
+    }
+
+    const [padre, hijo] = await Promise.all([
+      this.arancelDetalleRepository.findOne({
+        where: {
+          id: dto.padre_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+      }),
+      this.arancelDetalleRepository.findOne({
+        where: {
+          id: dto.hijo_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+      }),
+    ]);
+
+    if (!padre) {
+      throw new NotFoundException(
+        'No existe un arancel padre activo con ese identificador',
+      );
+    }
+
+    if (!hijo) {
+      throw new NotFoundException(
+        'No existe un arancel hijo activo con ese identificador',
+      );
+    }
+
+    // Validar relaciones circulares.
+    await this.validarRelacionCircular(dto.padre_id, dto.hijo_id);
+
+    // Verificar si ya existe la relación.
+    const existe = await this.relacionRepository.findOne({
+      where: {
+        padre_id: dto.padre_id,
+        hijo_id: dto.hijo_id,
+      },
+    });
+
+    if (existe) {
+      throw new ConflictException(
+        'La relación entre estos aranceles ya se encuentra registrada',
+      );
+    }
+
+    const relacion = this.relacionRepository.create({
+      padre_id: dto.padre_id,
+      hijo_id: dto.hijo_id,
+      tipo_relacion: dto.tipo_relacion,
+      estado: 'ACTIVO',
+      _created_at: new Date(),
+      _updated_at: null,
+      _deleted_at: null,
+      _user_created: idUsuario,
+      _user_update: null,
+      _user_delete: null,
+    });
+
+    try {
+      await this.relacionRepository.save(relacion);
+
+      return {
+        message: 'Relación entre aranceles registrada correctamente',
+      };
+    } catch (error: unknown) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'La relación entre estos aranceles ya se encuentra registrada',
+        );
+      }
+
+      this.logger.error(
+        `Error al crear relación de aranceles. Usuario: ${idUsuario}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'No se pudo registrar la relación entre aranceles',
+      );
+    }
+  }
+
+  private async validarRelacionCircular(
+    padreId: string,
+    hijoId: string,
+    excluirRelacionId?: string,
+  ): Promise<void> {
+    const visitados = new Set<string>([hijoId]);
+
+    let frontera = [hijoId];
+
+    while (frontera.length > 0) {
+      const relacionesQuery = this.relacionRepository
+        .createQueryBuilder('relacion')
+        .select(['relacion.hijo_id'])
+        .where('relacion.padre_id IN (:...padres)', {
+          padres: frontera,
+        })
+        .andWhere('relacion.estado = :estado', {
+          estado: 'ACTIVO',
+        })
+        .andWhere('relacion._deleted_at IS NULL');
+
+      if (excluirRelacionId) {
+        relacionesQuery.andWhere('relacion.id != :excluirRelacionId', {
+          excluirRelacionId,
+        });
+      }
+
+      const relaciones = await relacionesQuery.getMany();
+
+      const nuevosHijos: string[] = [];
+
+      for (const relacion of relaciones) {
+        if (relacion.hijo_id === padreId) {
+          throw new BadRequestException(
+            'La relación generaría una dependencia circular',
+          );
+        }
+
+        if (!visitados.has(relacion.hijo_id)) {
+          visitados.add(relacion.hijo_id);
+          nuevosHijos.push(relacion.hijo_id);
+        }
+      }
+
+      frontera = nuevosHijos;
+    }
+  }
+
+  async actualizarRelacion(
+    id: string,
+    dto: CreateArancelDetalleRelacionDto,
+    idUsuario: string,
+  ): Promise<ArancelDetalleMessageResponse> {
+    const relacion = await this.relacionRepository.findOne({
+      where: {
+        id,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!relacion) {
+      throw new NotFoundException(
+        'No existe una relación activa con ese identificador',
+      );
+    }
+
+    if (dto.padre_id === dto.hijo_id) {
+      throw new BadRequestException(
+        'Un arancel no puede relacionarse consigo mismo',
+      );
+    }
+
+    const [padre, hijo] = await Promise.all([
+      this.arancelDetalleRepository.findOne({
+        where: {
+          id: dto.padre_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+      }),
+      this.arancelDetalleRepository.findOne({
+        where: {
+          id: dto.hijo_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+      }),
+    ]);
+
+    if (!padre) {
+      throw new NotFoundException(
+        'No existe un arancel padre activo con ese identificador',
+      );
+    }
+
+    if (!hijo) {
+      throw new NotFoundException(
+        'No existe un arancel hijo activo con ese identificador',
+      );
+    }
+
+    // Verificar que no exista otra relación con la misma combinación.
+    const duplicado = await this.relacionRepository
+      .createQueryBuilder('relacion')
+      .where('relacion.padre_id = :padreId', {
+        padreId: dto.padre_id,
+      })
+      .andWhere('relacion.hijo_id = :hijoId', {
+        hijoId: dto.hijo_id,
+      })
+      .andWhere('relacion.id != :id', { id })
+      .getOne();
+
+    if (duplicado) {
+      throw new ConflictException(
+        'La relación entre estos aranceles ya se encuentra registrada',
+      );
+    }
+
+    // Validar ciclos excluyendo la relación actual.
+    await this.validarRelacionCircular(dto.padre_id, dto.hijo_id, id);
+
+    Object.assign(relacion, {
+      padre_id: dto.padre_id,
+      hijo_id: dto.hijo_id,
+      tipo_relacion: dto.tipo_relacion,
+      _user_update: idUsuario,
+      _updated_at: new Date(),
+    });
+
+    try {
+      await this.relacionRepository.save(relacion);
+
+      return {
+        message: 'Relación entre aranceles actualizada correctamente',
+      };
+    } catch (error: unknown) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'La relación entre estos aranceles ya se encuentra registrada',
+        );
+      }
+
+      this.logger.error(
+        `Error al actualizar relación de aranceles. ID: ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'No se pudo actualizar la relación entre aranceles',
+      );
+    }
+  }
+
+  async cambiarEstadoRelacion(
+    id: string,
+    idUsuario: string,
+  ): Promise<ArancelDetalleMessageResponse> {
+    const relacion = await this.relacionRepository.findOne({
+      where: {
+        id,
+      },
+    });
+
+    if (!relacion) {
+      throw new NotFoundException(
+        'No existe una relación con ese identificador',
+      );
+    }
+
+    const nuevoEstado = relacion.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+    // Validaciones antes de reactivar.
+    if (nuevoEstado === 'ACTIVO') {
+      const [padre, hijo] = await Promise.all([
+        this.arancelDetalleRepository.findOne({
+          where: {
+            id: relacion.padre_id,
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+          },
+        }),
+        this.arancelDetalleRepository.findOne({
+          where: {
+            id: relacion.hijo_id,
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+          },
+        }),
+      ]);
+
+      if (!padre) {
+        throw new ConflictException(
+          'No se puede activar la relación porque el arancel padre está inactivo',
+        );
+      }
+
+      if (!hijo) {
+        throw new ConflictException(
+          'No se puede activar la relación porque el arancel hijo está inactivo',
+        );
+      }
+
+      // Evitar duplicados.
+      const duplicado = await this.relacionRepository
+        .createQueryBuilder('relacion')
+        .where('relacion.padre_id = :padreId', {
+          padreId: relacion.padre_id,
+        })
+        .andWhere('relacion.hijo_id = :hijoId', {
+          hijoId: relacion.hijo_id,
+        })
+        .andWhere('relacion.id != :id', { id })
+        .getOne();
+
+      if (duplicado) {
+        throw new ConflictException(
+          'No se puede activar la relación porque ya existe otra relación entre estos aranceles',
+        );
+      }
+
+      // Evitar ciclos.
+      await this.validarRelacionCircular(
+        relacion.padre_id,
+        relacion.hijo_id,
+        id,
+      );
+    }
+
+    relacion.estado = nuevoEstado;
+
+    if (nuevoEstado === 'INACTIVO') {
+      relacion._user_delete = idUsuario;
+      relacion._deleted_at = new Date();
+    } else {
+      relacion._user_delete = null;
+      relacion._deleted_at = null;
+
+      relacion._user_update = idUsuario;
+      relacion._updated_at = new Date();
+    }
+
+    try {
+      await this.relacionRepository.save(relacion);
+
+      return {
+        message: `Relación entre aranceles ${
+          nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'
+        } correctamente`,
+      };
+    } catch (error: unknown) {
+      if (esErrorDuplicado(error)) {
+        throw new ConflictException(
+          'No se pudo activar la relación porque ya existe una relación registrada',
+        );
+      }
+
+      this.logger.error(
+        `Error al cambiar estado de relación. ID: ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'No se pudo cambiar el estado de la relación',
+      );
+    }
+  }
+
+  async obtenerPadresPorHijo(
+    hijoId: string,
+    tipoRelacion?: string,
+  ): Promise<ArancelDetalleRelacionItem[]> {
+    const hijo = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: hijoId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!hijo) {
+      throw new NotFoundException(
+        'No existe un arancel hijo activo con ese identificador',
+      );
+    }
+
+    const where: FindOptionsWhere<ArancelDetalleRelacion> = {
+      hijo_id: hijoId,
+      estado: 'ACTIVO',
+      _deleted_at: IsNull(),
+
+      ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
+
+      padre: {
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    };
+
+    const relaciones = await this.relacionRepository.find({
+      where,
+      relations: {
+        padre: true,
+      },
+    });
+
+    return relaciones.map((relacion) => ({
+      id: relacion.padre.id,
+      nro_arancel: relacion.padre.nro_arancel,
+      descripcion: relacion.padre.descripcion,
+      tipo_relacion: relacion.tipo_relacion,
+    }));
   }
 }
