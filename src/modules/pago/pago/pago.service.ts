@@ -186,7 +186,6 @@ export class PagoService {
       .createQueryBuilder('pago')
       .leftJoinAndSelect('pago.tramite', 'tramite')
       .leftJoinAndSelect('pago.cuenta_bancaria', 'cuenta_bancaria')
-      .leftJoinAndSelect('pago.banco_origen', 'banco_origen')
       .leftJoinAndSelect('pago.user_created_relacion', 'usuario_creador')
       .leftJoinAndSelect('pago.user_update_relacion', 'usuario_actualizador')
       .leftJoinAndSelect('pago.verificado_por', 'usuario_verificador')

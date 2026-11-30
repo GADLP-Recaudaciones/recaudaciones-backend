@@ -340,7 +340,7 @@ export class TramiteService {
       const pagoConfirmado = await this.pagoRepository.findOne({
         where: {
           tramite_id: tramite.id,
-          estado: 'PAGADO',
+          estado_pago: 'PAGADO',
           deleted_at: IsNull(),
         },
       });
