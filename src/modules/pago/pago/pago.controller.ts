@@ -46,18 +46,6 @@ export class PagoController {
     return this.service.obtenerPagosPorTramite(tramiteId);
   }
 
-  @Get('tramite/:tramiteId/historial')
-  @ApiOperation({
-    summary: 'Obtener historial de pagos de un trámite.',
-  })
-  obtenerHistorialPagos(
-    @Param('id') tramiteId: string,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.service.obtenerHistorialPagos(tramiteId, page, limit);
-  }
-
   @Patch(':id')
   actualizar(
     @Param('id') id: string,
