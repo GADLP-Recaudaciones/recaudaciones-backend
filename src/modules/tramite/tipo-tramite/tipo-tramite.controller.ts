@@ -15,7 +15,11 @@ import { TipoTramiteService } from './tipo-tramite.service';
 import { CreateTipoTramiteDto } from './dto/create-tipo-tramite.dto';
 import { UpdateTipoTramiteDto } from './dto/update-tipo-tramite.dto';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+<<<<<<< HEAD
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+=======
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+>>>>>>> origin/feat/modulo-tramites
 import {
   GRUPOS_TIPO_TRAMITE,
   type GrupoTipoTramite,
@@ -34,6 +38,13 @@ class ListarTiposTramiteQueryDto {
   @IsOptional()
   @IsIn(['ACTIVO', 'INACTIVO', 'TODOS'])
   status?: 'ACTIVO' | 'INACTIVO' | 'TODOS';
+<<<<<<< HEAD
+=======
+
+  @IsOptional()
+  @IsUUID('4')
+  unidad_organizacional_id?: string;
+>>>>>>> origin/feat/modulo-tramites
 }
 
 @ApiTags('Trámites / Tipos de trámite')
@@ -48,6 +59,17 @@ export class TipoTramiteController {
     return this.service.listar(query);
   }
 
+<<<<<<< HEAD
+=======
+  @Get('por-unidad/:unidadOrganizacionalId')
+  listarPorUnidad(
+    @Param('unidadOrganizacionalId', ParseUUIDPipe)
+    unidadOrganizacionalId: string,
+  ) {
+    return this.service.listarPorUnidad(unidadOrganizacionalId);
+  }
+
+>>>>>>> origin/feat/modulo-tramites
   @Get(':id')
   buscarPorId(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.buscarPorId(id);
@@ -77,4 +99,8 @@ export class TipoTramiteController {
   ) {
     return this.service.cambiarEstado(id, userId);
   }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/feat/modulo-tramites

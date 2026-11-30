@@ -122,6 +122,51 @@ export class UnidadEjecutoraController {
     return this.unidadEjecutoraService.listar(query);
   }
 
+  /**
+   * NUEVO: unidades ejecutoras activas de una unidad organizacional.
+   * Se declara antes de ':id' para evitar colisión de rutas.
+   */
+  @Get('por-unidad/:unidadOrganizacionalId')
+  @ApiOperation({
+    summary: 'Listar unidades ejecutoras activas por unidad organizacional',
+    description:
+      'Devuelve las unidades ejecutoras activas asociadas a una unidad organizacional específica. Pensado para el paso 2 del wizard VUT.',
+  })
+  @ApiParam({
+    name: 'unidadOrganizacionalId',
+    description: 'Identificador UUID de la unidad organizacional.',
+  })
+  @ApiOkResponse({
+    description:
+      'Listado de unidades ejecutoras activas de la unidad organizacional.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Unidad organizacional no encontrada o inactiva.',
+  })
+  listarPorUnidad(
+    @Param('unidadOrganizacionalId') unidadOrganizacionalId: string,
+  ) {
+    return this.unidadEjecutoraService.listarPorUnidad(unidadOrganizacionalId);
+  }
+
+  /**
+   * NUEVO: lista plana de todas las unidades ejecutoras activas (para selects).
+   * Se declara antes de ':id' para evitar colisión de rutas.
+   */
+  @Get('activas')
+  @ApiOperation({
+    summary: 'Listar unidades ejecutoras activas',
+    description:
+      'Devuelve la lista plana de unidades ejecutoras activas sin paginación. Pensado para poblar selects.',
+  })
+  @ApiOkResponse({
+    description: 'Listado de unidades ejecutoras activas obtenido correctamente.',
+  })
+  listarActivas() {
+    return this.unidadEjecutoraService.listarActivas();
+  }
+
   /*
   Nombre de la ruta: unidad-ejecutora/:id
   Método HTTP: GET

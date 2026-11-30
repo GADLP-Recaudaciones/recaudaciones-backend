@@ -28,6 +28,7 @@ import { QueryUnidadOrganizacionalDto } from './dto/query-unidad-organizacional.
 import { mapearRespuesta } from './util/mapear-respuesta-unidad-organizacional.util';
 
 import {
+  UnidadOrganizacionalArbolResponse,
   UnidadOrganizacionalMessageResponse,
   UnidadOrganizacionalResponse,
 } from './interface/unidad-organizacional-response.interface';
@@ -417,6 +418,12 @@ export class UnidadOrganizacionalService {
         message: 'La unidad organizacional fue actualizada correctamente.',
       };
     } catch (error) {
+      // FIX: preservar HttpException (NotFoundException, ConflictException, BadRequestException)
+      // en lugar de convertirlas en 500.
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'Ya existe una unidad organizacional con ese código.',
@@ -488,6 +495,12 @@ export class UnidadOrganizacionalService {
         } correctamente.`,
       };
     } catch (error) {
+      // FIX: preservar HttpException (NotFoundException, BadRequestException)
+      // en lugar de convertirlas en 500.
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       this.logger.error(
         'Error al cambiar el estado de la unidad organizacional',
         error instanceof Error ? error.stack : String(error),
@@ -556,5 +569,90 @@ export class UnidadOrganizacionalService {
     }
 
     return unidad;
+  }
+
+  // ==========================================================
+  // ENDPOINTS ADICIONALES
+  // ==========================================================
+
+  /**
+   * Devuelve la jerarquía completa de unidades organizacionales activas
+   * en formato de árbol anidado. Útil para selects en cascada del wizard.
+   */
+  async obtenerArbol(): Promise<UnidadOrganizacionalArbolResponse[]> {
+    const unidades = await this.unidadRepository.find({
+      where: { estado: 'ACTIVO', deletedAt: IsNull() },
+      order: { nombre: 'ASC' },
+    });
+
+    const mapNodos = new Map<string, UnidadOrganizacionalArbolResponse>();
+    const raices: UnidadOrganizacionalArbolResponse[] = [];
+
+    for (const unidad of unidades) {
+      mapNodos.set(unidad.id, {
+        id: unidad.id,
+        codigo: unidad.codigo,
+        nombre: unidad.nombre,
+        tipo: unidad.tipo,
+        gestion: unidad.gestion,
+        unidad_superior_id: unidad.unidad_superior_id,
+        hijos: [],
+      });
+    }
+
+    for (const unidad of unidades) {
+      const nodo = mapNodos.get(unidad.id);
+      if (!nodo) continue;
+      if (unidad.unidad_superior_id && mapNodos.has(unidad.unidad_superior_id)) {
+        mapNodos.get(unidad.unidad_superior_id)!.hijos.push(nodo);
+      } else {
+        raices.push(nodo);
+      }
+    }
+
+    return raices;
+  }
+
+  /**
+   * Devuelve los hijos directos activos de una unidad organizacional.
+   */
+  async obtenerDependientes(
+    id: string,
+  ): Promise<UnidadOrganizacionalResponse[]> {
+    await this.validarUnidadOrganizacional(id);
+
+    const dependientes = await this.unidadRepository.find({
+      where: {
+        unidad_superior_id: id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: {
+        unidad_superior: true,
+        usuario_creador: true,
+        usuario_actualizador: true,
+      },
+      order: { nombre: 'ASC' },
+    });
+
+    return dependientes.map(mapearRespuesta);
+  }
+
+  /**
+   * Devuelve la lista plana de unidades organizacionales activas
+   * 
+   */
+  async listarActivas(): Promise<UnidadOrganizacionalResponse[]> {
+    const unidades = await this.unidadRepository.find({
+      where: { estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        unidad_superior: true,
+        usuario_creador: true,
+        usuario_actualizador: true,
+      },
+      order: { nombre: 'ASC' },
+    });
+
+    return unidades.map(mapearRespuesta);
   }
 }

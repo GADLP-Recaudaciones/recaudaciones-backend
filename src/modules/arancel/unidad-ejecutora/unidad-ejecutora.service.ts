@@ -173,6 +173,15 @@ export class UnidadEjecutoraService {
         // No se aplica filtro de estado.
       }
 
+      // NUEVO: filtros por unidad organizacional y tipo de arancel.
+      if (query.unidad_organizacional_id) {
+        condicionesBase.unidad_organizacional_id =
+          query.unidad_organizacional_id;
+      }
+      if (query.tipo_arancel_id) {
+        condicionesBase.tipo_arancel_id = query.tipo_arancel_id;
+      }
+
       // BÚSQUEDA GENERAL
       let where:
         FindOptionsWhere<UnidadEjecutora> | FindOptionsWhere<UnidadEjecutora>[];
@@ -415,5 +424,64 @@ export class UnidadEjecutoraService {
         'No se pudo cambiar el estado de la unidad ejecutora',
       );
     }
+  }
+
+  // ==========================================================
+  // ENDPOINTS ADICIONALES (Escenario B)
+  // ==========================================================
+
+  /**
+   * Devuelve las unidades ejecutoras activas de una unidad organizacional
+   * específica. Pensado para el paso 2 del wizard VUT (seleccionar unidad ejecutora).
+   */
+  async listarPorUnidad(
+    unidadOrganizacionalId: string,
+  ): Promise<UnidadEjecutoraResponse[]> {
+    const existe = await this.unidadOrganizacionalRepository.findOne({
+      where: { id: unidadOrganizacionalId, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!existe) {
+      throw new NotFoundException(
+        'No existe una unidad organizacional activa con ese identificador',
+      );
+    }
+
+    const registros = await this.unidadRepository.find({
+      where: {
+        unidad_organizacional_id: unidadOrganizacionalId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+      relations: {
+        tipo_arancel: true,
+        unidad_organizacional: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
+      },
+      order: { nombre: 'ASC' },
+    });
+
+    return registros.map(mapearRespuesta);
+  }
+
+  /**
+   * Devuelve la lista plana de todas las unidades ejecutoras activas
+   * sin paginar. Pensado para poblar selects.
+   */
+  async listarActivas(): Promise<UnidadEjecutoraResponse[]> {
+    const registros = await this.unidadRepository.find({
+      where: { estado: 'ACTIVO', _deleted_at: IsNull() },
+      relations: {
+        tipo_arancel: true,
+        unidad_organizacional: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
+        _user_delete_relacion: true,
+      },
+      order: { nombre: 'ASC' },
+    });
+
+    return registros.map(mapearRespuesta);
   }
 }

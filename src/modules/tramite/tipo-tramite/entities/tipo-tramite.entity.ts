@@ -1,4 +1,13 @@
-import { Entity, PrimaryGeneratedColumn, Column, Unique } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  Unique,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
+
+import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
 export const GRUPOS_TIPO_TRAMITE = ['VUT', 'TRIBUTARIO'] as const;
 export type GrupoTipoTramite = (typeof GRUPOS_TIPO_TRAMITE)[number];
@@ -8,6 +17,16 @@ export type GrupoTipoTramite = (typeof GRUPOS_TIPO_TRAMITE)[number];
 export class TipoTramite {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Column({ type: 'uuid', name: 'unidad_organizacional_id', nullable: true })
+  unidad_organizacional_id!: string | null;
+
+  @ManyToOne(() => UnidadOrganizacional, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'unidad_organizacional_id',
+    referencedColumnName: 'id',
+  })
+  unidad_organizacional!: UnidadOrganizacional | null;
 
   @Column({ type: 'varchar', length: 150 })
   nombre!: string;

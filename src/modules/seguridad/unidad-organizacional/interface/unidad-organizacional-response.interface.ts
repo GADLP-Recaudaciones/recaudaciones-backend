@@ -19,6 +19,20 @@ export interface UnidadOrganizacionalResponse {
   fecha_actualizacion: string | null;
 }
 
+/**
+ * Nodo de la jerarquía de unidades organizacionales.
+ * Usado por GET /unidad-organizacional/arbol.
+ */
+export interface UnidadOrganizacionalArbolResponse {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: string;
+  gestion: string;
+  unidad_superior_id: string | null;
+  hijos: UnidadOrganizacionalArbolResponse[];
+}
+
 export interface UnidadOrganizacionalMessageResponse {
   message: string;
 }
