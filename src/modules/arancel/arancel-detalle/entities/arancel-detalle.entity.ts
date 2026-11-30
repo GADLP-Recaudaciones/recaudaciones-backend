@@ -38,6 +38,7 @@ import { ArancelRequisito } from '../../arancel-requisito/entities/arancel-requi
   'arancel_general_id',
   'unidad_ejecutora_id',
   'nro_arancel',
+  'descripcion',
 ])
 export class ArancelDetalle {
   /*
