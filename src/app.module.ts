@@ -66,7 +66,7 @@ import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
       autoLoadEntities: true,
-      synchronize: false,
+      synchronize: true,
       subscribers: [AuditoriaSubscriber],
     }),
     UfvModule,
