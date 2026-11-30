@@ -50,6 +50,7 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { AtencionLiquidacionModule } from './modules/tramite-vut/liquidacion/atencion-liquidacion.module';
 import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
+import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -91,6 +92,7 @@ import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adju
     UnidadEjecutoraModule,
     TipoTramiteModule,
     TramiteModule,
+    TramitePersonaModule,
     TramiteVutSchemaModule,
     RequisitoEntregadoModule,
     AtencionLiquidacionModule,

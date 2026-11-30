@@ -73,6 +73,42 @@ export class UnidadOrganizacionalController {
     return this.unidadOrganizacionalService.listar(query);
   }
 
+  /**
+   * NUEVO: árbol jerárquico de unidades activas (útil para selects en cascada).
+   * Se declara antes de ':id' para evitar colisión de rutas.
+   */
+  @Get('arbol')
+  @ApiOperation({
+    summary: 'Obtener árbol jerárquico de unidades activas',
+    description:
+      'Devuelve la jerarquía completa en formato anidado (raíz → hijos).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Árbol de unidades organizacionales obtenido correctamente.',
+  })
+  obtenerArbol() {
+    return this.unidadOrganizacionalService.obtenerArbol();
+  }
+
+  /**
+   * NUEVO: lista plana de unidades activas sin paginar (para selects).
+   * Se declara antes de ':id' para evitar colisión de rutas.
+   */
+  @Get('activas')
+  @ApiOperation({
+    summary: 'Listar unidades organizacionales activas',
+    description:
+      'Devuelve la lista plana de unidades activas sin paginación. Pensado para poblar selects.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de unidades activas obtenido correctamente.',
+  })
+  listarActivas() {
+    return this.unidadOrganizacionalService.listarActivas();
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Consultar unidad organizacional',
@@ -93,6 +129,31 @@ export class UnidadOrganizacionalController {
   })
   buscarPorId(@Param('id') id: string) {
     return this.unidadOrganizacionalService.buscarPorId(id);
+  }
+
+  /**
+   * NUEVO: hijos directos activos de una unidad.
+   */
+  @Get(':id/dependientes')
+  @ApiOperation({
+    summary: 'Listar dependientes directos activos',
+    description:
+      'Obtiene las unidades organizacionales hijas activas de una unidad.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID de la unidad organizacional.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Dependientes obtenidos correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Unidad organizacional no encontrada.',
+  })
+  obtenerDependientes(@Param('id') id: string) {
+    return this.unidadOrganizacionalService.obtenerDependientes(id);
   }
 
   /**
