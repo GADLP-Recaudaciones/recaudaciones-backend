@@ -1,5 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsUUID, Min } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 
 /**
  * Módulo: Tributaria - Requisito Tributario
@@ -18,11 +27,33 @@ export class CreateRequisitoTributarioDto {
   tipo_tramite_id!: string;
 
   @ApiProperty({
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID del requisito del catálogo',
+    example: [
+      '123e4567-e89b-12d3-a456-426614174000',
+      '223e4567-e89b-12d3-a456-426614174000',
+    ],
+    description: 'UUID de uno o más requisitos activos del catálogo',
+    isArray: true,
+    items: { type: 'string', format: 'uuid' },
   })
+  @ValidateIf((dto: CreateRequisitoTributarioDto) => !dto.requisito_id)
+  @IsArray({ message: 'Los requisitos deben enviarse como una lista' })
+  @ArrayNotEmpty({ message: 'Seleccione al menos un requisito del catálogo' })
+  @ArrayUnique({ message: 'No puede seleccionar dos veces el mismo requisito' })
+  @IsUUID('4', {
+    each: true,
+    message: 'Cada requisito_id debe ser un UUID válido',
+  })
+  requisito_ids!: string[];
+
+  /** Compatibilidad para clientes antiguos que envían un solo requisito. */
+  @ApiPropertyOptional({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'UUID de un requisito del catálogo (compatibilidad)',
+  })
+  @ValidateIf((dto: CreateRequisitoTributarioDto) => !dto.requisito_ids)
+  @IsOptional()
   @IsUUID('4', { message: 'El requisito_id debe ser un UUID válido' })
-  requisito_id!: string;
+  requisito_id?: string;
 
   @ApiPropertyOptional({ example: 1, default: 0 })
   @IsOptional()

@@ -5,74 +5,242 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
+
 import { Pago } from './entities/pago.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { CreatePagoDto } from './dto/create-pago.dto';
 import { UpdatePagoDto } from './dto/update-pago.dto';
+import { VerificarPagoDto } from './dto/verificar-pago.dto';
 import { QueryPagoDto } from './dto/query-pago.dto';
+
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
+
+import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
+import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
 
 @Injectable()
 export class PagoService {
   constructor(
-    @InjectRepository(Pago) private readonly repository: Repository<Pago>,
+    @InjectRepository(Pago)
+    private readonly repository: Repository<Pago>,
+
     @InjectRepository(Tramite)
     private readonly tramiteRepository: Repository<Tramite>,
+
+    @InjectRepository(Transmision)
+    private readonly transmisionRepository: Repository<Transmision>,
+
+    @InjectRepository(CalculoTributario)
+    private readonly calculoTributarioRepository: Repository<CalculoTributario>,
   ) {}
 
-  async crear(dto: CreatePagoDto, usuarioId: string): Promise<Pago> {
+  /*
+   * Obtener fecha actual de Bolivia.
+   */
+  private obtenerFechaActual(): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/La_Paz',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  }
+
+  /*
+   * Generar referencia única del pago.
+   */
+  private generarReferenciaPago(): string {
+    return `PAG-${randomUUID().toUpperCase()}`;
+  }
+
+  /*
+   * Validar que el trámite esté activo.
+   */
+  private async obtenerTramiteActivo(tramiteId: string): Promise<Tramite> {
     const tramite = await this.tramiteRepository.findOne({
-      where: { id: dto.tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
+      where: {
+        id: tramiteId,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
     });
-    if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
+
+    if (!tramite) {
+      throw new NotFoundException('Trámite activo no encontrado.');
+    }
+
+    return tramite;
+  }
+
+  /*
+   * Validar el monto contra la liquidación tributaria vigente.
+   */
+  private async validarMonto(tramiteId: string, monto: string): Promise<void> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: {
+        tramite_id: tramiteId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (!transmision) {
+      return;
+    }
+
+    const calculo = await this.calculoTributarioRepository.findOne({
+      where: {
+        transmision_id: transmision.id,
+        estado: 'ACTIVO',
+        vigente: true,
+        deletedAt: IsNull(),
+      },
+      order: {
+        fecha_calculo: 'DESC',
+      },
+    });
+
+    if (!calculo) {
+      throw new BadRequestException(
+        'No se puede registrar el pago: la liquidación está pendiente de recargos o aún no fue calculada.',
+      );
+    }
+
+    if (Number(monto) > Number(calculo.total_pagar) + 0.001) {
+      throw new BadRequestException(
+        'El monto del pago no puede superar el total vigente de la liquidación.',
+      );
+    }
+  }
+
+  /*
+   * REGISTRAR PAGO
+   */
+  async crear(dto: CreatePagoDto, usuarioId: string): Promise<Pago> {
+    const tramite = await this.obtenerTramiteActivo(dto.tramite_id);
+
+    if (Number(dto.monto) <= 0) {
+      throw new BadRequestException('El monto del pago debe ser mayor a cero.');
+    }
+
+    await this.validarMonto(tramite.id, dto.monto);
+
     const pago = this.repository.create({
-      ...dto,
-      fecha: dto.fecha ?? new Date().toISOString().slice(0, 10),
-      observacion: dto.observacion ?? null,
+      tramite_id: tramite.id,
+      cuenta_bancaria_id: dto.cuenta_bancaria_id,
+      monto: dto.monto,
+      moneda: 'BOB',
+      fecha: dto.fecha ?? this.obtenerFechaActual(),
+
+      referencia_pago: this.generarReferenciaPago(),
+
       nro_comprobante: dto.nro_comprobante ?? null,
       nro_transaccion: dto.nro_transaccion ?? null,
-      estado: dto.estado ?? 'PENDIENTE',
+
+      tipo_pago: dto.tipo_pago,
+
+      origen_registro: 'MANUAL',
+      estado_pago: 'PENDIENTE',
+
+      fecha_transaccion: null,
+      fecha_confirmacion: null,
+
+      nombre_pagador: null,
+      documento_pagador: null,
+      fecha_expiracion_qr: null,
+
+      observacion: dto.observacion ?? null,
+      motivo_rechazo: null,
+      observacion_verificacion: null,
+
+      verificado_por_id: null,
+
+      estado: 'ACTIVO',
+
       user_created: usuarioId,
+      user_update: null,
+      user_delete: null,
     });
+
     const guardado = await this.repository.save(pago);
+
+    // Actualizar el estado del trámite.
     tramite.estado_tramite = 'PAGO';
     tramite.user_update = usuarioId;
     tramite.updated_at = new Date();
+
     await this.tramiteRepository.save(tramite);
-    return guardado;
+
+    return this.buscarPorId(guardado.id);
   }
 
+  /*
+   * LISTAR PAGOSF
+   */
   async listar(query: QueryPagoDto): Promise<PaginatedResponse<Pago>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
+
     const builder = this.repository
       .createQueryBuilder('pago')
       .leftJoinAndSelect('pago.tramite', 'tramite')
       .leftJoinAndSelect('pago.cuenta_bancaria', 'cuenta_bancaria')
+      .leftJoinAndSelect('pago.banco_origen', 'banco_origen')
+      .leftJoinAndSelect('pago.user_created_relacion', 'usuario_creador')
+      .leftJoinAndSelect('pago.user_update_relacion', 'usuario_actualizador')
+      .leftJoinAndSelect('pago.verificado_por', 'usuario_verificador')
       .where('pago._deleted_at IS NULL');
-    if (query.tramite_id)
+
+    if (query.tramite_id) {
       builder.andWhere('pago.tramite_id = :tramiteId', {
         tramiteId: query.tramite_id,
       });
-    if (query.status && query.status !== 'TODOS')
-      builder.andWhere('pago.estado = :estado', { estado: query.status });
-    if (query.startDate)
-      builder.andWhere('pago.fecha >= :desde', { desde: query.startDate });
-    if (query.endDate)
-      builder.andWhere('pago.fecha <= :hasta', { hasta: query.endDate });
+    }
+
+    // Filtrar por estado financiero del pago.
+    if (query.status && query.status !== 'TODOS') {
+      builder.andWhere('pago.estado_pago = :estadoPago', {
+        estadoPago: query.status,
+      });
+    }
+
+    if (query.startDate) {
+      builder.andWhere('pago.fecha >= :desde', {
+        desde: query.startDate,
+      });
+    }
+
+    if (query.endDate) {
+      builder.andWhere('pago.fecha <= :hasta', {
+        hasta: query.endDate,
+      });
+    }
+
     if (query.search?.trim()) {
       const term = `%${query.search.trim()}%`;
+
       builder.andWhere(
-        '(pago.nro_comprobante ILIKE :term OR pago.nro_transaccion ILIKE :term OR tramite.nro_tramite ILIKE :term)',
+        `(
+          pago.nro_comprobante ILIKE :term
+          OR pago.nro_transaccion ILIKE :term
+          OR pago.referencia_pago ILIKE :term
+          OR pago.nombre_pagador ILIKE :term
+          OR tramite.nro_tramite ILIKE :term
+        )`,
         { term },
       );
     }
+
     const [items, total] = await builder
       .orderBy('pago.fecha', 'DESC')
+      .addOrderBy('pago.created_at', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
+
     const totalPages = Math.ceil(total / limit);
+
     return {
       items,
       pagination: {
@@ -86,28 +254,162 @@ export class PagoService {
     };
   }
 
+  /*
+   * BUSCAR PAGO POR ID
+   */
   async buscarPorId(id: string): Promise<Pago> {
     const pago = await this.repository.findOne({
-      where: { id },
-      relations: { tramite: true, cuenta_bancaria: true },
+      where: {
+        id,
+        deleted_at: IsNull(),
+      },
+      relations: {
+        tramite: true,
+        cuenta_bancaria: true,
+        verificado_por: true,
+        user_created_relacion: true,
+        user_update_relacion: true,
+        user_delete_relacion: true,
+      },
     });
-    if (!pago || pago.deleted_at)
+
+    if (!pago) {
       throw new NotFoundException('Pago no encontrado.');
+    }
+
     return pago;
   }
 
+  /*
+   * ACTUALIZAR PAGO
+   */
   async actualizar(
     id: string,
     dto: UpdatePagoDto,
     usuarioId: string,
   ): Promise<Pago> {
-    const pago = await this.repository.findOne({ where: { id } });
-    if (!pago) throw new NotFoundException('Pago no encontrado.');
-    Object.assign(pago, dto, {
+    const pago = await this.repository.findOne({
+      where: { id, deleted_at: IsNull() },
+    });
+
+    if (!pago) {
+      throw new NotFoundException('Pago no encontrado.');
+    }
+
+    // Evitar sobrescribir propiedades con valores undefined.
+    const datosActualizacion = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    );
+
+    Object.assign(pago, datosActualizacion, {
       user_update: usuarioId,
       updated_at: new Date(),
     });
+
     await this.repository.save(pago);
+
+    return this.buscarPorId(id);
+  }
+  /*
+   * VERIFICAR PAGO MANUALMENTE
+   */
+  async verificar(
+    id: string,
+    dto: VerificarPagoDto,
+    usuarioId: string,
+  ): Promise<Pago> {
+    const pago = await this.repository.findOne({
+      where: {
+        id,
+        deleted_at: IsNull(),
+      },
+    });
+
+    if (!pago) {
+      throw new NotFoundException('Pago no encontrado.');
+    }
+
+    if (
+      !['PENDIENTE', 'EN_VERIFICACION', 'OBSERVADO'].includes(pago.estado_pago)
+    ) {
+      throw new BadRequestException(
+        'Este pago ya fue procesado y no puede volver a verificarse.',
+      );
+    }
+
+    const observacion = dto.observacion_verificacion?.trim() || null;
+
+    pago.estado_pago = dto.estado_pago;
+    pago.observacion_verificacion = observacion;
+
+    pago.verificado_por_id = usuarioId;
+    pago.user_update = usuarioId;
+    pago.updated_at = new Date();
+
+    if (dto.estado_pago === 'CONFIRMADO') {
+      pago.fecha_confirmacion = new Date();
+      pago.motivo_rechazo = null;
+    }
+
+    if (dto.estado_pago === 'RECHAZADO') {
+      pago.fecha_confirmacion = null;
+      pago.motivo_rechazo = observacion;
+    }
+
+    if (dto.estado_pago === 'OBSERVADO') {
+      pago.fecha_confirmacion = null;
+      pago.motivo_rechazo = null;
+    }
+
+    await this.repository.save(pago);
+
+    // Si el pago fue confirmado, finalizar el trámite.
+    if (dto.estado_pago === 'CONFIRMADO') {
+      const tramite = await this.tramiteRepository.findOne({
+        where: {
+          id: pago.tramite_id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+      });
+
+      if (!tramite) {
+        throw new NotFoundException('Trámite asociado al pago no encontrado.');
+      }
+
+      tramite.estado_tramite = 'FINALIZACION';
+      tramite.user_update = usuarioId;
+      tramite.updated_at = new Date();
+
+      await this.tramiteRepository.save(tramite);
+    }
+
+    return this.buscarPorId(id);
+  }
+
+  /*
+   * CAMBIAR ESTADO ADMINISTRATIVO
+   * ACTIVO / INACTIVO
+   */
+  async cambiarEstado(id: string, usuarioId: string): Promise<Pago> {
+    const pago = await this.repository.findOne({
+      where: {
+        id,
+        deleted_at: IsNull(),
+      },
+    });
+
+    if (!pago) {
+      throw new NotFoundException('Pago no encontrado.');
+    }
+
+    pago.estado = pago.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+    pago.user_update = usuarioId;
+    pago.updated_at = new Date();
+
+    await this.repository.save(pago);
+
     return this.buscarPorId(id);
   }
 
@@ -116,55 +418,154 @@ export class PagoService {
     usuarioId: string,
   ): Promise<Pago> {
     const pago = await this.repository.findOne({
-      where: { id, deleted_at: IsNull() },
+      where: {
+        id,
+        deleted_at: IsNull(),
+      },
     });
-    if (!pago) throw new NotFoundException('Pago no encontrado.');
-    if (pago.estado !== 'PENDIENTE') {
-      throw new BadRequestException(
-        'Solo se puede simular la confirmación de un pago pendiente.',
-      );
+
+    if (!pago) {
+      throw new NotFoundException('Pago no encontrado.');
     }
+
+    if (pago.estado_pago === 'PAGADO') {
+      throw new BadRequestException('El pago ya fue confirmado anteriormente.');
+    }
+
+    if (pago.estado_pago !== 'PENDIENTE') {
+      throw new BadRequestException('Solo se pueden simular pagos pendientes.');
+    }
+
     const tramite = await this.tramiteRepository.findOne({
-      where: { id: pago.tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
+      where: {
+        id: pago.tramite_id,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
     });
-    if (!tramite)
+
+    if (!tramite) {
       throw new NotFoundException('Trámite asociado al pago no encontrado.');
+    }
+
+    const ahora = new Date();
 
     const fecha = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/La_Paz',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
+    }).format(ahora);
+
     const identificador = pago.id.replace(/-/g, '').slice(0, 10).toUpperCase();
+
     const fechaCompacta = fecha.replace(/-/g, '');
-    pago.estado = 'PAGADO';
+
+    pago.estado_pago = 'PAGADO';
     pago.fecha = fecha;
+    pago.fecha_transaccion = ahora;
+    pago.fecha_confirmacion = ahora;
+
     pago.nro_comprobante = `DEMO-BU-${fechaCompacta}-${identificador}`;
     pago.nro_transaccion = `SIM-BU-${identificador}`;
+
     pago.observacion = [
       pago.observacion?.trim(),
-      'Confirmación simulada de Banco Unión; no corresponde a una transacción bancaria real.',
+      'Confirmación simulada de Banco Unión. No corresponde a una transacción bancaria real.',
     ]
       .filter(Boolean)
       .join(' ');
+
     pago.user_update = usuarioId;
-    pago.updated_at = new Date();
+    pago.updated_at = ahora;
+
     await this.repository.save(pago);
+
     tramite.estado_tramite = 'FINALIZACION';
     tramite.user_update = usuarioId;
-    tramite.updated_at = new Date();
+    tramite.updated_at = ahora;
+
     await this.tramiteRepository.save(tramite);
+
     return this.buscarPorId(id);
   }
+  /*
+   * OBTENER PAGOS POR TRÁMITE
+   */
+  async obtenerPagosPorTramite(tramiteId: string): Promise<Pago[]> {
+    const tramite = await this.tramiteRepository.findOne({
+      where: {
+        id: tramiteId,
+        deleted_at: IsNull(),
+      },
+    });
 
-  async cambiarEstado(id: string, usuarioId: string): Promise<Pago> {
-    const pago = await this.repository.findOne({ where: { id } });
-    if (!pago) throw new NotFoundException('Pago no encontrado.');
-    pago.estado = pago.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    pago.user_update = usuarioId;
-    pago.updated_at = new Date();
-    await this.repository.save(pago);
-    return this.buscarPorId(id);
+    if (!tramite) {
+      throw new NotFoundException('Trámite no encontrado.');
+    }
+
+    return this.repository.find({
+      where: {
+        tramite_id: tramiteId,
+        deleted_at: IsNull(),
+      },
+      relations: {
+        cuenta_bancaria: true,
+        verificado_por: true,
+      },
+      order: {
+        created_at: 'DESC',
+      },
+    });
+  }
+
+  /*
+   * OBTENER HISTORIAL DE PAGOS POR TRÁMITE
+   */
+  async obtenerHistorialPagos(tramiteId: string, page = 1, limit = 10) {
+    const tramite = await this.tramiteRepository.findOne({
+      where: {
+        id: tramiteId,
+        deleted_at: IsNull(),
+      },
+    });
+
+    if (!tramite) {
+      throw new NotFoundException('Trámite no encontrado.');
+    }
+
+    page = Math.max(1, Number(page) || 1);
+    limit = Math.min(100, Math.max(1, Number(limit) || 10));
+
+    const [items, total] = await this.repository.findAndCount({
+      where: {
+        tramite_id: tramiteId,
+        deleted_at: IsNull(),
+      },
+      relations: {
+        cuenta_bancaria: true,
+        verificado_por: true,
+      },
+      order: {
+        created_at: 'DESC',
+      },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      tramite_id: tramiteId,
+      items,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 }

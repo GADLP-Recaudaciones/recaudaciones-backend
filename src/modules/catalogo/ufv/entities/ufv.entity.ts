@@ -99,7 +99,7 @@ export class Ufv {
     name: '_user_created',
     referencedColumnName: 'id',
   })
-  usuario_creador!: Usuario;
+  _user_created_relacion!: Usuario;
 
   // Identificador del usuario que realizó la última actualización.
   @Column({
@@ -117,7 +117,7 @@ export class Ufv {
     name: '_user_update',
     referencedColumnName: 'id',
   })
-  usuario_actualizador!: Usuario | null;
+  _user_update_relacion!: Usuario | null;
 
   // Identificador del usuario que realizó la eliminación lógica.
   @Column({
@@ -135,5 +135,5 @@ export class Ufv {
     name: '_user_delete',
     referencedColumnName: 'id',
   })
-  usuario_eliminador!: Usuario | null;
+  _user_delete_relacion!: Usuario | null;
 }

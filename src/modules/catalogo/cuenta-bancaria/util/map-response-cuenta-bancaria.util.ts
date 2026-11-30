@@ -17,11 +17,15 @@ export function mapearRespuesta(
     nombre_cuenta: cuenta.nombre_cuenta,
     tipo: cuenta.tipo,
     estado: cuenta.estado,
-    responsable_creacion: cuenta.usuario_creador
-      ? cuenta.usuario_creador.username
-      : null,
-    responsable_actualizacion: cuenta.usuario_actualizador
-      ? cuenta.usuario_actualizador.username
-      : null,
+
+    _created_at: cuenta.createdAt,
+    _updated_at: cuenta.updatedAt,
+    _deleted_at: cuenta.deletedAt,
+
+    _user_created: cuenta._user_created_relacion?.username ?? null,
+
+    _user_update: cuenta._user_update_relacion?.username ?? null,
+
+    _user_delete: cuenta._user_delete_relacion?.username ?? null,
   };
 }

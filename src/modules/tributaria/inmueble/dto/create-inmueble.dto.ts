@@ -10,6 +10,12 @@ import {
 
 /** Datos compatibles con tributaria.inmueble. */
 export class CreateInmuebleDto {
+  @ApiProperty({ example: 'INM-000001', maxLength: 50 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(50)
+  numero_inmueble!: string;
+
   @ApiPropertyOptional({ example: 'CC-001-2026', maxLength: 50 })
   @IsOptional()
   @IsString()

@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
+import { constants } from 'fs';
+import { access, mkdir, unlink, writeFile } from 'fs/promises';
+import { extname, join } from 'path';
+import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
 
 import { TributarioAdjunto } from './entities/tributario-adjunto.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
@@ -21,6 +25,12 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { mapearRespuesta } from './util/map-response-tributario-adjunto.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { UploadTributarioAdjuntoDto } from './dto/upload-tributario-adjunto.dto';
+import {
+  obtenerCarpetaAdjuntos,
+  obtenerRutaRelativaAdjunto,
+  resolverRutaAdjunto,
+} from './util/tributario-adjunto-path.util';
 
 /**
  * Módulo: Tributaria - Adjunto
@@ -33,6 +43,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 @Injectable()
 export class TributarioAdjuntoService {
   private readonly logger = new Logger(TributarioAdjuntoService.name);
+  private readonly limiteBytes = 10 * 1024 * 1024;
 
   constructor(
     @InjectRepository(TributarioAdjunto)
@@ -42,6 +53,107 @@ export class TributarioAdjuntoService {
     @InjectRepository(RequisitoTransmision)
     private readonly requisitoEntregadoRepository: Repository<RequisitoTransmision>,
   ) {}
+
+  async subirArchivo(
+    dto: UploadTributarioAdjuntoDto,
+    archivo: Express.Multer.File,
+    idUsuario: string,
+  ): Promise<TributarioAdjuntoResponse & { message: string }> {
+    if (!archivo) {
+      throw new BadRequestException('Seleccione un archivo para adjuntar.');
+    }
+    if (archivo.size > this.limiteBytes) {
+      throw new BadRequestException(
+        'El archivo supera el tamaño máximo permitido de 10 MB.',
+      );
+    }
+
+    const requisito = await this.requisitoEntregadoRepository.findOne({
+      where: {
+        id: dto.requisito_entregado_id,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+    if (!requisito) {
+      throw new NotFoundException(
+        'No se encontró el requisito activo de la atención.',
+      );
+    }
+
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: requisito.transmision_id, estado: 'ACTIVO' },
+      relations: { tramite: true },
+    });
+    if (!transmision) {
+      throw new NotFoundException('No se encontró la atención tributaria.');
+    }
+
+    const nombreOrigen =
+      archivo.originalname
+        .replace(/\\/g, '/')
+        .split('/')
+        .pop()
+        ?.slice(0, 255) ?? 'archivo';
+    const extension = extname(nombreOrigen).toLowerCase().slice(0, 15);
+    const nombreArchivo = `${randomUUID()}${extension}`;
+    const carpeta = obtenerCarpetaAdjuntos(transmision.tramite.nro_tramite);
+    await mkdir(carpeta, { recursive: true });
+    const rutaAbsoluta = join(carpeta, nombreArchivo);
+    await writeFile(rutaAbsoluta, archivo.buffer, { flag: 'wx' });
+
+    try {
+      const entidad = this.adjuntoRepository.create({
+        transmision_id: transmision.id,
+        requisito_entregado_id: requisito.id,
+        nombre_origen: nombreOrigen,
+        nombre_archivo: nombreArchivo,
+        ruta: obtenerRutaRelativaAdjunto(
+          transmision.tramite.nro_tramite,
+          nombreArchivo,
+        ),
+        mime_type: archivo.mimetype.slice(0, 100) || 'application/octet-stream',
+        tamanio: archivo.size,
+        descripcion: dto.descripcion?.trim() || null,
+        orden: 1,
+        estado: 'ACTIVO',
+        _user_created: idUsuario,
+        usuario_creador: { id: idUsuario } as Usuario,
+      });
+      const guardada = await this.adjuntoRepository.save(entidad);
+      return {
+        ...mapearRespuesta(guardada),
+        message: 'Adjunto subido correctamente.',
+      };
+    } catch (error) {
+      await unlink(rutaAbsoluta).catch(() => undefined);
+      this.logger.error(
+        `Error al guardar adjunto tributario. Trámite: ${transmision.tramite.nro_tramite}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
+  }
+
+  async obtenerRutaDescarga(
+    id: string,
+  ): Promise<{ ruta: string; nombre: string }> {
+    const adjunto = await this.adjuntoRepository.findOne({
+      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!adjunto) {
+      throw new NotFoundException('No se encontró el archivo adjunto.');
+    }
+
+    let ruta: string;
+    try {
+      ruta = resolverRutaAdjunto(adjunto.ruta);
+      await access(ruta, constants.R_OK);
+    } catch {
+      throw new NotFoundException('El archivo adjunto no está disponible.');
+    }
+    return { ruta, nombre: adjunto.nombre_origen };
+  }
 
   async crear(
     dto: CreateTributarioAdjuntoDto,

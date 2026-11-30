@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -40,6 +41,9 @@ export class CreateCalendarioDto {
     maxLength: 120,
     description: 'Descripción o motivo de la fecha registrada.',
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsOptional()
   @IsString({ message: 'La descripción debe ser texto.' })
   @MaxLength(120, { message: 'La descripción no debe superar 120 caracteres.' })

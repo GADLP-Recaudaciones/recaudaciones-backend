@@ -31,8 +31,8 @@ export class CreateAlicuotaDto {
   parentesco!: string;
 
   @ApiProperty({
-    example: '0.0150',
-    description: 'Porcentaje de la alícuota (0.0150 = 1.5%)',
+    example: '1.5',
+    description: 'Porcentaje de la alícuota almacenado directamente (1.5 = 1.5%)',
   })
   @IsString({ message: 'El porcentaje debe ser un texto (decimal)' })
   @Matches(/^\d+(\.\d{1,4})?$/, {

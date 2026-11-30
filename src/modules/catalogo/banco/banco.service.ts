@@ -88,7 +88,7 @@ export class BancoService {
     // Prepara la entidad asociando los datos del usuario creador
     const banco = this.bancoRepository.create({
       ...dto,
-      usuario_creador: { id: idUsuario },
+      _user_created_relacion: { id: idUsuario },
     });
     try {
       await this.bancoRepository.save(banco);
@@ -191,8 +191,8 @@ export class BancoService {
       const [bancos, total] = await this.bancoRepository.findAndCount({
         where: condiciones,
         relations: {
-          usuario_creador: true,
-          usuario_actualizador: true,
+          _user_created_relacion: true,
+          _user_update_relacion: true,
         },
         order: {
           [campoOrdenamiento]: sortOrder ?? 'DESC',
@@ -240,8 +240,8 @@ export class BancoService {
     const banco = await this.bancoRepository.findOne({
       where: { id },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -275,8 +275,8 @@ export class BancoService {
         deletedAt: IsNull(),
       },
       relations: {
-        usuario_creador: true,
-        usuario_actualizador: true,
+        _user_created_relacion: true,
+        _user_update_relacion: true,
       },
     });
 
@@ -325,7 +325,7 @@ export class BancoService {
     Object.assign(banco, dto);
     banco.updatedAt = new Date();
     banco._user_update = idUsuario;
-    banco.usuario_actualizador = { id: idUsuario } as Usuario;
+    banco._user_update_relacion = { id: idUsuario } as Usuario;
 
     try {
       await this.bancoRepository.save(banco);

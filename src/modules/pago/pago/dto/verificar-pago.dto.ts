@@ -4,24 +4,20 @@ import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 export class VerificarPagoDto {
   @ApiProperty({
     description: 'Resultado de la verificación del pago.',
-    enum: ['PAGADO', 'RECHAZADO'],
-    example: 'PAGADO',
+    enum: ['CONFIRMADO', 'RECHAZADO', 'OBSERVADO'],
+    example: 'CONFIRMADO',
   })
-  @IsString({ message: 'El estado del pago debe ser texto.' })
-  @IsIn(['PAGADO', 'RECHAZADO'], {
-    message: 'El estado solo puede ser PAGADO o RECHAZADO.',
-  })
+  @IsString()
+  @IsIn(['CONFIRMADO', 'RECHAZADO', 'OBSERVADO'])
   estado_pago!: string;
 
   @ApiPropertyOptional({
-    description: 'Observaciones de la verificación.',
+    description: 'Observación o justificación de la verificación.',
     example: 'El comprobante fue verificado correctamente.',
     maxLength: 500,
   })
   @IsOptional()
-  @IsString({ message: 'Las observaciones deben ser texto.' })
-  @MaxLength(500, {
-    message: 'Las observaciones no deben superar los 500 caracteres.',
-  })
-  observaciones?: string;
+  @IsString()
+  @MaxLength(500)
+  observacion_verificacion?: string;
 }

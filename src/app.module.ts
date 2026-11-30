@@ -50,6 +50,8 @@ import { TributarioAdjuntoModule } from './modules/tributaria/tributario-adjunto
 import { RequisitoEntregadoModule } from './modules/tramite-vut/requisito-entregado/requisito-entregado.module';
 import { AtencionLiquidacionModule } from './modules/tramite-vut/liquidacion/atencion-liquidacion.module';
 import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
+import { ArancelCalculoModule } from './modules/arancel/arancel-calculo/arancel-calculo.module';
+import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-detalles/arancel-calculo-detalles.module';
 import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
 @Module({
   imports: [
@@ -110,6 +112,8 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     RequisitoTransmisionModule,
     CalculoTributarioModule,
     TributarioAdjuntoModule,
+    ArancelCalculoModule,
+    ArancelCalculoDetallesModule,
   ],
   controllers: [AppController],
   providers: [

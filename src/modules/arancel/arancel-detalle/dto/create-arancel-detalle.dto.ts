@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -21,6 +22,15 @@ export class CreateArancelDetalleDto {
   @IsNotEmpty()
   @IsUUID()
   unidad_ejecutora_id!: string;
+
+  @ApiPropertyOptional({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'Identificador del arancel detalle padre. Puede ser null.',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  padre_id?: string | null;
 
   @ApiProperty({ example: 'AR-001', maxLength: 50 })
   @Transform(({ value }: { value: unknown }): unknown =>

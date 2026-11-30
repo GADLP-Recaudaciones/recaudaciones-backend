@@ -38,6 +38,14 @@ export class PagoController {
     return this.service.buscarPorId(id);
   }
 
+  @Get('tramite/:tramiteId')
+  @ApiOperation({
+    summary: 'Obtener pagos asociados a un trámite.',
+  })
+  obtenerPagosPorTramite(@Param('id') tramiteId: string) {
+    return this.service.obtenerPagosPorTramite(tramiteId);
+  }
+
   @Patch(':id')
   actualizar(
     @Param('id') id: string,

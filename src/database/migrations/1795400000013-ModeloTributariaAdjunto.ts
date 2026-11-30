@@ -51,6 +51,7 @@ export class ModeloTributariaAdjunto1795400000013 implements MigrationInterface 
         END IF;
 
         IF to_regclass('tributaria.subtipo') IS NOT NULL
+           AND to_regclass('tributaria.tipo_tramite_tributario') IS NOT NULL
            AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tributaria' AND table_name='subtipo' AND column_name='tipo_tramite_id')
            AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tributaria' AND table_name='subtipo' AND column_name='tipo_tramite_tributario_id') THEN
           ALTER TABLE tributaria.subtipo RENAME COLUMN tipo_tramite_id TO tipo_tramite_tributario_id;
@@ -68,7 +69,13 @@ export class ModeloTributariaAdjunto1795400000013 implements MigrationInterface 
 
         IF to_regclass('tributaria.alicuota') IS NOT NULL THEN
           ALTER TABLE tributaria.alicuota ADD COLUMN IF NOT EXISTS tipo_tramite_id uuid NULL;
-          IF to_regclass('tributaria.subtipo') IS NOT NULL THEN
+          IF to_regclass('tributaria.subtipo') IS NOT NULL
+             AND EXISTS (
+               SELECT 1 FROM information_schema.columns
+               WHERE table_schema='tributaria'
+                 AND table_name='alicuota'
+                 AND column_name='subtipo_tramite_id'
+             ) THEN
             UPDATE tributaria.alicuota a SET tipo_tramite_id = s.tipo_tramite_id
             FROM tributaria.subtipo s
             WHERE a.subtipo_tramite_id = s.id AND a.tipo_tramite_id IS NULL;
@@ -77,7 +84,13 @@ export class ModeloTributariaAdjunto1795400000013 implements MigrationInterface 
 
         IF to_regclass('tributaria.requisitos_tributarios') IS NOT NULL THEN
           ALTER TABLE tributaria.requisitos_tributarios ADD COLUMN IF NOT EXISTS tipo_tramite_id uuid NULL;
-          IF to_regclass('tributaria.subtipo') IS NOT NULL THEN
+          IF to_regclass('tributaria.subtipo') IS NOT NULL
+             AND EXISTS (
+               SELECT 1 FROM information_schema.columns
+               WHERE table_schema='tributaria'
+                 AND table_name='requisitos_tributarios'
+                 AND column_name='subtipo_tramite_id'
+             ) THEN
             UPDATE tributaria.requisitos_tributarios r SET tipo_tramite_id = s.tipo_tramite_id
             FROM tributaria.subtipo s
             WHERE r.subtipo_tramite_id = s.id AND r.tipo_tramite_id IS NULL;

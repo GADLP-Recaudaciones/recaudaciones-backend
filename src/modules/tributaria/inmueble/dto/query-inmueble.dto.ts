@@ -12,6 +12,12 @@ import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
 export class QueryInmuebleDto extends QueryPaginatedDto {
+  @ApiPropertyOptional({ description: 'Busca por número exacto de inmueble' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  numero_inmueble?: string;
+
   @ApiPropertyOptional({ description: 'Filtra por código catastral' })
   @IsOptional()
   @IsString()

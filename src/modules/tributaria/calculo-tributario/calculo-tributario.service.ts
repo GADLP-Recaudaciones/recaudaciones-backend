@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { Between, FindOptionsWhere, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 
 import { CalculoTributario } from './entities/calculo-tributario.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
@@ -22,6 +22,63 @@ import {
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { mapearRespuesta } from './util/map-response-calculo-tributario.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
+import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
+import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
+
+function fechaLaPaz(): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? '';
+  return `${valor('year')}-${valor('month')}-${valor('day')}`;
+}
+
+function sumarDias(fecha: string, dias: number): string {
+  const resultado = new Date(`${fecha}T00:00:00.000Z`);
+  resultado.setUTCDate(resultado.getUTCDate() + dias);
+  return resultado.toISOString().slice(0, 10);
+}
+
+function diferenciaDias(inicio: string, fin: string): number {
+  return Math.max(0, Math.floor((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86_400_000));
+}
+
+function monto2(valor: number): string {
+  return (Math.round((valor + Number.EPSILON) * 100) / 100).toFixed(2);
+}
+
+function numeroEnLetrasMenorMil(numero: number): string {
+  const unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+  const especiales = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
+  const decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+  const centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+  if (numero === 0) return 'cero';
+  if (numero === 100) return 'cien';
+  if (numero <= 9) return unidades[numero];
+  if (numero <= 20) return especiales[numero - 10];
+  if (numero < 30) return `veinti${unidades[numero - 20]}`;
+  if (numero < 100) return `${decenas[Math.floor(numero / 10)]}${numero % 10 ? ` y ${unidades[numero % 10]}` : ''}`;
+  return `${centenas[Math.floor(numero / 100)]}${numero % 100 ? ` ${numeroEnLetrasMenorMil(numero % 100)}` : ''}`;
+}
+
+function numeroEnLetras(numero: number): string {
+  const entero = Math.floor(Math.abs(numero));
+  if (entero < 1000) return numeroEnLetrasMenorMil(entero);
+  if (entero < 1_000_000) {
+    const miles = Math.floor(entero / 1000);
+    return `${miles === 1 ? 'mil' : `${numeroEnLetrasMenorMil(miles)} mil`}${entero % 1000 ? ` ${numeroEnLetrasMenorMil(entero % 1000)}` : ''}`;
+  }
+  const millones = Math.floor(entero / 1_000_000);
+  return `${millones === 1 ? 'un millón' : `${numeroEnLetras(millones)} millones`}${entero % 1_000_000 ? ` ${numeroEnLetras(entero % 1_000_000)}` : ''}`;
+}
+
+function fechaFormatoBoliviano(valor: string | Date | null | undefined): string {
+  if (!valor) return '—';
+  const fecha = typeof valor === 'string' ? valor.slice(0, 10) : valor.toISOString().slice(0, 10);
+  const [anio, mes, dia] = fecha.split('-');
+  return anio && mes && dia ? `${dia}-${mes}-${anio}` : '—';
+}
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -44,7 +101,227 @@ export class CalculoTributarioService {
     private readonly alicuotaRepository: Repository<Alicuota>,
     @InjectRepository(SubtipoTramite)
     private readonly subtipoRepository: Repository<SubtipoTramite>,
+    @InjectRepository(Ufv)
+    private readonly ufvRepository: Repository<Ufv>,
+    @InjectRepository(Calendario)
+    private readonly calendarioRepository: Repository<Calendario>,
   ) {}
+
+  /**
+   * Calcula la base actualizada con UFV y el tributo según la alícuota
+   * vigente. Los recargos de mora quedan expresamente pendientes de regla.
+   */
+  async calcular(
+    dto: CalcularCalculoTributarioDto,
+    idUsuario: string,
+  ): Promise<CalculoTributarioResponse> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: dto.transmision_id, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: { subtipo_tramite: true },
+    });
+    if (!transmision) throw new NotFoundException('No se encontró la transmisión activa.');
+    if (!transmision.fecha_hecho_generador) {
+      throw new BadRequestException('Registre primero la fecha del hecho generador.');
+    }
+
+    const alicuota = await this.alicuotaRepository.findOne({
+      where: { id: dto.alicuota_id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!alicuota || alicuota.tipo_tramite_id !== transmision.subtipo_tramite.tipo_tramite_id) {
+      throw new BadRequestException('Seleccione una alícuota activa para este tipo de trámite.');
+    }
+    const fechaHecho = transmision.fecha_hecho_generador;
+    if (alicuota.vigente_desde > fechaHecho || (alicuota.vigente_hasta && alicuota.vigente_hasta < fechaHecho)) {
+      throw new BadRequestException('La alícuota seleccionada no estaba vigente en la fecha del hecho generador.');
+    }
+
+    const baseDeclarada = Number(transmision.base_imponible_dec ?? 0);
+    const baseDocumental = Number(transmision.base_imponible_doc ?? 0);
+    const baseReferencia = Math.max(baseDeclarada, baseDocumental);
+    if (!Number.isFinite(baseReferencia) || baseReferencia <= 0) {
+      throw new BadRequestException('Registre una base declarada o documental mayor que cero.');
+    }
+
+    const fechaMesAnterior = new Date(`${fechaHecho}T00:00:00.000Z`);
+    const ufvObjetivoMes = new Date(Date.UTC(fechaMesAnterior.getUTCFullYear(), fechaMesAnterior.getUTCMonth(), 0)).toISOString().slice(0, 10);
+    const ufvObjetivoAnio = `${Number(fechaHecho.slice(0, 4)) - 1}-12-31`;
+    const fechaLiquidacion = transmision.fecha_liquidacion ?? fechaLaPaz();
+    const [ufvMes, ufvAnio, ufvLiquidacion] = await Promise.all([
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoMes), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoAnio), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(fechaLiquidacion), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+    ]);
+    const fechasUfvFaltantes: string[] = [];
+    if (!ufvMes) fechasUfvFaltantes.push(`cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`);
+    if (!ufvAnio || Number(ufvAnio.valor) <= 0) {
+      fechasUfvFaltantes.push(`cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`);
+    }
+    if (fechasUfvFaltantes.length) {
+      throw new BadRequestException(
+        `La UFV del ${fechaLiquidacion} está registrada, pero faltan valores históricos activos para calcular la base: ${fechasUfvFaltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`,
+      );
+    }
+    if (!ufvMes || !ufvAnio) {
+      throw new BadRequestException('No se pudieron recuperar los valores UFV históricos requeridos.');
+    }
+
+    const baseActualizada = baseReferencia * Number(ufvMes.valor) / Number(ufvAnio.valor);
+    const porcentaje = Number(alicuota.porcentaje);
+    if (!Number.isFinite(porcentaje) || porcentaje <= 0) {
+      throw new BadRequestException('La alícuota debe tener un porcentaje mayor que cero.');
+    }
+    const tributo = baseActualizada * porcentaje / 100;
+    const fechaLimite = await this.calcularFechaLimite(fechaHecho, dto.tipo_transmision);
+    const hoy = fechaLaPaz();
+    const vencido = hoy > fechaLimite;
+    const diasMora = vencido ? diferenciaDias(fechaLimite, hoy) : 0;
+
+    // Aun vencido se conserva el cálculo del tributo base para revisión, pero
+    // no queda vigente ni habilita pagos hasta definir y aplicar los recargos.
+    await this.calculoRepository.update(
+      { transmision_id: dto.transmision_id, vigente: true },
+      { vigente: false },
+    );
+    const entidad = this.calculoRepository.create({
+      transmision_id: dto.transmision_id,
+      alicuota_id: alicuota.id,
+      subtipo_tramite_id: transmision.subtipo_tramite_id,
+      usuario_id: idUsuario,
+      version_formula: 'UFV_ALICUOTA_SIN_RECARGOS_V1',
+      parametros_aplicados: {
+        tipo_transmision: dto.tipo_transmision,
+        ufv_fecha_base: ufvMes.fecha,
+        ufv_base_anual_fecha: ufvAnio.fecha,
+        ufv_valor_mes_anterior: String(ufvMes.valor),
+        ufv_valor_anio_anterior: String(ufvAnio.valor),
+        ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
+        ufv_valor_liquidacion: ufvLiquidacion ? String(ufvLiquidacion.valor) : null,
+        base_declarada: transmision.base_imponible_dec,
+        base_documental: transmision.base_imponible_doc,
+        base_referencia: monto2(baseReferencia),
+        base_actualizada: monto2(baseActualizada),
+        porcentaje_ingresado: alicuota.porcentaje,
+        alicuota_parentesco: alicuota.parentesco,
+        recargos_pendientes: vencido,
+        advertencia: vencido ? 'El plazo venció; intereses y multa no están incluidos.' : 'Cálculo del tributo base; no se aplican recargos de mora.',
+      },
+      base_imponible: monto2(baseActualizada),
+      alicuota_aplicada: Number(porcentaje).toFixed(4),
+      tributo_omitido: monto2(tributo),
+      interes_aplicado: '0.0000',
+      intereses: '0.00',
+      multa: '0.00',
+      exencion: '0.00',
+      pago_a_cuenta: '0.00',
+      deuda_tributaria: monto2(tributo),
+      total_pagar: monto2(tributo),
+      dias_mora: diasMora,
+      fecha_limite_pago: fechaLimite,
+      vigente: !vencido,
+      estado: 'ACTIVO',
+      _user_created: idUsuario,
+      usuario_creador: { id: idUsuario } as Usuario,
+    });
+    const guardada = await this.calculoRepository.save(entidad);
+    return mapearRespuesta(guardada);
+  }
+
+  async generarDocumentoImpresion(transmisionId: string): Promise<string> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        tramite: { persona_natural: true, persona_juridica: true },
+        subtipo_tramite: true,
+        inmueble: true,
+        mueble: true,
+      },
+    });
+    if (!transmision) throw new NotFoundException('No se encontró la liquidación tributaria.');
+
+    const calculo = await this.calculoRepository.findOne({
+      where: { transmision_id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: { usuario: true },
+      order: { fecha_calculo: 'DESC' },
+    });
+    if (!calculo) throw new BadRequestException('Calcule la liquidación antes de generar la proforma.');
+
+    const personaNatural = transmision.tramite.persona_natural;
+    const personaJuridica = transmision.tramite.persona_juridica;
+    const nombre = personaNatural
+      ? [personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno].filter(Boolean).join(' ')
+      : personaJuridica?.razon_social ?? '—';
+    const documento = personaNatural
+      ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''} ${personaNatural.expedido ?? ''}`.trim()
+      : `NIT ${personaJuridica?.nit ?? '—'}`;
+    const domicilio = personaNatural?.domicilio ?? personaJuridica?.domicilio ?? '—';
+    const bien = transmision.inmueble
+      ? {
+          area: transmision.inmueble.zona ?? transmision.inmueble.localidad ?? '—',
+          tipo: transmision.inmueble.tipo_inmueble ?? 'Inmueble',
+          direccion: transmision.inmueble.direccion,
+        }
+      : transmision.mueble
+        ? {
+            area: '—',
+            tipo: transmision.mueble.tipo_bien,
+            direccion: [transmision.mueble.marca, transmision.mueble.modelo, transmision.mueble.placa].filter(Boolean).join(' · ') || transmision.mueble.descripcion,
+          }
+        : { area: '—', tipo: '—', direccion: '—' };
+    const total = Number(calculo.total_pagar) || 0;
+    const centavos = (Math.round(total * 100) % 100).toString().padStart(2, '0');
+    const valorUfv = String(calculo.parametros_aplicados.ufv_valor_liquidacion ?? '—');
+    const titulo = /SUCES|HERENCIA|LEG[IÍ]TIMA/i.test(transmision.subtipo_tramite.nombre)
+      ? 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS SUCESIONES GRATUITAS DE BIENES'
+      : 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS TRANSFERENCIAS';
+    const escapar = (valor: string | number | null | undefined) => String(valor ?? '—')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const fechaLiquidacion = fechaFormatoBoliviano(transmision.fecha_liquidacion ?? calculo.fecha_calculo);
+    const fechaHecho = fechaFormatoBoliviano(transmision.fecha_hecho_generador);
+    const nro = escapar(transmision.tramite.nro_tramite);
+    const detalleBien = `<p><b>Área:</b> ${escapar(bien.area)}</p><p><b>Tipo de bien:</b> ${escapar(bien.tipo)}</p><p><b>Dirección del bien:</b> ${escapar(bien.direccion)}</p>`;
+    const copia = (rotulo: string) => `<article class="copia">
+      <header><h1>Gobierno Autónomo Departamental de La Paz</h1><p>Dirección Especial de Finanzas · Ventanilla Única de Trámites</p><h2>${escapar(titulo)}</h2><h2>N.º ${nro}</h2><p>Al ${escapar(fechaLiquidacion)} · Cotización UFV: ${escapar(valorUfv)}</p><small>Usuario: ${escapar(calculo.usuario?.username ?? '—')} · ${rotulo}</small></header>
+      <section><p><b>Nombre del contribuyente o razón social:</b> ${escapar(nombre)}</p><p><b>CI o NIT:</b> ${escapar(documento)}</p><p><b>Domicilio del contribuyente:</b> ${escapar(domicilio)}</p></section>
+      <section>${detalleBien}</section>
+      <h3>Detalle deuda</h3><p class="total"><b>Total a pagar Bolivianos:</b><b>${escapar(new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total))}</b></p>
+      <p><b>Son:</b> ${escapar(numeroEnLetras(total))} ${centavos}/100 Bolivianos</p>
+      <p class="nota"><b>Nota.-</b> Esta proforma debe ser cancelada dentro del plazo establecido en el Banco Unión. Vencido el plazo, el monto deberá ser recalculado.</p>
+      <p class="nota">Esta proforma no tiene validez para trámites en Derechos Reales ni en Notarías de Fe Pública.</p>
+      <footer>Hecho generador: ${escapar(fechaHecho)} · Generado el ${escapar(fechaFormatoBoliviano(new Date()))}</footer>
+    </article>`;
+
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proforma ${nro}</title><style>
+      *{box-sizing:border-box}body{margin:0;padding:22px;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}.hoja{display:grid;grid-template-columns:1fr 1fr;gap:34px;max-width:1100px;margin:0 auto}.copia{padding:8px 18px 18px;min-height:650px;font-size:14px;page-break-inside:avoid}.copia+ .copia{border-left:1px dashed #999;padding-left:28px}header{text-align:center;border-bottom:1px solid #999;padding-bottom:12px;margin-bottom:16px}header h1{font-size:16px;text-transform:uppercase;margin:3px}header h2{font-size:17px;margin:5px}header p{margin:5px}header small{display:block;text-align:right;font-size:10px}section{border-bottom:1px solid #999;padding:8px 0;margin-bottom:10px}section p{margin:7px 0}h3{text-align:center;font-size:14px;margin:16px 0 12px}.total{display:flex;justify-content:space-between;gap:12px}.nota{font-weight:700;margin-top:14px;line-height:1.25}footer{text-align:right;font-size:10px;margin-top:18px}.acciones{max-width:1100px;margin:0 auto 16px;text-align:right}.acciones button{padding:10px 20px;background:#174f68;color:white;border:0;border-radius:5px;font-weight:700;cursor:pointer}@media print{@page{size:A4 landscape;margin:10mm}body{padding:0}.hoja{max-width:none;gap:0}.copia{min-height:0;height:185mm;padding:4mm 8mm}.copia+.copia{padding-left:10mm}.acciones{display:none}}@media(max-width:700px){.hoja{grid-template-columns:1fr}.copia+.copia{border-left:0;border-top:1px dashed #999;padding:20px 18px}.copia{min-height:0}}
+    </style></head><body><div class="acciones"><button onclick="window.print()" type="button">Imprimir proforma</button></div><main class="hoja">${copia('ORIGINAL')}${copia('COPIA')}</main></body></html>`;
+  }
+
+  private async calcularFechaLimite(
+    fechaHecho: string,
+    tipo: CalcularCalculoTributarioDto['tipo_transmision'],
+  ): Promise<string> {
+    if (tipo === 'SUCESION') return sumarDias(fechaHecho, 90);
+
+    let fecha = fechaHecho;
+    let habiles = 0;
+    const finConsulta = sumarDias(fechaHecho, 20);
+    const excepciones = await this.calendarioRepository.find({
+      where: { fecha: Between(fechaHecho, finConsulta), estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    const porFecha = new Map(excepciones.map((dia) => [dia.fecha, dia.dia_habil]));
+    let intentos = 0;
+    while (habiles < 5 && intentos < 365) {
+      intentos += 1;
+      fecha = sumarDias(fecha, 1);
+      const diaSemana = new Date(`${fecha}T00:00:00.000Z`).getUTCDay();
+      const habil = porFecha.get(fecha) ?? (diaSemana !== 0 && diaSemana !== 6);
+      if (habil) habiles += 1;
+    }
+    if (habiles < 5) {
+      throw new BadRequestException('No se pudo determinar el plazo hábil en el calendario institucional.');
+    }
+    return fecha;
+  }
 
   private async validarReferencias(
     dto: CreateCalculoTributarioDto,

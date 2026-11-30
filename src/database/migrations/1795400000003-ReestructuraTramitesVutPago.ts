@@ -22,8 +22,8 @@ export class ReestructuraTramitesVutPago1795400000003 implements MigrationInterf
         _deleted_at = NULL, _updated_at = now(), _user_update = EXCLUDED._user_created
     `);
     await queryRunner.query(`
-      INSERT INTO seguridad.permiso (codigo, descripcion, estado, _created_at, _updated_at, _deleted_at, _user_created)
-      SELECT p.codigo, p.descripcion, 'ACTIVO', now(), now(), NULL, actor.id
+      INSERT INTO seguridad.permiso (modulo_id, codigo, descripcion, estado, _created_at, _updated_at, _deleted_at, _user_created)
+      SELECT modulo.id, p.codigo, p.descripcion, 'ACTIVO', now(), now(), NULL, actor.id
       FROM (VALUES
         ('TRAMITE_VER', 'Consultar expedientes de trámite.'),
         ('TRAMITE_CREAR', 'Registrar expedientes de trámite.'),
@@ -35,8 +35,10 @@ export class ReestructuraTramitesVutPago1795400000003 implements MigrationInterf
         ('PAGO_GESTIONAR', 'Registrar y gestionar pagos de trámites.')
       ) AS p(codigo, descripcion)
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL LIMIT 1) actor
+      CROSS JOIN (SELECT id FROM seguridad.modulo WHERE codigo = 'TRAMITES' AND _deleted_at IS NULL LIMIT 1) modulo
       ON CONFLICT (codigo) DO UPDATE SET descripcion = EXCLUDED.descripcion,
-        estado = 'ACTIVO', _deleted_at = NULL, _updated_at = now(), _user_update = EXCLUDED._user_created
+        modulo_id = EXCLUDED.modulo_id, estado = 'ACTIVO', _deleted_at = NULL,
+        _updated_at = now(), _user_update = EXCLUDED._user_created
     `);
     await queryRunner.query(`
       INSERT INTO seguridad.rol_modulo_permiso (
@@ -44,10 +46,10 @@ export class ReestructuraTramitesVutPago1795400000003 implements MigrationInterf
       )
       SELECT r.id, m.id, p.id, 'ACTIVO', now(), now(), NULL, actor.id
       FROM seguridad.rol r
-      CROSS JOIN seguridad.modulo m
-      CROSS JOIN seguridad.permiso p
+      INNER JOIN seguridad.permiso p ON p._deleted_at IS NULL
+      INNER JOIN seguridad.modulo m ON m.id = p.modulo_id AND m.codigo = 'TRAMITES'
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL LIMIT 1) actor
-      WHERE r.codigo = 'ADMINISTRADOR' AND m.codigo = 'TRAMITES'
+      WHERE r.codigo = 'ADMINISTRADOR'
         AND p.codigo IN ('TRAMITE_VER', 'TRAMITE_CREAR', 'TRAMITE_EDITAR', 'TRAMITE_ESTADO', 'TIPO_TRAMITE_VER', 'TIPO_TRAMITE_CREAR', 'PAGO_VER', 'PAGO_GESTIONAR')
       ON CONFLICT (rol_id, modulo_id, permiso_id) DO UPDATE SET
         estado = 'ACTIVO', deleted_at = NULL, updated_at = now(), user_update = EXCLUDED.user_created
@@ -60,6 +62,7 @@ export class ReestructuraTramitesVutPago1795400000003 implements MigrationInterf
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.derivacion CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.entrega CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.entrega_tramite CASCADE`);
+    await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.ingreso_tramite CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.liquidacion_detalle CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.requisito_entregado CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS tramite_vut.tramite_adjunto CASCADE`);

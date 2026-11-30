@@ -4,6 +4,12 @@ export interface ArancelDetalleResponse {
   arancel_general: string;
   unidad_ejecutora_id: string;
   unidad_ejecutora: string;
+  padre_id: string | null;
+  padre: {
+    id: string;
+    nro_arancel: string;
+    descripcion: string;
+  } | null;
   nro_arancel: string;
   grupo: string;
   descripcion: string;
@@ -36,7 +42,12 @@ export interface ArancelDetalleIdResponse {
   _user_created: string | null;
   _user_update: string | null;
   _user_delete: string | null;
-
+  padre_id: string | null;
+  padre: {
+    id: string;
+    nro_arancel: string;
+    descripcion: string;
+  } | null;
   requisitos: {
     requisito_id: string;
     codigo: string;

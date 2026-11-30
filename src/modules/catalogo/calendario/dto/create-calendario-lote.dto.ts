@@ -9,6 +9,7 @@
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -51,6 +52,9 @@ export class CreateCalendarioRangoDto {
     example: 'Feriado nacional',
     description: 'Descripción opcional aplicada a todas las fechas del rango.',
   })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsOptional()
   @IsString()
   @MaxLength(255)

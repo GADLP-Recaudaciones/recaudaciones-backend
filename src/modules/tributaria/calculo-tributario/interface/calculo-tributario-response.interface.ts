@@ -29,6 +29,8 @@ export interface CalculoTributarioResponse {
   fecha_calculo: Date;
   vigente: boolean;
   estado: string;
+  puede_pagar?: boolean;
+  recargos_pendientes?: boolean;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
 }

@@ -88,7 +88,7 @@ export class AplicacionPagoService {
           where: {
             id: dto.pago_id,
             estado: 'ACTIVO',
-            deletedAt: IsNull(),
+            deleted_at: IsNull(),
           },
           lock: {
             mode: 'pessimistic_write',

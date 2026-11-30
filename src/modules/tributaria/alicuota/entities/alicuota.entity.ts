@@ -35,7 +35,7 @@ export class Alicuota {
   @Column({ type: 'varchar', length: 50 })
   parentesco!: string;
 
-  /** Porcentaje de la alícuota (ej. 0.0150 = 1.5%). */
+  /** Porcentaje de la alícuota; se almacena directamente (ej. 1.5 = 1.5%). */
   @Column({ type: 'numeric', precision: 6, scale: 4 })
   porcentaje!: string;
 

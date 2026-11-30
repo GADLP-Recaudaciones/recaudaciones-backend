@@ -25,7 +25,15 @@ export function mapearRespuesta(ufv: Ufv): UfvResponse {
     fecha: ufv.fecha,
     valor: String(ufv.valor),
     estado: ufv.estado,
-    responsable_creacion: ufv.usuario_creador?.username ?? null,
-    responsable_actualizacion: ufv.usuario_actualizador?.username ?? null,
+
+    _created_at: ufv.createdAt,
+    _updated_at: ufv.updatedAt,
+    _deleted_at: ufv.deletedAt,
+
+    _user_created: ufv._user_created_relacion?.username ?? null,
+
+    _user_update: ufv._user_update_relacion?.username ?? null,
+
+    _user_delete: ufv._user_delete_relacion?.username ?? null,
   };
 }

@@ -1,5 +1,5 @@
-import { PartialType } from '@nestjs/swagger';
-import { CreateRequisitoTributarioDto } from './create-requisito-tributario.dto';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsOptional, IsUUID, Min } from 'class-validator';
 
 /**
  * Módulo: Tributaria - Requisito Tributario
@@ -9,6 +9,20 @@ import { CreateRequisitoTributarioDto } from './create-requisito-tributario.dto'
  *
  * Desarrollado por: Ronald - Fecha: 2026-11-15
  */
-export class UpdateRequisitoTributarioDto extends PartialType(
-  CreateRequisitoTributarioDto,
-) {}
+export class UpdateRequisitoTributarioDto {
+  @ApiPropertyOptional({ description: 'UUID del tipo de trámite TRIBUTARIO' })
+  @IsOptional()
+  @IsUUID('4')
+  tipo_tramite_id?: string;
+
+  @ApiPropertyOptional({ description: 'UUID del requisito del catálogo' })
+  @IsOptional()
+  @IsUUID('4')
+  requisito_id?: string;
+
+  @ApiPropertyOptional({ example: 1, minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  orden?: number;
+}

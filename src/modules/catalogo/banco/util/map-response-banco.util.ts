@@ -25,7 +25,14 @@ export function mapearRespuesta(banco: Banco): BancoResponse {
     nombre: banco.nombre,
     codigo_bc: banco.codigo_bc,
     estado: banco.estado,
-    responsable_creacion: banco.usuario_creador?.username ?? null,
-    responsable_actualizacion: banco.usuario_actualizador?.username ?? null,
+    _created_at: banco.createdAt,
+    _updated_at: banco.updatedAt,
+    _deleted_at: banco.deletedAt,
+
+    _user_created: banco._user_created_relacion?.username ?? null,
+
+    _user_update: banco._user_update_relacion?.username ?? null,
+
+    _user_delete: banco._user_delete_relacion?.username ?? null,
   };
 }

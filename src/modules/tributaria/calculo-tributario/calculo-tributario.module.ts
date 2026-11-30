@@ -8,6 +8,8 @@ import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.enti
 import { CalculoTributarioController } from './calculo-tributario.controller';
 import { CalculoTributarioService } from './calculo-tributario.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
+import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -25,6 +27,8 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
       Alicuota,
       SubtipoTramite,
       Usuario,
+      Ufv,
+      Calendario,
     ]),
   ],
   controllers: [CalculoTributarioController],

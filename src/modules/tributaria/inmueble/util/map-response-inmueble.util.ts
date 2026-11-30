@@ -12,6 +12,7 @@ import { InmuebleResponse } from '../interface/inmueble-response.interface';
 export function mapearRespuesta(entidad: Inmueble): InmuebleResponse {
   return {
     id: entidad.id,
+    numero_inmueble: entidad.numero_inmueble,
     codigo_catastral: entidad.codigo_catastral,
     folio_real: entidad.folio_real,
     direccion: entidad.direccion,

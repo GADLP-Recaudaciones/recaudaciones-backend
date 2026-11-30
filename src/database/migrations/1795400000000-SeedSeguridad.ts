@@ -55,51 +55,54 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
 
     await queryRunner.query(`
       INSERT INTO seguridad.permiso (
-        codigo, descripcion, estado, _created_at, _updated_at, _deleted_at,
-        _user_created
+        modulo_id, codigo, descripcion, estado, _created_at, _updated_at,
+        _deleted_at, _user_created
       )
-      SELECT p.codigo, p.descripcion, 'ACTIVO', now(), now(), NULL, actor.id
+      SELECT m.id, p.codigo, p.descripcion, 'ACTIVO', now(), now(), NULL, actor.id
       FROM (VALUES
-        ('USUARIO_VER', 'Consultar usuarios.'), ('USUARIO_CREAR', 'Registrar usuarios.'),
-        ('USUARIO_EDITAR', 'Editar usuarios.'), ('USUARIO_ESTADO', 'Cambiar estado de usuarios.'),
-        ('USUARIO_ASIGNAR_ROL', 'Asignar roles a usuarios.'),
-        ('ROL_VER', 'Consultar roles.'), ('ROL_CREAR', 'Registrar roles.'),
-        ('ROL_EDITAR', 'Editar roles.'), ('ROL_ESTADO', 'Cambiar estado de roles.'),
-        ('ROL_ASIGNAR_PERMISO', 'Asignar permisos a roles.'),
-        ('MODULO_VER', 'Consultar módulos.'), ('MODULO_CREAR', 'Registrar módulos.'),
-        ('MODULO_EDITAR', 'Editar módulos.'), ('MODULO_ESTADO', 'Cambiar estado de módulos.'),
-        ('PERMISO_VER', 'Consultar permisos.'), ('PERMISO_CREAR', 'Registrar permisos.'),
-        ('PERMISO_EDITAR', 'Editar permisos.'), ('PERMISO_ESTADO', 'Cambiar estado de permisos.'),
-        ('SESION_VER', 'Consultar sesiones.'), ('SESION_CERRAR', 'Cerrar sesiones.'),
-        ('UNIDAD_ORGANIZACIONAL_VER', 'Consultar unidades organizacionales.'),
-        ('UNIDAD_ORGANIZACIONAL_CREAR', 'Registrar unidades organizacionales.'),
-        ('UNIDAD_ORGANIZACIONAL_EDITAR', 'Editar unidades organizacionales.'),
-        ('UNIDAD_ORGANIZACIONAL_ESTADO', 'Cambiar estado de unidades organizacionales.'),
-        ('BANCO_VER', 'Consultar bancos.'), ('BANCO_GESTIONAR', 'Gestionar bancos.'),
-        ('CUENTA_BANCARIA_VER', 'Consultar cuentas bancarias.'),
-        ('CUENTA_BANCARIA_GESTIONAR', 'Gestionar cuentas bancarias.'),
-        ('REQUISITO_VER', 'Consultar requisitos.'), ('REQUISITO_GESTIONAR', 'Gestionar requisitos.'),
-        ('PERSONA_NATURAL_VER', 'Consultar personas naturales.'),
-        ('PERSONA_NATURAL_GESTIONAR', 'Gestionar personas naturales.'),
-        ('PERSONA_JURIDICA_VER', 'Consultar personas jurídicas.'),
-        ('PERSONA_JURIDICA_GESTIONAR', 'Gestionar personas jurídicas.'),
-        ('UFV_VER', 'Consultar valores UFV.'), ('UFV_GESTIONAR', 'Gestionar valores UFV.'),
-        ('CALENDARIO_VER', 'Consultar calendario.'), ('CALENDARIO_GESTIONAR', 'Gestionar calendario.'),
-        ('ARANCEL_TIPO_VER', 'Consultar tipos de arancel.'), ('ARANCEL_TIPO_GESTIONAR', 'Gestionar tipos de arancel.'),
-        ('UNIDAD_EJECUTORA_VER', 'Consultar unidades ejecutoras.'), ('UNIDAD_EJECUTORA_GESTIONAR', 'Gestionar unidades ejecutoras.'),
-        ('ARANCEL_GENERAL_VER', 'Consultar aranceles generales.'), ('ARANCEL_GENERAL_GESTIONAR', 'Gestionar aranceles generales.'),
-        ('ARANCEL_DETALLE_VER', 'Consultar detalles de arancel.'), ('ARANCEL_DETALLE_GESTIONAR', 'Gestionar detalles de arancel.'),
-        ('ARANCEL_TARIFA_VER', 'Consultar tarifas.'), ('ARANCEL_TARIFA_GESTIONAR', 'Gestionar tarifas.'),
-        ('ARANCEL_REQUISITO_VER', 'Consultar requisitos de arancel.'), ('ARANCEL_REQUISITO_GESTIONAR', 'Gestionar requisitos de arancel.'),
-        ('TRAMITE_VER', 'Consultar expedientes de trámite.'), ('TRAMITE_CREAR', 'Registrar expedientes de trámite.'),
-        ('TRAMITE_EDITAR', 'Editar expedientes de trámite.'), ('TRAMITE_ESTADO', 'Cambiar estado de expedientes de trámite.'),
-        ('TIPO_TRAMITE_VER', 'Consultar tipos de trámite.'), ('TIPO_TRAMITE_CREAR', 'Registrar tipos de trámite.'),
-        ('PAGO_VER', 'Consultar pagos de trámites.'),
-        ('PAGO_GESTIONAR', 'Registrar y gestionar pagos de trámites.')
-      ) AS p(codigo, descripcion)
+        ('USUARIOS', 'USUARIO_VER', 'Consultar usuarios.'), ('USUARIOS', 'USUARIO_CREAR', 'Registrar usuarios.'),
+        ('USUARIOS', 'USUARIO_EDITAR', 'Editar usuarios.'), ('USUARIOS', 'USUARIO_ESTADO', 'Cambiar estado de usuarios.'),
+        ('USUARIOS', 'USUARIO_ASIGNAR_ROL', 'Asignar roles a usuarios.'),
+        ('ROLES', 'ROL_VER', 'Consultar roles.'), ('ROLES', 'ROL_CREAR', 'Registrar roles.'),
+        ('ROLES', 'ROL_EDITAR', 'Editar roles.'), ('ROLES', 'ROL_ESTADO', 'Cambiar estado de roles.'),
+        ('ROLES', 'ROL_ASIGNAR_PERMISO', 'Asignar permisos a roles.'),
+        ('MODULOS', 'MODULO_VER', 'Consultar módulos.'), ('MODULOS', 'MODULO_CREAR', 'Registrar módulos.'),
+        ('MODULOS', 'MODULO_EDITAR', 'Editar módulos.'), ('MODULOS', 'MODULO_ESTADO', 'Cambiar estado de módulos.'),
+        ('PERMISOS', 'PERMISO_VER', 'Consultar permisos.'), ('PERMISOS', 'PERMISO_CREAR', 'Registrar permisos.'),
+        ('PERMISOS', 'PERMISO_EDITAR', 'Editar permisos.'), ('PERMISOS', 'PERMISO_ESTADO', 'Cambiar estado de permisos.'),
+        ('SESIONES', 'SESION_VER', 'Consultar sesiones.'), ('SESIONES', 'SESION_CERRAR', 'Cerrar sesiones.'),
+        ('UNIDADES_ORGANIZACIONALES', 'UNIDAD_ORGANIZACIONAL_VER', 'Consultar unidades organizacionales.'),
+        ('UNIDADES_ORGANIZACIONALES', 'UNIDAD_ORGANIZACIONAL_CREAR', 'Registrar unidades organizacionales.'),
+        ('UNIDADES_ORGANIZACIONALES', 'UNIDAD_ORGANIZACIONAL_EDITAR', 'Editar unidades organizacionales.'),
+        ('UNIDADES_ORGANIZACIONALES', 'UNIDAD_ORGANIZACIONAL_ESTADO', 'Cambiar estado de unidades organizacionales.'),
+        ('CATALOGOS', 'BANCO_VER', 'Consultar bancos.'), ('CATALOGOS', 'BANCO_GESTIONAR', 'Gestionar bancos.'),
+        ('CATALOGOS', 'CUENTA_BANCARIA_VER', 'Consultar cuentas bancarias.'),
+        ('CATALOGOS', 'CUENTA_BANCARIA_GESTIONAR', 'Gestionar cuentas bancarias.'),
+        ('CATALOGOS', 'REQUISITO_VER', 'Consultar requisitos.'), ('CATALOGOS', 'REQUISITO_GESTIONAR', 'Gestionar requisitos.'),
+        ('CATALOGOS', 'PERSONA_NATURAL_VER', 'Consultar personas naturales.'),
+        ('CATALOGOS', 'PERSONA_NATURAL_GESTIONAR', 'Gestionar personas naturales.'),
+        ('CATALOGOS', 'PERSONA_JURIDICA_VER', 'Consultar personas jurídicas.'),
+        ('CATALOGOS', 'PERSONA_JURIDICA_GESTIONAR', 'Gestionar personas jurídicas.'),
+        ('CATALOGOS', 'UFV_VER', 'Consultar valores UFV.'), ('CATALOGOS', 'UFV_GESTIONAR', 'Gestionar valores UFV.'),
+        ('CATALOGOS', 'CALENDARIO_VER', 'Consultar calendario.'), ('CATALOGOS', 'CALENDARIO_GESTIONAR', 'Gestionar calendario.'),
+        ('ARANCELES', 'ARANCEL_TIPO_VER', 'Consultar tipos de arancel.'), ('ARANCELES', 'ARANCEL_TIPO_GESTIONAR', 'Gestionar tipos de arancel.'),
+        ('ARANCELES', 'UNIDAD_EJECUTORA_VER', 'Consultar unidades ejecutoras.'), ('ARANCELES', 'UNIDAD_EJECUTORA_GESTIONAR', 'Gestionar unidades ejecutoras.'),
+        ('ARANCELES', 'ARANCEL_GENERAL_VER', 'Consultar aranceles generales.'), ('ARANCELES', 'ARANCEL_GENERAL_GESTIONAR', 'Gestionar aranceles generales.'),
+        ('ARANCELES', 'ARANCEL_DETALLE_VER', 'Consultar detalles de arancel.'), ('ARANCELES', 'ARANCEL_DETALLE_GESTIONAR', 'Gestionar detalles de arancel.'),
+        ('ARANCELES', 'ARANCEL_TARIFA_VER', 'Consultar tarifas.'), ('ARANCELES', 'ARANCEL_TARIFA_GESTIONAR', 'Gestionar tarifas.'),
+        ('ARANCELES', 'ARANCEL_REQUISITO_VER', 'Consultar requisitos de arancel.'), ('ARANCELES', 'ARANCEL_REQUISITO_GESTIONAR', 'Gestionar requisitos de arancel.'),
+        ('TRAMITES', 'TRAMITE_VER', 'Consultar trámites.'), ('TRAMITES', 'TRAMITE_CREAR', 'Registrar trámites.'),
+        ('TRAMITES', 'TRAMITE_EDITAR', 'Editar trámites.'), ('TRAMITES', 'TRAMITE_ESTADO', 'Cambiar estado de trámites.'),
+        ('TRAMITES', 'TIPO_TRAMITE_VER', 'Consultar tipos de trámite.'), ('TRAMITES', 'TIPO_TRAMITE_CREAR', 'Registrar tipos de trámite.'),
+        ('TRAMITES', 'TIPO_TRAMITE_EDITAR', 'Editar tipos de trámite.'), ('TRAMITES', 'TIPO_TRAMITE_ESTADO', 'Activar e inactivar tipos de trámite.'),
+        ('TRAMITES', 'PAGO_VER', 'Consultar pagos de trámites.'), ('TRAMITES', 'PAGO_GESTIONAR', 'Registrar y gestionar pagos de trámites.')
+      ) AS p(modulo_codigo, codigo, descripcion)
+      INNER JOIN seguridad.modulo m
+        ON m.codigo = p.modulo_codigo AND m._deleted_at IS NULL
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL) actor
       ON CONFLICT (codigo) DO UPDATE SET
-        descripcion = EXCLUDED.descripcion, estado = 'ACTIVO', _deleted_at = NULL,
+        modulo_id = EXCLUDED.modulo_id, descripcion = EXCLUDED.descripcion,
+        estado = 'ACTIVO', _deleted_at = NULL,
         _updated_at = now(), _user_update = EXCLUDED._user_created
     `);
 
@@ -122,13 +125,11 @@ export class SeedSeguridad1795400000000 implements MigrationInterface {
         rol_id, modulo_id, permiso_id, estado, created_at, updated_at,
         deleted_at, user_created
       )
-      SELECT r.id, m.id, p.id, 'ACTIVO', now(), now(), NULL, actor.id
+      SELECT r.id, p.modulo_id, p.id, 'ACTIVO', now(), now(), NULL, actor.id
       FROM seguridad.rol r
-      CROSS JOIN seguridad.modulo m
-      CROSS JOIN seguridad.permiso p
+      INNER JOIN seguridad.permiso p ON p._deleted_at IS NULL
       CROSS JOIN (SELECT id FROM seguridad.usuario WHERE username = 'alvaro.choque' AND _deleted_at IS NULL) actor
       WHERE r.codigo = 'ADMINISTRADOR' AND r._deleted_at IS NULL
-        AND m._deleted_at IS NULL AND p._deleted_at IS NULL
       ON CONFLICT (rol_id, modulo_id, permiso_id) DO UPDATE SET
         estado = 'ACTIVO', deleted_at = NULL, updated_at = now(), user_update = EXCLUDED.user_created
     `);
