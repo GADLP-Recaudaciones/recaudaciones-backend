@@ -129,8 +129,6 @@ export class PagoService {
     const pago = this.repository.create({
       tramite_id: tramite.id,
       cuenta_bancaria_id: dto.cuenta_bancaria_id,
-      banco_origen_id: dto.banco_origen_id ?? null,
-
       monto: dto.monto,
       moneda: 'BOB',
       fecha: dto.fecha ?? this.obtenerFechaActual(),
@@ -150,8 +148,6 @@ export class PagoService {
 
       nombre_pagador: null,
       documento_pagador: null,
-      cuenta_origen: null,
-
       fecha_expiracion_qr: null,
 
       observacion: dto.observacion ?? null,
@@ -180,7 +176,7 @@ export class PagoService {
   }
 
   /*
-   * LISTAR PAGOS
+   * LISTAR PAGOSF
    */
   async listar(query: QueryPagoDto): Promise<PaginatedResponse<Pago>> {
     const page = query.page ?? 1;
@@ -270,7 +266,6 @@ export class PagoService {
       relations: {
         tramite: true,
         cuenta_bancaria: true,
-        banco_origen: true,
         verificado_por: true,
         user_created_relacion: true,
         user_update_relacion: true,
@@ -516,7 +511,6 @@ export class PagoService {
       },
       relations: {
         cuenta_bancaria: true,
-        banco_origen: true,
         verificado_por: true,
       },
       order: {
@@ -550,7 +544,6 @@ export class PagoService {
       },
       relations: {
         cuenta_bancaria: true,
-        banco_origen: true,
         verificado_por: true,
       },
       order: {

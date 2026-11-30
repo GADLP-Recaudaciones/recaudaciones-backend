@@ -16,7 +16,6 @@ import {
 
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
-import { Banco } from 'src/modules/catalogo/banco/entities/banco.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 
 @Entity({ schema: 'pago', name: 'pago' })
@@ -70,29 +69,6 @@ export class Pago {
     referencedColumnName: 'id',
   })
   cuenta_bancaria!: CuentaBancaria;
-
-  /*
-   * Identificador del banco de origen.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'banco_origen_id',
-    nullable: true,
-  })
-  banco_origen_id!: string | null;
-
-  /*
-   * Relación con el banco de origen.
-   */
-  @ManyToOne(() => Banco, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'banco_origen_id',
-    referencedColumnName: 'id',
-  })
-  banco_origen!: Banco | null;
 
   /*
    * Monto del pago.
@@ -236,16 +212,6 @@ export class Pago {
   })
   documento_pagador!: string | null;
 
-  /*
-   * Cuenta bancaria de origen del dinero.
-   */
-  @Column({
-    type: 'varchar',
-    name: 'cuenta_origen',
-    length: 50,
-    nullable: true,
-  })
-  cuenta_origen!: string | null;
   /*
    * Fecha y hora de expiración del QR.
    */

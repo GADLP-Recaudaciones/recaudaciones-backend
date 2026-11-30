@@ -8,7 +8,6 @@ export function mapearRespuesta(pago: Pago): PagoResponse {
     // Relaciones
     tramite_id: pago.tramite_id,
     cuenta_bancaria_id: pago.cuenta_bancaria_id,
-    banco_origen_id: pago.banco_origen_id,
 
     // Información del pago
     monto: String(pago.monto),
@@ -30,7 +29,6 @@ export function mapearRespuesta(pago: Pago): PagoResponse {
     // Datos del pagador
     nombre_pagador: pago.nombre_pagador,
     documento_pagador: pago.documento_pagador,
-    cuenta_origen: pago.cuenta_origen,
 
     // QR
     fecha_expiracion_qr: pago.fecha_expiracion_qr,

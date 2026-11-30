@@ -4,7 +4,6 @@ export interface PagoResponse {
   // Relaciones
   tramite_id: string;
   cuenta_bancaria_id: string;
-  banco_origen_id: string | null;
 
   // Información del pago
   monto: string;
@@ -26,7 +25,6 @@ export interface PagoResponse {
   // Datos del pagador
   nombre_pagador: string | null;
   documento_pagador: string | null;
-  cuenta_origen: string | null;
 
   // QR
   fecha_expiracion_qr: Date | null;

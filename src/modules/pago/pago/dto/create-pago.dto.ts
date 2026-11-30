@@ -20,13 +20,6 @@ export class CreatePagoDto {
   })
   cuenta_bancaria_id!: string;
 
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
-  @IsUUID('4', {
-    message: 'El banco de origen debe ser un identificador UUID válido.',
-  })
-  banco_origen_id?: string | null;
-
   @ApiProperty({ example: '125.50' })
   @IsNumberString(
     {},
