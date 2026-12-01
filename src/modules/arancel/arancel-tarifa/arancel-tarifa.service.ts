@@ -219,6 +219,7 @@ export class ArancelTarifaService {
       endDate,
       status,
       search,
+      arancel_detalle_id,
     } = query;
 
     // Validar rango de fechas
@@ -263,6 +264,10 @@ export class ArancelTarifaService {
       condiciones.estado = status;
     } else if (!status) {
       condiciones.estado = 'ACTIVO';
+    }
+
+    if (arancel_detalle_id) {
+      condiciones.arancel_detalle_id = arancel_detalle_id;
     }
 
     // Filtro por fechas
