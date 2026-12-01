@@ -1,5 +1,6 @@
 export interface ArancelGeneralDetalleResponse {
   id: string;
+  arancel_general_id: string;
   nro_arancel: string;
   grupo: string;
   descripcion: string;
@@ -19,6 +20,7 @@ export interface ArancelGeneralDetalleResponse {
   };
 
   tarifas: {
+    id: string;
     vigente_desde: string;
     vigente_hasta: string | null;
     monto: string;
@@ -26,6 +28,9 @@ export interface ArancelGeneralDetalleResponse {
   }[];
 
   requisitos: ArancelRequisitoResponse[];
+
+  relaciones_padre: ArancelDetalleRelacionResponse[];
+  relaciones_hijo: ArancelDetalleRelacionResponse[];
 }
 
 export interface ArancelGeneralCompletoResponse {
@@ -45,4 +50,17 @@ export interface ArancelRequisitoResponse {
   descripcion: string | null;
   orden: number;
   estado: string;
+}
+
+export interface ArancelDetalleRelacionResponse {
+  id: string;
+  tipo_relacion: string;
+  estado: string;
+
+  detalle: {
+    id: string;
+    nro_arancel: string;
+    descripcion: string;
+    grupo: string;
+  };
 }

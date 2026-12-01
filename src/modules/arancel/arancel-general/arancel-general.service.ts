@@ -248,6 +248,20 @@ export class ArancelGeneralService {
             requisitos: {
               requisito: true,
             },
+            hijos: {
+              hijo: {
+                unidad_ejecutora: {
+                  tipo_arancel: true,
+                },
+              },
+            },
+            padres: {
+              padre: {
+                unidad_ejecutora: {
+                  tipo_arancel: true,
+                },
+              },
+            },
           },
         },
       });
