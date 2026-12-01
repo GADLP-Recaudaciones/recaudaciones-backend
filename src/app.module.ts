@@ -52,7 +52,7 @@ import { AtencionLiquidacionModule } from './modules/tramite-vut/liquidacion/ate
 import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adjuntos/tramite-vut-adjuntos.module';
 import { ArancelCalculoModule } from './modules/arancel/arancel-calculo/arancel-calculo.module';
 import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-detalles/arancel-calculo-detalles.module';
-
+import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -94,6 +94,7 @@ import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-
     UnidadEjecutoraModule,
     TipoTramiteModule,
     TramiteModule,
+    TramitePersonaModule,
     TramiteVutSchemaModule,
     RequisitoEntregadoModule,
     AtencionLiquidacionModule,
