@@ -630,7 +630,7 @@ export class ArancelDetalleService {
   async obtenerHijosPorPadre(
     padreId: string,
     tipoRelacion?: string,
-  ): Promise<ArancelDetalleRelacionItem[]> {
+  ): Promise<(ArancelDetalleRelacionItem & { relacion_id: string })[]> {
     const padre = await this.arancelDetalleRepository.findOne({
       where: {
         id: padreId,
@@ -664,6 +664,7 @@ export class ArancelDetalleService {
     });
 
     return relaciones.map((relacion) => ({
+      relacion_id: relacion.id,
       id: relacion.hijo.id,
       nro_arancel: relacion.hijo.nro_arancel,
       descripcion: relacion.hijo.descripcion,
