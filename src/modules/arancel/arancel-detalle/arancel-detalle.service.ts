@@ -158,6 +158,7 @@ export class ArancelDetalleService {
       sortOrder = 'DESC',
       search,
       status,
+      arancel_general_id,
       grupo,
       tipo_relacion,
       padre_id,
@@ -186,6 +187,10 @@ export class ArancelDetalleService {
 
     if (estado) {
       filtroBase.estado = estado;
+    }
+
+    if (arancel_general_id) {
+      filtroBase.arancel_general_id = arancel_general_id;
     }
 
     if (grupo) {
@@ -658,7 +663,7 @@ export class ArancelDetalleService {
         nro_arancel: hijo.nro_arancel,
         descripcion: hijo.descripcion,
         tipo_relacion: relacion.tipo_relacion,
-        estado: relacion.estado,
+        estado: hijo.estado,
 
         monto_variable: hijo.monto_variable,
         monto: hijo.monto,

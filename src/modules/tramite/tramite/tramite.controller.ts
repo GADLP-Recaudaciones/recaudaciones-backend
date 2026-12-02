@@ -147,8 +147,11 @@ export class TramiteController {
   @ApiOkResponse({
     description: 'Detalle del expediente VUT obtenido correctamente.',
   })
-  obtenerAtencionVut(@Param('id') id: string) {
-    return this.tramiteService.obtenerAtencionVut(id);
+  obtenerAtencionVut(
+    @Param('id') id: string,
+    @Query('ingreso_id') ingresoId?: string,
+  ) {
+    return this.tramiteService.obtenerAtencionVut(id, ingresoId);
   }
 
   /**

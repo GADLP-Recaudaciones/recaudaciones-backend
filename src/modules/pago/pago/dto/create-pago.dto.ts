@@ -10,6 +10,11 @@ import {
 } from 'class-validator';
 
 export class CreatePagoDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Ingreso VUT para validar el ciclo de pago. No se almacena como relación en pago.pago.' })
+  @IsOptional()
+  @IsUUID('4')
+  ingreso_tramite_id?: string;
+
   @ApiProperty({ format: 'uuid' })
   @IsUUID('4', { message: 'El trámite debe ser un identificador UUID válido.' })
   tramite_id!: string;

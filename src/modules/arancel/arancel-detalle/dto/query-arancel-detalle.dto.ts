@@ -5,6 +5,14 @@ import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
 export class QueryArancelDetalleDto extends QueryPaginatedDto {
   @ApiPropertyOptional({
+    description: 'Filtrar por identificador del arancel general.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsOptional()
+  @IsUUID()
+  arancel_general_id?: string;
+
+  @ApiPropertyOptional({
     description: 'Filtrar por identificador del detalle del arancel.',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })

@@ -242,16 +242,6 @@ export class AtencionLiquidacionService {
       );
     }
 
-    const existente = await this.obtenerPorIngreso(ingreso.id);
-    if (existente) {
-      await this.tramiteRepository.update(ingreso.tramite_id, {
-        estado_tramite: 'PAGO',
-        user_update: userId,
-        updated_at: new Date(),
-      });
-      return existente;
-    }
-
     const hoy = this.fechaLocal();
     const conceptosPreparados = await Promise.all(
       dto.conceptos.map(async (concepto) => {
@@ -278,13 +268,12 @@ export class AtencionLiquidacionService {
         }
         const { permite_calculo: permiteCalculo } =
           await this.arancelCalculoService.tieneConfiguracion(arancel.id);
+        const montoBase = concepto.monto_base ?? 0;
         let montoUnitario: number;
         if (permiteCalculo) {
           if (
-            concepto.monto_contrato === undefined ||
-            concepto.monto_contrato === null ||
-            !Number.isFinite(concepto.monto_contrato) ||
-            concepto.monto_contrato < 0
+            !Number.isFinite(montoBase) ||
+            montoBase < 0
           ) {
             throw new BadRequestException(
               `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
@@ -292,11 +281,11 @@ export class AtencionLiquidacionService {
           }
           const calculo = await this.arancelCalculoService.calcular(
             arancel.id,
-            concepto.monto_contrato,
+            montoBase,
           );
           montoUnitario = calculo.monto_a_pagar;
         } else {
-          if (concepto.monto_contrato !== undefined) {
+          if (montoBase !== 0) {
             throw new BadRequestException(
               `${arancel.nro_arancel} no tiene configuración de cálculo activa.`,
             );
@@ -337,10 +326,26 @@ export class AtencionLiquidacionService {
             `El importe de ${arancel.nro_arancel} está fuera del rango permitido.`,
           );
         }
+        if (
+          concepto.precio_unitario !== undefined &&
+          Math.round(concepto.precio_unitario * 100) !== precioCentavos
+        ) {
+          throw new BadRequestException(
+            `El precio unitario de ${arancel.nro_arancel} cambió. Actualice la liquidación y vuelva a intentarlo.`,
+          );
+        }
+        if (
+          concepto.sub_total !== undefined &&
+          Math.round(concepto.sub_total * 100) !== subtotalCentavos
+        ) {
+          throw new BadRequestException(
+            `El subtotal de ${arancel.nro_arancel} no coincide con la cantidad y el precio unitario.`,
+          );
+        }
         return {
           arancel,
           cantidad: concepto.cantidad,
-          montoContrato: concepto.monto_contrato ?? null,
+          montoBase,
           precioCentavos,
           subtotalCentavos,
         };
@@ -369,7 +374,71 @@ export class AtencionLiquidacionService {
         },
       });
       if (yaGenerada) {
-        const lineas = await manager.getRepository(DetalleLiquidacion).find({
+        const pagosRegistrados: { id: string }[] = await manager.query(
+          `SELECT id
+           FROM pago.pago
+           WHERE tramite_id = $1
+             AND estado = 'ACTIVO'
+             AND _deleted_at IS NULL
+           LIMIT 1`,
+          [ingreso.tramite_id],
+        );
+        if (
+          yaGenerada.estado_liquidacion !== 'PENDIENTE' ||
+          pagosRegistrados.length > 0
+        ) {
+          throw new ConflictException(
+            'La liquidación ya tiene un pago o dejó de estar pendiente y no se puede modificar.',
+          );
+        }
+
+        const detalleRepo = manager.getRepository(DetalleLiquidacion);
+        const existentes = await detalleRepo.find({
+          where: {
+            liquidacion_id: yaGenerada.id,
+          },
+        });
+        const ahora = new Date();
+        const arancelesSolicitados = new Set(
+          conceptosPreparados.map((concepto) => concepto.arancel.id),
+        );
+        const detallesActualizados = conceptosPreparados.map((concepto) => {
+          const detalle = existentes.find(
+            (item) => item.arancel_detalle_id === concepto.arancel.id,
+          ) ?? detalleRepo.create({
+            liquidacion_id: yaGenerada.id,
+            arancel_detalle_id: concepto.arancel.id,
+            created_at: ahora,
+            user_created: userId,
+          });
+          detalle.arancel_detalle = concepto.arancel;
+          detalle.cantidad = concepto.cantidad;
+          detalle.monto_base = (Math.round(concepto.montoBase * 100) / 100).toFixed(2);
+          detalle.precio_unitario = (concepto.precioCentavos / 100).toFixed(2);
+          detalle.sub_total = (concepto.subtotalCentavos / 100).toFixed(2);
+          detalle.estado = 'ACTIVO';
+          detalle.deleted_at = null;
+          detalle.user_delete = null;
+          detalle.updated_at = ahora;
+          detalle.user_update = userId;
+          return detalle;
+        });
+        const retirados = existentes.filter(
+          (detalle) =>
+            !arancelesSolicitados.has(detalle.arancel_detalle_id) &&
+            detalle.estado === 'ACTIVO',
+        );
+        for (const detalle of retirados) {
+          detalle.estado = 'INACTIVO';
+          detalle.deleted_at = ahora;
+          detalle.user_delete = userId;
+        }
+        await detalleRepo.save([...detallesActualizados, ...retirados]);
+        yaGenerada.monto_total = (totalCentavos / 100).toFixed(2);
+        yaGenerada.updated_at = ahora;
+        yaGenerada.user_update = userId;
+        await liquidacionRepo.save(yaGenerada);
+        const lineas = await detalleRepo.find({
           where: {
             liquidacion_id: yaGenerada.id,
             estado: 'ACTIVO',
@@ -381,7 +450,7 @@ export class AtencionLiquidacionService {
         await manager.getRepository(Tramite).update(ingreso.tramite_id, {
           estado_tramite: 'PAGO',
           user_update: userId,
-          updated_at: new Date(),
+          updated_at: ahora,
         });
         return this.mapear(yaGenerada, lineas);
       }
@@ -427,10 +496,7 @@ export class AtencionLiquidacionService {
             arancel_detalle_id: concepto.arancel.id,
             arancel_detalle: concepto.arancel,
             cantidad: concepto.cantidad,
-            monto_contrato:
-              concepto.montoContrato === null
-                ? null
-                : (Math.round(concepto.montoContrato * 100) / 100).toFixed(2),
+            monto_base: (Math.round(concepto.montoBase * 100) / 100).toFixed(2),
             precio_unitario: (concepto.precioCentavos / 100).toFixed(2),
             sub_total: (concepto.subtotalCentavos / 100).toFixed(2),
             codigo_certificado: null,
@@ -484,7 +550,7 @@ export class AtencionLiquidacionService {
         nro_arancel: detalle.arancel_detalle?.nro_arancel ?? '',
         descripcion: detalle.arancel_detalle?.descripcion ?? '',
         cantidad: detalle.cantidad,
-        monto_contrato: detalle.monto_contrato,
+        monto_base: detalle.monto_base,
         precio_unitario: detalle.precio_unitario,
         sub_total: detalle.sub_total,
       })),
