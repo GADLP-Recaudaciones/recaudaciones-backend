@@ -421,6 +421,31 @@ export class TramiteService {
     });
     if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
     if (tramite.estado_tramite === estadoTramite) return this.buscarPorId(id);
+    if (tramite.estado_tramite === 'FINALIZADO') {
+      throw new BadRequestException(
+        'El trámite está finalizado y ya no admite cambios de progreso.',
+      );
+    }
+
+    if (estadoTramite === 'FINALIZADO') {
+      if (tramite.estado_tramite !== 'CONCLUIDO') {
+        throw new BadRequestException(
+          'Solo se puede finalizar definitivamente un trámite concluido.',
+        );
+      }
+      const pagoConfirmado = await this.pagoRepository.findOne({
+        where: {
+          tramite_id: tramite.id,
+          estado_pago: 'PAGADO',
+          deleted_at: IsNull(),
+        },
+      });
+      if (!pagoConfirmado) {
+        throw new BadRequestException(
+          'Confirme el pago antes de finalizar definitivamente el trámite.',
+        );
+      }
+    }
 
     if (estadoTramite === 'LIQUIDACION') {
       if (!['REGISTRADO', 'DOCUMENTOS'].includes(tramite.estado_tramite)) {
