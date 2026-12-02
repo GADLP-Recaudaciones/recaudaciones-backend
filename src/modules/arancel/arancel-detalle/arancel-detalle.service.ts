@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
 import { ArancelDetalle } from './entities/arancel-detalle.entity';
 import { CreateArancelDetalleDto } from './dto/create-arancel-detalle.dto';
 import { UpdateArancelDetalleDto } from './dto/update-arancel-detalle.dto';
@@ -182,9 +182,7 @@ export class ArancelDetalleService {
     const estado =
       status && status !== 'TODOS' ? status : !status ? 'ACTIVO' : undefined;
 
-    const filtroBase: FindOptionsWhere<ArancelDetalle> = {
-      _deleted_at: IsNull(),
-    };
+    const filtroBase: FindOptionsWhere<ArancelDetalle> = {};
 
     if (estado) {
       filtroBase.estado = estado;
@@ -210,7 +208,6 @@ export class ArancelDetalleService {
           : {}),
         ...(tipo_relacion ? { tipo_relacion } : {}),
         estado: 'ACTIVO',
-        _deleted_at: IsNull(),
       };
     }
 
@@ -605,7 +602,6 @@ export class ArancelDetalleService {
         })),
 
       tarifas: (detalle.tarifas ?? [])
-        .filter((t) => t._deleted_at === null)
         .sort((a, b) => {
           return (
             new Date(b.vigente_desde).getTime() -
@@ -624,7 +620,7 @@ export class ArancelDetalleService {
 
   async obtenerHijosPorPadre(
     padreId: string,
-    tipoRelacion?: string,
+    tipoRelacion?: string | string[],
   ): Promise<(ArancelDetalleRelacionItem & { relacion_id: string })[]> {
     const padre = await this.arancelDetalleRepository.findOne({
       where: { id: padreId, estado: 'ACTIVO' },
@@ -636,22 +632,20 @@ export class ArancelDetalleService {
       );
     }
 
+    // Normaliza: acepta undefined, 'VALORES', 'A,B' o ['A','B']
+    const tipos = this.normalizarTiposRelacion(tipoRelacion);
+
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
       padre_id: padreId,
-      ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
+      // Si hay tipos → IN (...); si no → sin filtro (todos)
+      ...(tipos.length > 0 ? { tipo_relacion: In(tipos) } : {}),
       hijo: {},
     };
 
     const relaciones = await this.relacionRepository.find({
       where,
-      relations: {
-        hijo: {
-          tarifas: true,
-        },
-      },
-      order: {
-        hijo: { nro_arancel: 'ASC' },
-      },
+      relations: { hijo: { tarifas: true } },
+      order: { hijo: { nro_arancel: 'ASC' } },
     });
 
     return relaciones.map((relacion) => {
@@ -666,11 +660,10 @@ export class ArancelDetalleService {
         tipo_relacion: relacion.tipo_relacion,
         estado: relacion.estado,
 
-        // --- datos económicos del hijo ---
         monto_variable: hijo.monto_variable,
-        monto: hijo.monto, // monto fijo (null si es variable)
+        monto: hijo.monto,
         tarifas: hijo.tarifas
-          .filter((t) => t.estado === 'ACTIVO') // opcional: solo activas
+          .filter((t) => t.estado === 'ACTIVO')
           .map((t) => ({
             id: t.id,
             monto: t.monto,
@@ -1082,5 +1075,15 @@ export class ArancelDetalleService {
       tipo_relacion: relacion.tipo_relacion,
       estado: relacion.estado,
     }));
+  }
+  private normalizarTiposRelacion(input?: string | string[]): string[] {
+    if (!input) return [];
+
+    const partes = Array.isArray(input) ? input : [input];
+
+    return partes
+      .flatMap((p) => p.split(','))
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
   }
 }

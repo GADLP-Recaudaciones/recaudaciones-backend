@@ -30,6 +30,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiOkResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 
 import { ArancelDetalleService } from './arancel-detalle.service';
@@ -290,9 +291,17 @@ export class ArancelDetalleController {
     status: 404,
     description: 'Arancel padre no encontrado.',
   })
+  @ApiQuery({
+    name: 'tipoRelacion',
+    required: false,
+    description:
+      'Filtra por tipo de relación. Acepta uno o varios separados por coma ' +
+      'o repetidos en la query. Ej: VALORES,OPCIONAL,SECUNDARIO',
+    example: 'OPCIONAL,SECUNDARIO',
+  })
   obtenerHijosPorPadre(
     @Param('padreId') padreId: string,
-    @Query('tipoRelacion') tipoRelacion?: string,
+    @Query('tipoRelacion') tipoRelacion?: string | string[],
   ) {
     return this.arancelDetalleService.obtenerHijosPorPadre(
       padreId,
