@@ -26,6 +26,8 @@ export class DetalleLiquidacion {
   @JoinColumn({ name: 'arancel_detalle_id' })
   arancel_detalle!: ArancelDetalle;
   @Column({ type: 'integer' }) cantidad!: number;
+  @Column({ type: 'numeric', precision: 16, scale: 2, nullable: true })
+  monto_contrato!: string | null;
   @Column({ type: 'numeric', precision: 14, scale: 2 })
   precio_unitario!: string;
   @Column({ type: 'numeric', precision: 14, scale: 2 }) sub_total!: string;

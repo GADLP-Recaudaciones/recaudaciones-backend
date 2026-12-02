@@ -159,6 +159,7 @@ export class ArancelDetalleService {
       search,
       status,
       grupo,
+      arancel_general_id,
       tipo_relacion,
       padre_id,
     } = query;
@@ -191,6 +192,10 @@ export class ArancelDetalleService {
 
     if (grupo) {
       filtroBase.grupo = grupo;
+    }
+
+    if (arancel_general_id) {
+      filtroBase.arancel_general_id = arancel_general_id;
     }
 
     // Filtro de jerarquía mediante la tabla intermedia.

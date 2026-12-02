@@ -14,6 +14,7 @@ import { RequisitoEntregado } from '../requisito-entregado/entities/requisito-en
 import { Liquidacion } from './entities/liquidacion.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencion.dto';
+import { ArancelCalculoService } from 'src/modules/arancel/arancel-calculo/arancel-calculo.service';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -33,6 +34,7 @@ export class AtencionLiquidacionService {
     @InjectRepository(Tramite)
     private readonly tramiteRepository: Repository<Tramite>,
     private readonly dataSource: DataSource,
+    private readonly arancelCalculoService: ArancelCalculoService,
   ) {}
 
   async listarConceptosVigentes() {
@@ -274,30 +276,57 @@ export class AtencionLiquidacionService {
             'Uno de los aranceles seleccionados ya no está activo.',
           );
         }
-        const tarifas = await this.tarifaRepository
-          .createQueryBuilder('tarifa')
-          .where('tarifa.arancel_detalle_id = :detalleId', {
-            detalleId: arancel.id,
-          })
-          .andWhere('tarifa.estado = :estado', { estado: 'ACTIVO' })
-          .andWhere('tarifa._deleted_at IS NULL')
-          .andWhere('tarifa.vigente_desde <= :hoy', { hoy })
-          .andWhere(
-            '(tarifa.vigente_hasta IS NULL OR tarifa.vigente_hasta >= :hoy)',
-            { hoy },
-          )
-          .getMany();
-        if (!tarifas.length) {
-          throw new BadRequestException(
-            `No existe tarifa vigente para ${arancel.nro_arancel}.`,
+        const { permite_calculo: permiteCalculo } =
+          await this.arancelCalculoService.tieneConfiguracion(arancel.id);
+        let montoUnitario: number;
+        if (permiteCalculo) {
+          if (
+            concepto.monto_contrato === undefined ||
+            concepto.monto_contrato === null ||
+            !Number.isFinite(concepto.monto_contrato) ||
+            concepto.monto_contrato < 0
+          ) {
+            throw new BadRequestException(
+              `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
+            );
+          }
+          const calculo = await this.arancelCalculoService.calcular(
+            arancel.id,
+            concepto.monto_contrato,
           );
+          montoUnitario = calculo.monto_a_pagar;
+        } else {
+          if (concepto.monto_contrato !== undefined) {
+            throw new BadRequestException(
+              `${arancel.nro_arancel} no tiene configuración de cálculo activa.`,
+            );
+          }
+          const tarifas = await this.tarifaRepository
+            .createQueryBuilder('tarifa')
+            .where('tarifa.arancel_detalle_id = :detalleId', {
+              detalleId: arancel.id,
+            })
+            .andWhere('tarifa.estado = :estado', { estado: 'ACTIVO' })
+            .andWhere('tarifa._deleted_at IS NULL')
+            .andWhere('tarifa.vigente_desde <= :hoy', { hoy })
+            .andWhere(
+              '(tarifa.vigente_hasta IS NULL OR tarifa.vigente_hasta >= :hoy)',
+              { hoy },
+            )
+            .getMany();
+          if (!tarifas.length) {
+            throw new BadRequestException(
+              `No existe tarifa vigente para ${arancel.nro_arancel}.`,
+            );
+          }
+          if (tarifas.length > 1) {
+            throw new ConflictException(
+              `Hay más de una tarifa vigente para ${arancel.nro_arancel}.`,
+            );
+          }
+          montoUnitario = Number(tarifas[0].monto);
         }
-        if (tarifas.length > 1) {
-          throw new ConflictException(
-            `Hay más de una tarifa vigente para ${arancel.nro_arancel}.`,
-          );
-        }
-        const precioCentavos = Math.round(Number(tarifas[0].monto) * 100);
+        const precioCentavos = Math.round(montoUnitario * 100);
         const subtotalCentavos = precioCentavos * concepto.cantidad;
         if (
           !Number.isSafeInteger(precioCentavos) ||
@@ -311,6 +340,7 @@ export class AtencionLiquidacionService {
         return {
           arancel,
           cantidad: concepto.cantidad,
+          montoContrato: concepto.monto_contrato ?? null,
           precioCentavos,
           subtotalCentavos,
         };
@@ -397,6 +427,10 @@ export class AtencionLiquidacionService {
             arancel_detalle_id: concepto.arancel.id,
             arancel_detalle: concepto.arancel,
             cantidad: concepto.cantidad,
+            monto_contrato:
+              concepto.montoContrato === null
+                ? null
+                : (Math.round(concepto.montoContrato * 100) / 100).toFixed(2),
             precio_unitario: (concepto.precioCentavos / 100).toFixed(2),
             sub_total: (concepto.subtotalCentavos / 100).toFixed(2),
             codigo_certificado: null,
@@ -450,6 +484,7 @@ export class AtencionLiquidacionService {
         nro_arancel: detalle.arancel_detalle?.nro_arancel ?? '',
         descripcion: detalle.arancel_detalle?.descripcion ?? '',
         cantidad: detalle.cantidad,
+        monto_contrato: detalle.monto_contrato,
         precio_unitario: detalle.precio_unitario,
         sub_total: detalle.sub_total,
       })),

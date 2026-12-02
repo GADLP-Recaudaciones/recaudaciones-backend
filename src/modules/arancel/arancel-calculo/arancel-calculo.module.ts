@@ -10,11 +10,11 @@ import { ArancelCalculo } from './entities/arancel-calculo.entity';
 @Module({
   imports: [
     TypeOrmModule.forFeature([ArancelDetalle, ArancelCalculo]),
-    ArancelCalculoModule,
     ArancelCalculoDetallesModule,
     ArancelDetalleModule,
   ],
   controllers: [ArancelCalculoController],
   providers: [ArancelCalculoService],
+  exports: [ArancelCalculoService],
 })
 export class ArancelCalculoModule {}

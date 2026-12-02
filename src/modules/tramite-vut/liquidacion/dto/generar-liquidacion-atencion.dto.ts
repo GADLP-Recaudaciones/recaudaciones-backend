@@ -4,6 +4,8 @@ import {
   IsArray,
   IsInt,
   IsUUID,
+  IsNumber,
+  IsOptional,
   Max,
   Min,
   ValidateNested,
@@ -18,6 +20,13 @@ export class ConceptoLiquidacionAtencionDto {
   @Min(1)
   @Max(100000)
   cantidad!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999999999999.99)
+  monto_contrato?: number;
 }
 
 export class GenerarLiquidacionAtencionDto {

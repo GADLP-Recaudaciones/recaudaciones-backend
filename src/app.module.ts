@@ -66,7 +66,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
       autoLoadEntities: true,
-      synchronize: true,
+      synchronize: false,
       subscribers: [AuditoriaSubscriber],
     }),
     UfvModule,
