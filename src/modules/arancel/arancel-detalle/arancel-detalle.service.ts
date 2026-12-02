@@ -660,6 +660,7 @@ export class ArancelDetalleService {
       return {
         relacion_id: relacion.id,
         id: hijo.id,
+        arancel_detalle_id: hijo.id,
         nro_arancel: hijo.nro_arancel,
         descripcion: hijo.descripcion,
         tipo_relacion: relacion.tipo_relacion,
