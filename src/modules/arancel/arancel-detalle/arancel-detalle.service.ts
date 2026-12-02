@@ -159,6 +159,7 @@ export class ArancelDetalleService {
       search,
       status,
       grupo,
+      arancel_general_id,
       tipo_relacion,
       padre_id,
       id,
@@ -186,6 +187,10 @@ export class ArancelDetalleService {
 
     if (estado) {
       filtroBase.estado = estado;
+    }
+
+    if (arancel_general_id) {
+      filtroBase.arancel_general_id = arancel_general_id;
     }
 
     if (grupo) {
