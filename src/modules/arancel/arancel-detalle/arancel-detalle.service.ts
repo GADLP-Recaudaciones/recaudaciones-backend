@@ -627,9 +627,7 @@ export class ArancelDetalleService {
     tipoRelacion?: string,
   ): Promise<(ArancelDetalleRelacionItem & { relacion_id: string })[]> {
     const padre = await this.arancelDetalleRepository.findOne({
-      where: {
-        id: padreId,
-      },
+      where: { id: padreId, estado: 'ACTIVO' },
     });
 
     if (!padre) {
@@ -647,18 +645,40 @@ export class ArancelDetalleService {
     const relaciones = await this.relacionRepository.find({
       where,
       relations: {
-        hijo: true,
+        hijo: {
+          tarifas: true,
+        },
+      },
+      order: {
+        hijo: { nro_arancel: 'ASC' },
       },
     });
 
-    return relaciones.map((relacion) => ({
-      relacion_id: relacion.id,
-      id: relacion.hijo.id,
-      nro_arancel: relacion.hijo.nro_arancel,
-      descripcion: relacion.hijo.descripcion,
-      tipo_relacion: relacion.tipo_relacion,
-      estado: relacion.estado,
-    }));
+    return relaciones.map((relacion) => {
+      const hijo = relacion.hijo;
+
+      return {
+        relacion_id: relacion.id,
+        id: hijo.id,
+        nro_arancel: hijo.nro_arancel,
+        descripcion: hijo.descripcion,
+        tipo_relacion: relacion.tipo_relacion,
+        estado: relacion.estado,
+
+        // --- datos económicos del hijo ---
+        monto_variable: hijo.monto_variable,
+        monto: hijo.monto, // monto fijo (null si es variable)
+        tarifas: hijo.tarifas
+          .filter((t) => t.estado === 'ACTIVO') // opcional: solo activas
+          .map((t) => ({
+            id: t.id,
+            monto: t.monto,
+            vigente_desde: t.vigente_desde,
+            vigente_hasta: t.vigente_hasta,
+            estado: t.estado,
+          })),
+      };
+    });
   }
 
   async crearRelacion(
