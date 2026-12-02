@@ -9,6 +9,7 @@ export const PASOS_ATENCION_TRIBUTARIA = [
   'LIQUIDACION',
   'PAGO',
   'FINALIZACION',
+  'FINALIZADO',
 ] as const;
 
 export class ActualizarPasoTransmisionDto {
