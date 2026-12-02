@@ -159,7 +159,6 @@ export class ArancelDetalleService {
       search,
       status,
       grupo,
-      arancel_general_id,
       tipo_relacion,
       padre_id,
       id,
