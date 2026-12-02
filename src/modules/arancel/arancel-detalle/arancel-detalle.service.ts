@@ -1079,11 +1079,12 @@ export class ArancelDetalleService {
   private normalizarTiposRelacion(input?: string | string[]): string[] {
     if (!input) return [];
 
-    const partes = Array.isArray(input) ? input : [input];
-
-    return partes
+    const partes = (Array.isArray(input) ? input : [input])
       .flatMap((p) => p.split(','))
       .map((p) => p.trim())
       .filter((p) => p.length > 0);
+
+    // Normaliza a MAYÚSCULAS (asumiendo que en BD se guarda en UPPER)
+    return partes.map((p) => p.toUpperCase());
   }
 }
