@@ -6,10 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 
 import { Transmision } from './entities/transmision.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Inmueble } from '../inmueble/entities/inmueble.entity';
 import { Mueble } from '../mueble/entities/mueble.entity';
@@ -498,6 +499,42 @@ export class TransmisionService {
       });
       if (!tramite) {
         throw new NotFoundException('No se encontró el trámite activo asociado.');
+      }
+
+      if (tramite.estado_tramite === 'FINALIZADO') {
+        if (estadoTramite === 'FINALIZADO') return;
+        throw new BadRequestException(
+          'El trámite está finalizado y ya no admite cambios de progreso.',
+        );
+      }
+
+      if (estadoTramite === 'FINALIZADO') {
+        if (tramite.estado_tramite !== 'FINALIZACION') {
+          throw new BadRequestException(
+            'Complete los pasos de la atención antes de finalizar el trámite.',
+          );
+        }
+        const pagoConfirmado = await manager.getRepository(Pago).findOne({
+          where: {
+            tramite_id: tramite.id,
+            estado_pago: 'PAGADO',
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
+        if (!pagoConfirmado) {
+          throw new BadRequestException(
+            'Confirme el pago antes de finalizar el trámite.',
+          );
+        }
+        entidad._user_update = idUsuario;
+        entidad.usuario_actualizador = { id: idUsuario } as Usuario;
+        tramite.estado_tramite = 'FINALIZADO';
+        tramite.user_update = idUsuario;
+        tramite.updated_at = new Date();
+        await transmisionRepository.save(entidad);
+        await tramiteRepository.save(tramite);
+        return;
       }
 
       const pasoDestino = this.pasosAtencion.indexOf(estadoTramite);
