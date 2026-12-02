@@ -13,6 +13,7 @@ import { IngresoTramite } from '../ingreso-tramite/entities/ingreso-tramite.enti
 import { RequisitoEntregado } from '../requisito-entregado/entities/requisito-entregado.entity';
 import { Liquidacion } from './entities/liquidacion.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
+import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencion.dto';
 import { ArancelCalculoService } from 'src/modules/arancel/arancel-calculo/arancel-calculo.service';
 
@@ -33,6 +34,8 @@ export class AtencionLiquidacionService {
     private readonly detalleLiquidacionRepository: Repository<DetalleLiquidacion>,
     @InjectRepository(Tramite)
     private readonly tramiteRepository: Repository<Tramite>,
+    @InjectRepository(TramitePersona)
+    private readonly tramitePersonaRepository: Repository<TramitePersona>,
     private readonly dataSource: DataSource,
     private readonly arancelCalculoService: ArancelCalculoService,
   ) {}
@@ -113,6 +116,17 @@ export class AtencionLiquidacionService {
       );
     }
 
+    const representantes = await this.tramitePersonaRepository.find({
+      where: {
+        tramite_id: ingreso.tramite.id,
+        titular: false,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: { persona_natural: true, persona_juridica: true },
+      order: { created_at: 'ASC' },
+    });
+
     const personaNatural = ingreso.tramite.persona_natural;
     const personaJuridica = ingreso.tramite.persona_juridica;
     const solicitante = personaNatural
@@ -140,6 +154,25 @@ export class AtencionLiquidacionService {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }).format(Number(valor) || 0);
+    const representantesHtml = representantes.length
+      ? `<section class="representantes"><h2>Representantes legales</h2><div class="representantes-grid">${representantes
+          .map((registro) => {
+            const persona = registro.persona_natural;
+            const juridica = registro.persona_juridica;
+            const nombre = persona
+              ? [persona.nombres, persona.apellido_paterno, persona.apellido_materno]
+                  .filter(Boolean)
+                  .join(' ')
+              : juridica?.razon_social ?? '—';
+            const documento = persona
+              ? `${persona.tipo_documento} ${persona.numero_documento}${persona.complemento ? `-${persona.complemento}` : ''}${persona.expedido ? ` ${persona.expedido}` : ''}`
+              : juridica?.nit
+                ? `NIT ${juridica.nit}`
+                : '';
+            return `<article class="representante"><span class="representante-icono">${escapar(nombre).slice(0, 1)}</span><div><strong>${escapar(nombre)}</strong>${documento ? `<small>${escapar(documento)}</small>` : ''}</div></article>`;
+          })
+          .join('')}</div></section>`
+      : '';
     const filas = liquidacion.detalles
       .map(
         (detalle) => `<tr>
@@ -159,41 +192,45 @@ export class AtencionLiquidacionService {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Liquidación ${numeroSeguro}</title>
   <style>
-    *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172b3a;margin:0;padding:28px;background:#eef2f4}
-    main{max-width:900px;margin:0 auto;padding:36px;background:#fff;border:1px solid #cbd6dc}
-    header{text-align:center;border-bottom:2px solid #174f68;padding-bottom:18px;margin-bottom:22px}
-    header h1{font-size:20px;margin:0 0 5px}header p{margin:3px;font-size:12px}
-    .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}.meta div{padding:10px;border:1px solid #d5dee3}
-    .label{display:block;color:#536a79;font-size:10px;text-transform:uppercase;margin-bottom:5px}
-    table{width:100%;border-collapse:collapse;font-size:12px}th{background:#edf2f5;text-align:left}th,td{padding:10px 8px;border:1px solid #cbd6dc;vertical-align:top}.numero{text-align:right;white-space:nowrap}
-    tfoot td{font-weight:bold}.nota{font-size:11px;margin-top:20px}.firma{width:260px;margin-top:80px;border-top:1px solid #333;padding-top:8px;text-align:center;font-size:11px}
-    .acciones{max-width:900px;margin:12px auto;text-align:right}.acciones button{background:#174f68;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:bold;cursor:pointer}
-    @media print{@page{size:A4 portrait;margin:14mm}body{padding:0;background:#fff}main{max-width:none;border:0;padding:0}.acciones{display:none}}
-    @media(max-width:600px){body{padding:10px}main{padding:18px}.meta{grid-template-columns:1fr}table{font-size:10px}th,td{padding:6px 4px}}
+    *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172b3a;margin:0;padding:28px;background:#edf2f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    main{max-width:900px;min-height:1050px;margin:0 auto;padding:38px 42px;background:#fff;border:1px solid #d5e0e8;box-shadow:0 10px 35px rgba(23,43,58,.09)}
+    header{text-align:center;border-bottom:2px solid #16536d;padding:0 0 20px;margin-bottom:22px}
+    .institucion{font-size:19px;font-weight:800;letter-spacing:.035em;color:#153b52;margin:0 0 7px}.dependencia{margin:3px;color:#526879;font-size:11px;letter-spacing:.08em}
+    .titulo{margin:17px 0 0;font-size:21px;letter-spacing:.07em;color:#14536d}.subtitulo{margin:5px 0 0;color:#748594;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+    .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.dato{padding:11px 13px;border:1px solid #d9e3e9;border-radius:5px;background:#fbfcfd;min-height:58px}.label{display:block;color:#647989;font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px}.valor{font-size:14px;font-weight:600;color:#193d53;overflow-wrap:anywhere}
+    .representantes{margin:0 0 22px;padding:14px 16px;border:1px solid #d9e3e9;border-radius:5px;background:#fbfcfd}.representantes h2{margin:0 0 11px;color:#526879;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}.representantes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.representante{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 11px;border:1px solid #e3eaf0;border-radius:4px;background:#fff}.representante-icono{width:29px;height:29px;flex:0 0 29px;display:grid;place-items:center;border-radius:50%;background:#e7f1f5;color:#16536d;font-size:12px;font-weight:800}.representante strong{display:block;color:#193d53;font-size:11px;overflow-wrap:anywhere}.representante small{display:block;margin-top:3px;color:#647989;font-size:10px}
+    table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;border:1px solid #cfdae2;border-radius:5px;overflow:hidden}thead{display:table-header-group}th{background:#eaf1f5;color:#25475a;text-align:left;font-size:9px;font-weight:800;letter-spacing:.05em}th,td{padding:10px 9px;border-right:1px solid #d7e1e7;border-bottom:1px solid #d7e1e7;vertical-align:top}th:last-child,td:last-child{border-right:0}tbody tr:nth-child(even){background:#f8fafb}.numero{text-align:right;white-space:nowrap}tfoot td{border-bottom:0;background:#f0f5f7;font-weight:800;color:#183d53}.total-label{text-transform:uppercase;letter-spacing:.04em}.total-valor{font-size:13px;color:#0d6b72!important}
+    .nota{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;margin:16px 0 0;border-left:3px solid #4b899b;border-radius:3px;background:#f2f7f9;color:#526879;font-size:10px;line-height:1.5}.nota-icono{font-weight:800;color:#16536d}
+    .firma{width:250px;margin:62px 0 0 auto;padding-top:9px;border-top:1px solid #637987;text-align:center;color:#526879;font-size:10px}.firma strong{display:block;margin-bottom:4px;color:#25475a;font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+    .acciones{max-width:900px;margin:12px auto;text-align:right}.acciones button{background:#16536d;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:700;cursor:pointer}.acciones button:hover{background:#103f54}
+    @media print{@page{size:A4 portrait;margin:12mm}body{padding:0;background:#fff}main{max-width:none;min-height:0;border:0;padding:0;box-shadow:none}.acciones{display:none}.representantes,.dato,table,.nota,.firma{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
+    @media(max-width:600px){body{padding:10px}main{min-height:0;padding:20px}.meta,.representantes-grid{grid-template-columns:1fr}.institucion{font-size:16px}.titulo{font-size:18px}table{font-size:9px}th,td{padding:7px 5px}.firma{margin-top:42px}}
   </style>
 </head>
 <body>
   <div class="acciones"><button type="button" onclick="window.print()">Imprimir liquidación</button></div>
   <main>
     <header>
-      <h1>GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ</h1>
-      <p>DIRECCIÓN ESPECIAL DE FINANZAS</p>
-      <p>VENTANILLA ÚNICA DE TRÁMITES</p>
-      <h1 style="margin-top:12px">LIQUIDACIÓN DE ARANCELES</h1>
+      <p class="institucion">GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ</p>
+      <p class="dependencia">DIRECCIÓN ESPECIAL DE FINANZAS</p>
+      <p class="dependencia">VENTANILLA ÚNICA DE TRÁMITES</p>
+      <h1 class="titulo">LIQUIDACIÓN DE ARANCELES</h1>
+      <p class="subtitulo">Documento de liquidación</p>
     </header>
     <section class="meta">
-      <div><span class="label">N.º de liquidación</span>${numeroSeguro}</div>
-      <div><span class="label">Fecha</span>${escapar(fecha(liquidacion.fecha))}</div>
-      <div><span class="label">N.º de expediente</span>${escapar(ingreso.tramite.nro_tramite)}</div>
-      <div><span class="label">Solicitante</span>${escapar(solicitante)}</div>
+      <div class="dato"><span class="label">N.º de liquidación</span><span class="valor">${numeroSeguro}</span></div>
+      <div class="dato"><span class="label">Fecha de emisión</span><span class="valor">${escapar(fecha(liquidacion.fecha))}</span></div>
+      <div class="dato"><span class="label">N.º de trámite</span><span class="valor">${escapar(ingreso.tramite.nro_tramite)}</span></div>
+      <div class="dato"><span class="label">Solicitante</span><span class="valor">${escapar(solicitante)}</span></div>
     </section>
+    ${representantesHtml}
     <table>
       <thead><tr><th>CÓDIGO DE ARANCEL</th><th>DESCRIPCIÓN DEL ARANCEL</th><th class="numero">CANTIDAD</th><th class="numero">VALOR UNITARIO</th><th class="numero">VALOR TOTAL</th></tr></thead>
       <tbody>${filas}</tbody>
-      <tfoot><tr><td colspan="4" class="numero">TOTAL A PAGAR</td><td class="numero">Bs ${escapar(moneda(liquidacion.monto_total))}</td></tr></tfoot>
+      <tfoot><tr><td colspan="4" class="numero total-label">Total a pagar</td><td class="numero total-valor">Bs ${escapar(moneda(liquidacion.monto_total))}</td></tr></tfoot>
     </table>
-    <p class="nota">Este documento corresponde a una liquidación de aranceles y no constituye comprobante de pago.</p>
-    <div class="firma">Firma y sello del servidor público</div>
+    <p class="nota"><span class="nota-icono">i</span><span>Este documento corresponde a una liquidación de aranceles y no constituye comprobante de pago.</span></p>
+    <div class="firma"><strong>Responsable de la atención</strong>Firma y sello del servidor público</div>
   </main>
 </body>
 </html>`;
@@ -326,22 +363,10 @@ export class AtencionLiquidacionService {
             `El importe de ${arancel.nro_arancel} está fuera del rango permitido.`,
           );
         }
-        if (
-          concepto.precio_unitario !== undefined &&
-          Math.round(concepto.precio_unitario * 100) !== precioCentavos
-        ) {
-          throw new BadRequestException(
-            `El precio unitario de ${arancel.nro_arancel} cambió. Actualice la liquidación y vuelva a intentarlo.`,
-          );
-        }
-        if (
-          concepto.sub_total !== undefined &&
-          Math.round(concepto.sub_total * 100) !== subtotalCentavos
-        ) {
-          throw new BadRequestException(
-            `El subtotal de ${arancel.nro_arancel} no coincide con la cantidad y el precio unitario.`,
-          );
-        }
+        // precio_unitario y sub_total del cliente son solo valores de vista
+        // previa: la tarifa puede cambiar mientras el formulario está abierto.
+        // Siempre se persisten los importes recalculados con la configuración
+        // vigente del backend para evitar guardar precios manipulados u obsoletos.
         return {
           arancel,
           cantidad: concepto.cantidad,
