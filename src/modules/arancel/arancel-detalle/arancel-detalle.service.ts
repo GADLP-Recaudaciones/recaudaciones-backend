@@ -162,6 +162,7 @@ export class ArancelDetalleService {
       arancel_general_id,
       tipo_relacion,
       padre_id,
+      id,
     } = query;
 
     const camposOrdenamiento: Record<string, keyof ArancelDetalle> = {
@@ -194,8 +195,8 @@ export class ArancelDetalleService {
       filtroBase.grupo = grupo;
     }
 
-    if (arancel_general_id) {
-      filtroBase.arancel_general_id = arancel_general_id;
+    if (id) {
+      filtroBase.id = id;
     }
 
     // Filtro de jerarquía mediante la tabla intermedia.
@@ -575,29 +576,19 @@ export class ArancelDetalleService {
       _user_created: detalle._user_created,
       _user_update: detalle._user_update,
       _user_delete: detalle._user_delete,
-      padres: (detalle.padres ?? [])
-        .filter(
-          (relacion) =>
-            relacion.estado === 'ACTIVO' && relacion._deleted_at === null,
-        )
-        .map((relacion) => ({
-          id: relacion.padre.id,
-          nro_arancel: relacion.padre.nro_arancel,
-          descripcion: relacion.padre.descripcion,
-          tipo_relacion: relacion.tipo_relacion,
-        })),
+      padres: (detalle.padres ?? []).map((relacion) => ({
+        id: relacion.padre.id,
+        nro_arancel: relacion.padre.nro_arancel,
+        descripcion: relacion.padre.descripcion,
+        tipo_relacion: relacion.tipo_relacion,
+      })),
 
-      hijos: (detalle.hijos ?? [])
-        .filter(
-          (relacion) =>
-            relacion.estado === 'ACTIVO' && relacion._deleted_at === null,
-        )
-        .map((relacion) => ({
-          id: relacion.hijo.id,
-          nro_arancel: relacion.hijo.nro_arancel,
-          descripcion: relacion.hijo.descripcion,
-          tipo_relacion: relacion.tipo_relacion,
-        })),
+      hijos: (detalle.hijos ?? []).map((relacion) => ({
+        id: relacion.hijo.id,
+        nro_arancel: relacion.hijo.nro_arancel,
+        descripcion: relacion.hijo.descripcion,
+        tipo_relacion: relacion.tipo_relacion,
+      })),
       requisitos: detalle.requisitos
         .filter(
           (item) =>
@@ -637,11 +628,7 @@ export class ArancelDetalleService {
     tipoRelacion?: string,
   ): Promise<(ArancelDetalleRelacionItem & { relacion_id: string })[]> {
     const padre = await this.arancelDetalleRepository.findOne({
-      where: {
-        id: padreId,
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
-      },
+      where: { id: padreId, estado: 'ACTIVO' },
     });
 
     if (!padre) {
@@ -652,29 +639,48 @@ export class ArancelDetalleService {
 
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
       padre_id: padreId,
-      estado: 'ACTIVO',
-      _deleted_at: IsNull(),
       ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
-      hijo: {
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
-      },
+      hijo: {},
     };
 
     const relaciones = await this.relacionRepository.find({
       where,
       relations: {
-        hijo: true,
+        hijo: {
+          tarifas: true,
+        },
+      },
+      order: {
+        hijo: { nro_arancel: 'ASC' },
       },
     });
 
-    return relaciones.map((relacion) => ({
-      relacion_id: relacion.id,
-      id: relacion.hijo.id,
-      nro_arancel: relacion.hijo.nro_arancel,
-      descripcion: relacion.hijo.descripcion,
-      tipo_relacion: relacion.tipo_relacion,
-    }));
+    return relaciones.map((relacion) => {
+      const hijo = relacion.hijo;
+
+      return {
+        relacion_id: relacion.id,
+        id: hijo.id,
+        arancel_detalle_id: hijo.id,
+        nro_arancel: hijo.nro_arancel,
+        descripcion: hijo.descripcion,
+        tipo_relacion: relacion.tipo_relacion,
+        estado: relacion.estado,
+
+        // --- datos económicos del hijo ---
+        monto_variable: hijo.monto_variable,
+        monto: hijo.monto, // monto fijo (null si es variable)
+        tarifas: hijo.tarifas
+          .filter((t) => t.estado === 'ACTIVO') // opcional: solo activas
+          .map((t) => ({
+            id: t.id,
+            monto: t.monto,
+            vigente_desde: t.vigente_desde,
+            vigente_hasta: t.vigente_hasta,
+            estado: t.estado,
+          })),
+      };
+    });
   }
 
   async crearRelacion(
@@ -1046,8 +1052,6 @@ export class ArancelDetalleService {
     const hijo = await this.arancelDetalleRepository.findOne({
       where: {
         id: hijoId,
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
       },
     });
 
@@ -1059,15 +1063,10 @@ export class ArancelDetalleService {
 
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
       hijo_id: hijoId,
-      estado: 'ACTIVO',
-      _deleted_at: IsNull(),
 
       ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
 
-      padre: {
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
-      },
+      padre: {},
     };
 
     const relaciones = await this.relacionRepository.find({
@@ -1082,6 +1081,7 @@ export class ArancelDetalleService {
       nro_arancel: relacion.padre.nro_arancel,
       descripcion: relacion.padre.descripcion,
       tipo_relacion: relacion.tipo_relacion,
+      estado: relacion.estado,
     }));
   }
 }
