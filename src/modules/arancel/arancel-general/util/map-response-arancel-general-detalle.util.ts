@@ -53,6 +53,7 @@ export function mapearArancelCompleto(
           orden: item.orden,
           estado: item.estado,
         })),
+
       relaciones_padre: (detalle.padres ?? [])
         .filter(
           (relacion) =>
@@ -69,8 +70,26 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.padre.nro_arancel,
             descripcion: relacion.padre.descripcion,
             grupo: relacion.padre.grupo,
+            monto_variable: relacion.padre.monto_variable,
+            monto: relacion.padre.monto,
+            estado: relacion.padre.estado,
+            tarifas: (relacion.padre.tarifas ?? [])
+              .filter((t) => t._deleted_at === null)
+              .sort(
+                (a, b) =>
+                  new Date(b.vigente_desde).getTime() -
+                  new Date(a.vigente_desde).getTime(),
+              )
+              .map((t) => ({
+                id: t.id,
+                vigente_desde: t.vigente_desde,
+                vigente_hasta: t.vigente_hasta,
+                monto: t.monto,
+                estado: t.estado,
+              })),
           },
         })),
+
       relaciones_hijo: (detalle.hijos ?? [])
         .filter(
           (relacion) =>
@@ -87,6 +106,23 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.hijo.nro_arancel,
             descripcion: relacion.hijo.descripcion,
             grupo: relacion.hijo.grupo,
+            monto_variable: relacion.hijo.monto_variable,
+            monto: relacion.hijo.monto,
+            estado: relacion.hijo.estado,
+            tarifas: (relacion.hijo.tarifas ?? [])
+              .filter((t) => t._deleted_at === null)
+              .sort(
+                (a, b) =>
+                  new Date(b.vigente_desde).getTime() -
+                  new Date(a.vigente_desde).getTime(),
+              )
+              .map((t) => ({
+                id: t.id,
+                vigente_desde: t.vigente_desde,
+                vigente_hasta: t.vigente_hasta,
+                monto: t.monto,
+                estado: t.estado,
+              })),
           },
         })),
     })),

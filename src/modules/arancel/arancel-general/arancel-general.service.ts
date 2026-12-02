@@ -253,6 +253,7 @@ export class ArancelGeneralService {
                 unidad_ejecutora: {
                   tipo_arancel: true,
                 },
+                tarifas: true,
               },
             },
             padres: {
@@ -260,6 +261,7 @@ export class ArancelGeneralService {
                 unidad_ejecutora: {
                   tipo_arancel: true,
                 },
+                tarifas: true,
               },
             },
           },

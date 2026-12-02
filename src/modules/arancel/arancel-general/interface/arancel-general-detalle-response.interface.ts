@@ -62,5 +62,15 @@ export interface ArancelDetalleRelacionResponse {
     nro_arancel: string;
     descripcion: string;
     grupo: string;
+    monto_variable: boolean;
+    monto: string | null;
+    estado: string;
+    tarifas: {
+      id: string;
+      vigente_desde: string;
+      vigente_hasta: string | null;
+      monto: string;
+      estado: string;
+    }[];
   };
 }
