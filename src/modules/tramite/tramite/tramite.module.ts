@@ -13,6 +13,8 @@ import { RequisitoEntregado } from 'src/modules/tramite-vut/requisito-entregado/
 import { TramiteAdjunto } from 'src/modules/tramite-vut/tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { IngresoTramiteController } from 'src/modules/tramite-vut/ingreso-tramite/ingreso-tramite.controller';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
+import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { IngresoTramiteController } from 'src/modules/tramite-vut/ingreso-tramit
       RequisitoEntregado,
       TramiteAdjunto,
       Pago,
+      ArancelDetalleRelacion,
+      Liquidacion,
     ]),
   ],
   controllers: [TramiteController, IngresoTramiteController],

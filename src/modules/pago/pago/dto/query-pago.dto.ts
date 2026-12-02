@@ -6,5 +6,10 @@ export class QueryPagoDto extends QueryPaginatedDto {
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID('4')
+  ingreso_tramite_id?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
   tramite_id?: string;
 }

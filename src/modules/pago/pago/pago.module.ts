@@ -7,10 +7,11 @@ import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cu
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
 import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Pago, CuentaBancaria, Tramite, Transmision, CalculoTributario]),
+    TypeOrmModule.forFeature([Pago, CuentaBancaria, Tramite, Transmision, CalculoTributario, Liquidacion]),
   ],
   controllers: [PagoController],
   providers: [PagoService],

@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, MoreThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 
 import { Pago } from './entities/pago.entity';
@@ -18,6 +18,8 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 
 import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
 import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+import { Liquidacion as LiquidacionVut } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
+import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities/ingreso-tramite.entity';
 
 @Injectable()
 export class PagoService {
@@ -33,6 +35,9 @@ export class PagoService {
 
     @InjectRepository(CalculoTributario)
     private readonly calculoTributarioRepository: Repository<CalculoTributario>,
+
+    @InjectRepository(LiquidacionVut)
+    private readonly liquidacionVutRepository: Repository<LiquidacionVut>,
   ) {}
 
   /*
@@ -126,6 +131,63 @@ export class PagoService {
 
     await this.validarMonto(tramite.id, dto.monto);
 
+    let liquidacionVut: LiquidacionVut | null = null;
+    if (dto.ingreso_tramite_id) {
+      const ingreso = await this.repository.manager
+        .getRepository(IngresoTramite)
+        .findOne({
+          where: {
+            id: dto.ingreso_tramite_id,
+            tramite_id: tramite.id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
+      if (!ingreso) {
+        throw new BadRequestException(
+          'El ingreso VUT seleccionado no corresponde a este trámite.',
+        );
+      }
+      liquidacionVut = await this.liquidacionVutRepository.findOne({
+        where: { ingreso_tramite_id: ingreso.id, estado: 'ACTIVO', deleted_at: IsNull() },
+        order: { created_at: 'DESC' },
+      });
+      if (!liquidacionVut) throw new BadRequestException('Primero genere la liquidación del ingreso VUT.');
+      if (Number(dto.monto) > Number(liquidacionVut.monto_total) + 0.001) {
+        throw new BadRequestException(
+          'El monto del pago no puede superar el total de esta liquidación VUT.',
+        );
+      }
+      const pagoAbierto = await this.repository.findOne({
+        where: {
+          tramite_id: tramite.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+          estado_pago: 'PENDIENTE',
+          created_at: MoreThanOrEqual(ingreso.created_at),
+        },
+      });
+      if (pagoAbierto) {
+        throw new BadRequestException(
+          'Esta liquidación ya tiene un pago pendiente de verificación.',
+        );
+      }
+      const pagoPagado = await this.repository.findOne({
+        where: {
+          tramite_id: tramite.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+          estado_pago: 'PAGADO',
+          created_at: MoreThanOrEqual(ingreso.created_at),
+        },
+      });
+      if (pagoPagado) {
+        throw new BadRequestException(
+          'Esta liquidación VUT ya tiene un pago confirmado.',
+        );
+      }
+    }
+
     const pago = this.repository.create({
       tramite_id: tramite.id,
       cuenta_bancaria_id: dto.cuenta_bancaria_id,
@@ -195,6 +257,33 @@ export class PagoService {
       builder.andWhere('pago.tramite_id = :tramiteId', {
         tramiteId: query.tramite_id,
       });
+    }
+
+    if (query.ingreso_tramite_id) {
+      const ingreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
+        where: { id: query.ingreso_tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
+      });
+      if (!ingreso) throw new NotFoundException('Ingreso VUT no encontrado.');
+      if (query.tramite_id && ingreso.tramite_id !== query.tramite_id) {
+        throw new BadRequestException('El ingreso VUT no pertenece al trámite solicitado.');
+      }
+      builder.andWhere('pago._created_at >= :desdeIngresoVut', {
+        desdeIngresoVut: ingreso.created_at,
+      });
+      const siguienteIngreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
+        where: {
+          tramite_id: ingreso.tramite_id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+          created_at: MoreThan(ingreso.created_at),
+        },
+        order: { created_at: 'ASC' },
+      });
+      if (siguienteIngreso) {
+        builder.andWhere('pago._created_at < :hastaSiguienteIngresoVut', {
+          hastaSiguienteIngresoVut: siguienteIngreso.created_at,
+        });
+      }
     }
 
     // Filtrar por estado financiero del pago.

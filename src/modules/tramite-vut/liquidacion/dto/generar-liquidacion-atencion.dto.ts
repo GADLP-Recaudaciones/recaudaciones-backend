@@ -26,7 +26,21 @@ export class ConceptoLiquidacionAtencionDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(999999999999.99)
-  monto_contrato?: number;
+  monto_base?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999999999999.99)
+  precio_unitario?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999999999999.99)
+  sub_total?: number;
 }
 
 export class GenerarLiquidacionAtencionDto {

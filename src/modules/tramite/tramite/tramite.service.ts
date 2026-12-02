@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, In, IsNull, MoreThanOrEqual, Repository } from 'typeorm';
 import { Tramite } from './entities/tramite.entity';
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
@@ -19,6 +19,8 @@ import { RequisitoEntregado } from 'src/modules/tramite-vut/requisito-entregado/
 import { TramiteAdjunto } from 'src/modules/tramite-vut/tramite-vut-adjuntos/entities/tramite-vut-adjunto.entity';
 import { EstadoProgresoTramite } from './dto/actualizar-progreso-tramite.dto';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
+import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 
 @Injectable()
 export class TramiteService {
@@ -146,7 +148,7 @@ export class TramiteService {
         'ingreso_vut',
         'ingreso_vut.tramite_id = tramite.id AND ingreso_vut.estado = :estadoIngreso AND ingreso_vut._deleted_at IS NULL',
         { estadoIngreso: 'ACTIVO' },
-      );
+      ).distinct(true);
     }
     if (query.tipo_tramite_id)
       builder.andWhere('tramite.tipo_tramite_id = :tipoId', {
@@ -206,11 +208,21 @@ export class TramiteService {
     return mapearRespuesta(tramite);
   }
 
-  async obtenerAtencionVut(id: string) {
+  async obtenerAtencionVut(id: string, ingresoId?: string) {
     const tramite = await this.buscarPorId(id);
+    const ingresoInicial = await this.ingresoRepository.findOne({
+      where: { tramite_id: id, estado: 'ACTIVO', deleted_at: IsNull() },
+      order: { created_at: 'ASC' },
+    });
     const ingreso = await this.ingresoRepository.findOne({
-      where: { tramite_id: id, estado: 'ACTIVO' },
+      where: {
+        tramite_id: id,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+        ...(ingresoId ? { id: ingresoId } : {}),
+      },
       relations: { arancel_detalle: true },
+      order: { created_at: 'DESC' },
     });
     if (!ingreso || ingreso.deleted_at)
       throw new NotFoundException(
@@ -224,6 +236,7 @@ export class TramiteService {
     return {
       tramite,
       ingreso_tramite_id: ingreso.id,
+      servicio_origen_id: ingresoInicial?.arancel_detalle_id ?? ingreso.arancel_detalle_id,
       servicio: {
         id: ingreso.arancel_detalle.id,
         nro_arancel: ingreso.arancel_detalle.nro_arancel,
@@ -263,6 +276,116 @@ export class TramiteService {
             })),
         })),
     };
+  }
+
+  async crearNuevaLiquidacionVut(
+    tramiteId: string,
+    arancelDetalleId: string,
+    usuarioId: string,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const tramiteRepo = manager.getRepository(Tramite);
+      const ingresoRepo = manager.getRepository(IngresoTramite);
+      const requisitoRepo = manager.getRepository(RequisitoEntregado);
+      const reglasRepo = manager.getRepository(ArancelRequisito);
+      const relacionRepo = manager.getRepository(ArancelDetalleRelacion);
+      const liquidacionRepo = manager.getRepository(Liquidacion);
+      const pagoRepo = manager.getRepository(Pago);
+
+      const tramite = await tramiteRepo.findOne({
+        where: { id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
+      if (tramite.estado_tramite !== 'CONCLUIDO') {
+        throw new BadRequestException('Solo se puede iniciar otra liquidación cuando el trámite anterior está concluido.');
+      }
+
+      const ingresos = await ingresoRepo.find({
+        where: { tramite_id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },
+        order: { created_at: 'ASC' },
+      });
+      const ingresoOriginal = ingresos[0];
+      const ingresoAnterior = ingresos[ingresos.length - 1];
+      if (!ingresoOriginal || !ingresoAnterior) {
+        throw new NotFoundException('No se encontró el ingreso original del trámite.');
+      }
+
+      const liquidacionAnterior = await liquidacionRepo.findOne({
+        where: { ingreso_tramite_id: ingresoAnterior.id, estado: 'ACTIVO', deleted_at: IsNull() },
+        order: { created_at: 'DESC' },
+      });
+      if (!liquidacionAnterior) {
+        throw new BadRequestException('La liquidación anterior no está registrada.');
+      }
+      const pagoAnterior = await pagoRepo.findOne({
+        where: {
+          tramite_id: tramiteId,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+          created_at: MoreThanOrEqual(ingresoAnterior.created_at),
+        },
+        order: { created_at: 'DESC' },
+      });
+      if (!pagoAnterior || pagoAnterior.estado_pago !== 'PAGADO') {
+        throw new BadRequestException('Registre el pago de la liquidación anterior antes de solicitar una nueva.');
+      }
+
+      const relacion = await relacionRepo.findOne({
+        where: {
+          padre_id: ingresoOriginal.arancel_detalle_id,
+          hijo_id: arancelDetalleId,
+          tipo_relacion: In(['SECUNDARIO', 'OPCIONAL']),
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+        relations: { hijo: true },
+      });
+      if (!relacion || !relacion.hijo || relacion.hijo.estado !== 'ACTIVO' || relacion.hijo._deleted_at) {
+        throw new BadRequestException('Seleccione un arancel secundario u opcional activo del servicio original.');
+      }
+
+      const nuevoIngreso = await ingresoRepo.save(ingresoRepo.create({
+        tramite_id: tramiteId,
+        arancel_detalle_id: arancelDetalleId,
+        fecha: new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/La_Paz',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date()),
+        observacion: `Liquidación adicional del servicio ${ingresoOriginal.arancel_detalle_id}`,
+        estado: 'ACTIVO',
+        user_created: usuarioId,
+      }));
+      const reglas = await reglasRepo.find({
+        where: { arancel_detalle_id: arancelDetalleId, estado: 'ACTIVO', _deleted_at: IsNull() },
+        order: { orden: 'ASC' },
+      });
+      if (reglas.length) {
+        await requisitoRepo.save(reglas.map((regla) => requisitoRepo.create({
+          ingreso_tramite_id: nuevoIngreso.id,
+          arancel_requisito_id: regla.id,
+          estado_revision: 'PENDIENTE',
+          observacion: null,
+          estado: 'ACTIVO',
+          user_created: usuarioId,
+        })));
+      }
+      // Cada ingreso adicional vuelve a recorrer el wizard desde Documentos,
+      // incluso cuando el arancel todavía no tiene requisitos configurados.
+      tramite.estado_tramite = 'DOCUMENTOS';
+      tramite.user_update = usuarioId;
+      tramite.updated_at = new Date();
+      await tramiteRepo.save(tramite);
+
+      return {
+        tramite_id: tramiteId,
+        ingreso_tramite_id: nuevoIngreso.id,
+        arancel_detalle_id: arancelDetalleId,
+        estado_tramite: tramite.estado_tramite,
+      };
+    });
   }
 
   async buscarPorNumero(nroTramite: string): Promise<TramiteResponse> {
@@ -311,6 +434,7 @@ export class TramiteService {
           estado: 'ACTIVO',
           deleted_at: IsNull(),
         },
+        order: { created_at: 'DESC' },
       });
       if (!ingreso)
         throw new NotFoundException('No se encontró el ingreso VUT.');
