@@ -72,3 +72,27 @@ export interface ArancelDetalleIdResponse {
 export interface ArancelDetalleMessageResponse {
   message: string;
 }
+
+export interface ArancelDetalleRelacionCompleta {
+  id: string;
+  tipo_relacion: string;
+  estado: string;
+
+  detalle: {
+    id: string;
+    nro_arancel: string;
+    descripcion: string;
+    grupo: string;
+    monto_variable: boolean;
+    monto: string | null;
+    estado: string;
+
+    tarifas: {
+      id: string;
+      vigente_desde: string;
+      vigente_hasta: string | null;
+      monto: string;
+      estado: string;
+    }[];
+  };
+}

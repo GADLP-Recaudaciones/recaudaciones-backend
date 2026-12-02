@@ -17,7 +17,6 @@ import { QueryArancelDetalleDto } from './dto/query-arancel-detalle.dto';
 import {
   ArancelDetalleResponse,
   ArancelDetalleMessageResponse,
-  ArancelDetalleIdResponse,
   ArancelDetalleRelacionItem,
 } from './interface/arancel-detalle-response.interface';
 
@@ -27,6 +26,7 @@ import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { ArancelDetalleRelacion } from './entities/arancel-detalle-relacion.entity';
 import { CreateArancelDetalleRelacionDto } from './dto/create-arancel-detalle-relacion-dto';
+import { ArancelDetalleRelacionesResponse } from './interface/arancel-detalle-relaciones.interface';
 
 @Injectable()
 export class ArancelDetalleService {
@@ -158,7 +158,6 @@ export class ArancelDetalleService {
       sortOrder = 'DESC',
       search,
       status,
-      arancel_general_id,
       grupo,
       tipo_relacion,
       padre_id,
@@ -187,10 +186,6 @@ export class ArancelDetalleService {
 
     if (estado) {
       filtroBase.estado = estado;
-    }
-
-    if (arancel_general_id) {
-      filtroBase.arancel_general_id = arancel_general_id;
     }
 
     if (grupo) {
@@ -535,7 +530,7 @@ export class ArancelDetalleService {
     }
   }
 
-  async findById(id: string): Promise<ArancelDetalleIdResponse> {
+  async findById(id: string): Promise<ArancelDetalleRelacionesResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
         id,
@@ -544,9 +539,17 @@ export class ArancelDetalleService {
         arancel_general: true,
         unidad_ejecutora: true,
 
-        padres: { padre: true },
+        padres: {
+          padre: {
+            tarifas: true,
+          },
+        },
 
-        hijos: { hijo: true },
+        hijos: {
+          hijo: {
+            tarifas: true,
+          },
+        },
 
         requisitos: { requisito: true },
 
@@ -578,17 +581,47 @@ export class ArancelDetalleService {
       _user_update: detalle._user_update,
       _user_delete: detalle._user_delete,
       padres: (detalle.padres ?? []).map((relacion) => ({
-        id: relacion.padre.id,
-        nro_arancel: relacion.padre.nro_arancel,
-        descripcion: relacion.padre.descripcion,
+        id: relacion.id,
         tipo_relacion: relacion.tipo_relacion,
+        estado: relacion.estado,
+        detalle: {
+          id: relacion.padre.id,
+          nro_arancel: relacion.padre.nro_arancel,
+          descripcion: relacion.padre.descripcion,
+          grupo: relacion.padre.grupo,
+          monto_variable: relacion.padre.monto_variable,
+          monto: relacion.padre.monto,
+          estado: relacion.padre.estado,
+          tarifas: (relacion.padre.tarifas ?? []).map((t) => ({
+            id: t.id,
+            vigente_desde: t.vigente_desde,
+            vigente_hasta: t.vigente_hasta,
+            monto: t.monto,
+            estado: t.estado,
+          })),
+        },
       })),
 
       hijos: (detalle.hijos ?? []).map((relacion) => ({
-        id: relacion.hijo.id,
-        nro_arancel: relacion.hijo.nro_arancel,
-        descripcion: relacion.hijo.descripcion,
+        id: relacion.id,
         tipo_relacion: relacion.tipo_relacion,
+        estado: relacion.estado,
+        detalle: {
+          id: relacion.hijo.id,
+          nro_arancel: relacion.hijo.nro_arancel,
+          descripcion: relacion.hijo.descripcion,
+          grupo: relacion.hijo.grupo,
+          monto_variable: relacion.hijo.monto_variable,
+          monto: relacion.hijo.monto,
+          estado: relacion.hijo.estado,
+          tarifas: (relacion.hijo.tarifas ?? []).map((t) => ({
+            id: t.id,
+            vigente_desde: t.vigente_desde,
+            vigente_hasta: t.vigente_hasta,
+            monto: t.monto,
+            estado: t.estado,
+          })),
+        },
       })),
       requisitos: detalle.requisitos
         .filter(
