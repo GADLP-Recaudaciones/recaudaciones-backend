@@ -124,6 +124,11 @@ export class PagoService {
    */
   async crear(dto: CreatePagoDto, usuarioId: string): Promise<Pago> {
     const tramite = await this.obtenerTramiteActivo(dto.tramite_id);
+    if (tramite.estado_tramite === 'FINALIZADO') {
+      throw new BadRequestException(
+        'El trámite está finalizado y no admite nuevos pagos.',
+      );
+    }
 
     if (Number(dto.monto) <= 0) {
       throw new BadRequestException('El monto del pago debe ser mayor a cero.');
