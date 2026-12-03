@@ -9,7 +9,7 @@ import {
 
 import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
-export const GRUPOS_TIPO_TRAMITE = ['VUT', 'TRIBUTARIO'] as const;
+export const GRUPOS_TIPO_TRAMITE = ['ARANCEL', 'TRIBUTARIO'] as const;
 export type GrupoTipoTramite = (typeof GRUPOS_TIPO_TRAMITE)[number];
 
 @Entity({ schema: 'tramite', name: 'tipo_tramite' })
@@ -21,7 +21,10 @@ export class TipoTramite {
   @Column({ type: 'uuid', name: 'unidad_organizacional_id', nullable: true })
   unidad_organizacional_id!: string | null;
 
-  @ManyToOne(() => UnidadOrganizacional, { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne(() => UnidadOrganizacional, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({
     name: 'unidad_organizacional_id',
     referencedColumnName: 'id',
@@ -31,7 +34,7 @@ export class TipoTramite {
   @Column({ type: 'varchar', length: 150 })
   nombre!: string;
 
-  @Column({ type: 'varchar', length: 30, default: 'VUT' })
+  @Column({ type: 'varchar', length: 30, default: 'ARANCEL' })
   grupo!: GrupoTipoTramite;
 
   @Column({ type: 'text', nullable: true })
