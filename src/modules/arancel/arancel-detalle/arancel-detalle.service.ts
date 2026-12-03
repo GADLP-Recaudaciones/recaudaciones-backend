@@ -628,20 +628,16 @@ export class ArancelDetalleService {
           })),
         },
       })),
-      requisitos: detalle.requisitos
-        .filter(
-          (item) =>
-            item.estado === 'ACTIVO' &&
-            item._deleted_at === null &&
-            item.requisito.estado === 'ACTIVO' &&
-            item.requisito.deletedAt === null,
-        )
+      requisitos: (detalle.requisitos ?? [])
         .sort((a, b) => a.orden - b.orden)
         .map((item) => ({
+          id: item.id,
           requisito_id: item.requisito_id,
           codigo: item.requisito.codigo,
+          nombre: item.requisito.descripcion,
           descripcion: item.requisito.descripcion,
           orden: item.orden,
+          estado: item.estado,
         })),
 
       tarifas: (detalle.tarifas ?? [])

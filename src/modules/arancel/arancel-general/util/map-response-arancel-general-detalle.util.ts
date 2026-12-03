@@ -43,7 +43,6 @@ export function mapearArancelCompleto(
           })),
 
       requisitos: (detalle.requisitos ?? [])
-        .filter((item) => item._deleted_at === null)
         .sort((a, b) => a.orden - b.orden)
         .map((item) => ({
           id: item.id,
