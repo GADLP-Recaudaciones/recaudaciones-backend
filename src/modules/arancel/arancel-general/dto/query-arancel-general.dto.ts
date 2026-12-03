@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
@@ -38,15 +38,4 @@ export class QueryArancelGeneralDto extends QueryPaginatedDto {
   @IsString()
   @MaxLength(150)
   codigo?: string;
-
-  @ApiPropertyOptional({
-    description: 'Filtrar por estado del registro.',
-    example: 'ACTIVO',
-    enum: ['ACTIVO', 'INACTIVO'],
-  })
-  @IsOptional()
-  @IsIn(['ACTIVO', 'INACTIVO'], {
-    message: 'El estado debe ser ACTIVO o INACTIVO',
-  })
-  estado?: string;
 }
