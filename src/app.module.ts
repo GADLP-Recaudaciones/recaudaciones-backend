@@ -17,6 +17,7 @@ import { RolModule } from './modules/seguridad/rol/rol.module';
 import { PermisoModule } from './modules/seguridad/permiso/permiso.module';
 import { ModuloModule } from './modules/seguridad/modulo/modulo.module';
 import { UsuarioRolModule } from './modules/seguridad/usuario-rol/usuario-rol.module';
+import { UsuarioUnidadOrganizacionalModule } from './modules/seguridad/usuario-unidad-organizacional/usuario-unidad-organizacional.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ApiTokensModule } from './modules/api-tokens/api-tokens.module';
 import { BitacoraModule } from './modules/bitacora/bitacora.module';
@@ -81,6 +82,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     ModuloModule,
     RolModuloPermisoModule,
     UsuarioRolModule,
+    UsuarioUnidadOrganizacionalModule,
     AuthModule,
     ApiTokensModule,
     BitacoraModule,
