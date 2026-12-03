@@ -29,3 +29,9 @@ export interface UsuarioUnidadesResponse {
   principal: UnidadResumen | null;
   adicionales: UnidadResumen[];
 }
+
+export interface UnidadUsuarioResponse {
+  id: string;
+  codigo: string;
+  nombre: string;
+}

@@ -30,17 +30,17 @@ import { DesactivarVariasUnidadesDto } from './dto/desactivar-varias-unidades.dt
 
 import { mapearUnidadAdicional } from './util/map-response-usuario-unidad-organizacional.util';
 import {
+  UnidadUsuarioResponse,
   UsuarioUnidadOrganizacionalMessageResponse,
   UsuarioUnidadesResponse,
 } from './interface/usuario-unidad-organizacional-response.interface';
 
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
+import { UnidadOrganizacionalResponse } from '../unidad-organizacional/interface/unidad-organizacional-response.interface';
 
 @Injectable()
 export class UsuarioUnidadOrganizacionalService {
-  private readonly logger = new Logger(
-    UsuarioUnidadOrganizacionalService.name,
-  );
+  private readonly logger = new Logger(UsuarioUnidadOrganizacionalService.name);
 
   constructor(
     @InjectRepository(UsuarioUnidadOrganizacional)
@@ -51,7 +51,7 @@ export class UsuarioUnidadOrganizacionalService {
    * Devuelve la unidad principal del usuario junto con sus unidades
    * adicionales activas.
    */
-  async listarPorUsuario(usuarioId: string): Promise<UsuarioUnidadesResponse> {
+  async listarPorUsuario(usuarioId: string): Promise<UnidadUsuarioResponse[]> {
     const usuario = await this.asignacionRepository.manager
       .getRepository(Usuario)
       .findOne({
@@ -60,9 +60,7 @@ export class UsuarioUnidadOrganizacionalService {
       });
 
     if (!usuario) {
-      throw new NotFoundException(
-        'No existe un usuario con ese identificador',
-      );
+      throw new NotFoundException('No existe un usuario con ese identificador');
     }
 
     const adicionales = await this.asignacionRepository.find({
@@ -79,20 +77,22 @@ export class UsuarioUnidadOrganizacionalService {
       order: { createdAt: 'ASC' },
     });
 
-    const principal = usuario.unidad_organizacional
-      ? {
-          id: usuario.unidad_organizacional.id,
-          codigo: usuario.unidad_organizacional.codigo,
-          nombre: usuario.unidad_organizacional.nombre,
-          tipo: usuario.unidad_organizacional.tipo,
-        }
-      : null;
-
-    return {
-      usuario_id: usuarioId,
-      principal,
-      adicionales: adicionales.map(mapearUnidadAdicional),
-    };
+    return [
+      ...(usuario.unidad_organizacional
+        ? [
+            {
+              id: usuario.unidad_organizacional.id,
+              codigo: usuario.unidad_organizacional.codigo,
+              nombre: usuario.unidad_organizacional.nombre,
+            },
+          ]
+        : []),
+      ...adicionales.map(({ unidad_organizacional }) => ({
+        id: unidad_organizacional.id,
+        codigo: unidad_organizacional.codigo,
+        nombre: unidad_organizacional.nombre,
+      })),
+    ];
   }
 
   /**
@@ -107,9 +107,7 @@ export class UsuarioUnidadOrganizacionalService {
     return this.asignacionRepository.manager.transaction(async (manager) => {
       const usuarioRepo = manager.getRepository(Usuario);
       const unidadRepo = manager.getRepository(UnidadOrganizacional);
-      const asignacionRepo = manager.getRepository(
-        UsuarioUnidadOrganizacional,
-      );
+      const asignacionRepo = manager.getRepository(UsuarioUnidadOrganizacional);
 
       const usuario = await usuarioRepo.findOne({
         where: { id: usuarioId },
@@ -159,8 +157,7 @@ export class UsuarioUnidadOrganizacionalService {
       });
 
       const activas = existentes.filter(
-        (asignacion) =>
-          asignacion.estado === 'ACTIVO' && !asignacion.deletedAt,
+        (asignacion) => asignacion.estado === 'ACTIVO' && !asignacion.deletedAt,
       );
 
       if (activas.length > 0) {
@@ -229,9 +226,7 @@ export class UsuarioUnidadOrganizacionalService {
   ): Promise<UsuarioUnidadOrganizacionalMessageResponse> {
     return this.asignacionRepository.manager.transaction(async (manager) => {
       const usuarioRepo = manager.getRepository(Usuario);
-      const asignacionRepo = manager.getRepository(
-        UsuarioUnidadOrganizacional,
-      );
+      const asignacionRepo = manager.getRepository(UsuarioUnidadOrganizacional);
 
       const usuario = await usuarioRepo.findOne({
         where: { id: usuarioId },
