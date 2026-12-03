@@ -44,10 +44,13 @@ export class ArancelGeneralService {
     idUsuario: string,
   ): Promise<ArancelGeneralMessageResponse> {
     const arancel = this.arancelGeneralRepository.create({
+      unidad_ejecutora_id: dto.unidad_ejecutora_id,
+
       nombre: dto.nombre,
       descripcion: dto.descripcion ?? null,
       estado: 'ACTIVO',
       codigo: dto.codigo,
+
       _created_at: new Date(),
       _updated_at: null,
       _deleted_at: null,
@@ -99,6 +102,9 @@ export class ArancelGeneralService {
       endDate,
       status,
       search,
+      unidad_ejecutora_id,
+      nombre,
+      codigo,
     } = query;
 
     if (startDate && endDate && startDate > endDate) {
@@ -110,6 +116,7 @@ export class ArancelGeneralService {
     const camposOrdenamiento: Record<string, keyof ArancelGeneral> = {
       _created_at: '_created_at',
       nombre: 'nombre',
+      codigo: 'codigo',
       estado: 'estado',
       _updated_at: '_updated_at',
     };
@@ -137,23 +144,35 @@ export class ArancelGeneralService {
         condicionesBase.estado = 'INACTIVO';
       }
 
+      // FILTRO POR UNIDAD EJECUTORA
+      if (unidad_ejecutora_id) {
+        condicionesBase.unidad_ejecutora_id = unidad_ejecutora_id;
+      }
+
       // FILTRO POR FECHAS
       if (startDate || endDate) {
         const fechaInicio = startDate
           ? new Date(`${startDate}T00:00:00`)
-          : undefined;
+          : new Date('1970-01-01T00:00:00');
 
         const fechaFin = endDate
           ? new Date(`${endDate}T23:59:59.999`)
-          : undefined;
+          : new Date('9999-12-31T23:59:59.999');
 
-        condicionesBase._created_at = Between(
-          fechaInicio ?? new Date('1970-01-01T00:00:00'),
-          fechaFin ?? new Date('9999-12-31T23:59:59.999'),
-        );
+        condicionesBase._created_at = Between(fechaInicio, fechaFin);
       }
 
-      // BÚSQUEDA
+      // FILTRO POR NOMBRE
+      if (nombre?.trim()) {
+        condicionesBase.nombre = ILike(`%${nombre.trim()}%`);
+      }
+
+      // FILTRO POR CÓDIGO
+      if (codigo?.trim()) {
+        condicionesBase.codigo = ILike(`%${codigo.trim()}%`);
+      }
+
+      // BÚSQUEDA GENERAL
       if (search?.trim()) {
         const termino = `%${search.trim()}%`;
 
@@ -182,10 +201,14 @@ export class ArancelGeneralService {
         where.push(condicionesBase);
       }
 
+      // CONSULTAR REGISTROS
       const [registros, total] =
         await this.arancelGeneralRepository.findAndCount({
           where,
           relations: {
+            unidad_ejecutora: {
+              tipo_arancel: true,
+            },
             _user_created_relacion: true,
             _user_update_relacion: true,
             _user_delete_relacion: true,
@@ -197,8 +220,10 @@ export class ArancelGeneralService {
           take: limit,
         });
 
+      // MAPEAR RESPUESTA
       const items = registros.map((registro) => mapearRespuesta(registro));
 
+      // PAGINACIÓN
       const totalPages = Math.ceil(total / limit);
 
       return {
@@ -240,27 +265,21 @@ export class ArancelGeneralService {
           _deleted_at: IsNull(),
         },
         relations: {
+          unidad_ejecutora: {
+            tipo_arancel: true,
+          },
           detalles: {
-            unidad_ejecutora: {
-              tipo_arancel: true,
-            },
             tarifas: true,
             requisitos: {
               requisito: true,
             },
             hijos: {
               hijo: {
-                unidad_ejecutora: {
-                  tipo_arancel: true,
-                },
                 tarifas: true,
               },
             },
             padres: {
               padre: {
-                unidad_ejecutora: {
-                  tipo_arancel: true,
-                },
                 tarifas: true,
               },
             },
@@ -272,7 +291,6 @@ export class ArancelGeneralService {
         throw new NotFoundException('No se encontró el arancel general');
       }
 
-      // FILTRAR DETALLES ELIMINADOS
       let detalles = (arancel.detalles ?? []).filter(
         (detalle) => detalle._deleted_at === null,
       );
@@ -286,10 +304,6 @@ export class ArancelGeneralService {
             detalle.nro_arancel,
             detalle.grupo,
             detalle.descripcion,
-            detalle.unidad_ejecutora?.nombre,
-            detalle.unidad_ejecutora?.codigo,
-            detalle.unidad_ejecutora?.tipo_arancel?.nombre,
-            detalle.unidad_ejecutora?.tipo_arancel?.codigo,
           ];
 
           return campos.some((campo) => campo?.toLowerCase().includes(termino));

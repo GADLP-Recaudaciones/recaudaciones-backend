@@ -19,13 +19,6 @@ export class CreateArancelDetalleDto {
   })
   arancel_general_id!: string;
 
-  @ApiProperty({ example: 'UUID_UNIDAD_EJECUTORA' })
-  @IsNotEmpty({ message: 'El ID de la unidad ejecutora es obligatorio.' })
-  @IsUUID('all', {
-    message: 'El ID de la unidad ejecutora debe ser un UUID válido.',
-  })
-  unidad_ejecutora_id!: string;
-
   @ApiProperty({ example: 'AR-001', maxLength: 50 })
   @Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,

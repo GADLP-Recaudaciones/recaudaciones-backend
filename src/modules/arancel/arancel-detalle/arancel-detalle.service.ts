@@ -47,9 +47,6 @@ export class ArancelDetalleService {
         estado: 'ACTIVO',
         _deleted_at: IsNull(),
       },
-      relations: {
-        unidad_ejecutora: true,
-      },
     });
 
     if (!detalle) {
@@ -73,7 +70,9 @@ export class ArancelDetalleService {
         _deleted_at: IsNull(),
       },
       relations: {
-        unidad_ejecutora: true,
+        arancel_general: {
+          unidad_ejecutora: true,
+        },
       },
     });
 
@@ -83,7 +82,10 @@ export class ArancelDetalleService {
       );
     }
 
-    if (detalle.unidad_ejecutora.tipo_arancel_id !== tipoArancelId) {
+    if (
+      detalle.arancel_general?.unidad_ejecutora?.tipo_arancel_id !==
+      tipoArancelId
+    ) {
       throw new ConflictException(
         'El arancel no corresponde al tipo seleccionado',
       );
@@ -100,8 +102,8 @@ export class ArancelDetalleService {
     const existe = await this.arancelDetalleRepository.findOne({
       where: {
         arancel_general_id: dto.arancel_general_id,
-        unidad_ejecutora_id: dto.unidad_ejecutora_id,
         nro_arancel: dto.nro_arancel,
+        descripcion: dto.descripcion,
       },
     });
 
@@ -236,18 +238,6 @@ export class ArancelDetalleService {
             nombre: busqueda,
           },
         },
-        {
-          ...filtroBase,
-          unidad_ejecutora: {
-            nombre: busqueda,
-          },
-        },
-        {
-          ...filtroBase,
-          unidad_ejecutora: {
-            codigo: busqueda,
-          },
-        },
       );
     } else {
       where.push(filtroBase);
@@ -259,7 +249,6 @@ export class ArancelDetalleService {
           where,
           relations: {
             arancel_general: true,
-            unidad_ejecutora: true,
             padres: {
               padre: true,
             },
@@ -313,8 +302,6 @@ export class ArancelDetalleService {
       },
       relations: {
         arancel_general: true,
-        unidad_ejecutora: true,
-
         padres: {
           padre: true,
         },
@@ -368,9 +355,6 @@ export class ArancelDetalleService {
     const arancelGeneralId =
       dto.arancel_general_id ?? detalle.arancel_general_id;
 
-    const unidadEjecutoraId =
-      dto.unidad_ejecutora_id ?? detalle.unidad_ejecutora_id;
-
     const nroArancel = dto.nro_arancel ?? detalle.nro_arancel;
 
     // Validar duplicados.
@@ -379,9 +363,7 @@ export class ArancelDetalleService {
       .where('detalle.arancel_general_id = :arancelGeneralId', {
         arancelGeneralId,
       })
-      .andWhere('detalle.unidad_ejecutora_id = :unidadEjecutoraId', {
-        unidadEjecutoraId,
-      })
+
       .andWhere('detalle.nro_arancel = :nroArancel', {
         nroArancel,
       })
@@ -469,9 +451,7 @@ export class ArancelDetalleService {
         .where('detalle.arancel_general_id = :arancelGeneralId', {
           arancelGeneralId: detalle.arancel_general_id,
         })
-        .andWhere('detalle.unidad_ejecutora_id = :unidadEjecutoraId', {
-          unidadEjecutoraId: detalle.unidad_ejecutora_id,
-        })
+
         .andWhere('detalle.nro_arancel = :nroArancel', {
           nroArancel: detalle.nro_arancel,
         })
@@ -542,8 +522,6 @@ export class ArancelDetalleService {
       },
       relations: {
         arancel_general: true,
-        unidad_ejecutora: true,
-
         padres: {
           padre: {
             tarifas: true,

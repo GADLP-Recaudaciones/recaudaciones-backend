@@ -9,8 +9,6 @@ export interface ArancelDetalleResponse {
   id: string;
   arancel_general_id: string;
   arancel_general: string;
-  unidad_ejecutora_id: string;
-  unidad_ejecutora: string;
 
   nro_arancel: string;
   grupo: string;

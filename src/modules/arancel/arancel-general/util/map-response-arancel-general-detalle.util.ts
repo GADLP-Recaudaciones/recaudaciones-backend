@@ -6,10 +6,25 @@ export function mapearArancelCompleto(
 ): ArancelGeneralCompletoResponse {
   return {
     id: arancel.id,
+    unidad_ejecutora_id: arancel.unidad_ejecutora_id,
+
+    unidad_ejecutora: {
+      nombre: arancel.unidad_ejecutora.nombre,
+      codigo: arancel.unidad_ejecutora.codigo,
+
+      tipo_arancel: {
+        codigo: arancel.unidad_ejecutora.tipo_arancel.codigo,
+        nombre: arancel.unidad_ejecutora.tipo_arancel.nombre,
+        tipo: arancel.unidad_ejecutora.tipo_arancel.tipo,
+        grupo: arancel.unidad_ejecutora.tipo_arancel.grupo,
+      },
+    },
+
     nombre: arancel.nombre,
     codigo: arancel.codigo,
     descripcion: arancel.descripcion,
     estado: arancel.estado,
+
     detalles: (arancel.detalles ?? []).map((detalle) => ({
       id: detalle.id,
       arancel_general_id: detalle.arancel_general_id,
@@ -19,18 +34,6 @@ export function mapearArancelCompleto(
       monto_variable: detalle.monto_variable,
       monto: detalle.monto_variable ? detalle.monto : null,
       estado: detalle.estado,
-
-      unidad_ejecutora: {
-        nombre: detalle.unidad_ejecutora.nombre,
-        codigo: detalle.unidad_ejecutora.codigo,
-
-        tipo_arancel: {
-          codigo: detalle.unidad_ejecutora.tipo_arancel.codigo,
-          nombre: detalle.unidad_ejecutora.tipo_arancel.nombre,
-          tipo: detalle.unidad_ejecutora.tipo_arancel.tipo,
-          grupo: detalle.unidad_ejecutora.tipo_arancel.grupo,
-        },
-      },
 
       tarifas: detalle.monto_variable
         ? []

@@ -8,17 +8,6 @@ export interface ArancelGeneralDetalleResponse {
   monto: string | null;
   estado: string;
 
-  unidad_ejecutora: {
-    nombre: string;
-    codigo: string;
-    tipo_arancel: {
-      codigo: string;
-      nombre: string;
-      tipo: string;
-      grupo: string;
-    };
-  };
-
   tarifas: {
     id: string;
     vigente_desde: string;
@@ -35,6 +24,19 @@ export interface ArancelGeneralDetalleResponse {
 
 export interface ArancelGeneralCompletoResponse {
   id: string;
+  unidad_ejecutora_id: string;
+
+  unidad_ejecutora: {
+    nombre: string;
+    codigo: string;
+    tipo_arancel: {
+      codigo: string;
+      nombre: string;
+      tipo: string;
+      grupo: string;
+    };
+  };
+
   nombre: string;
   codigo: string;
   descripcion: string | null;
@@ -65,6 +67,7 @@ export interface ArancelDetalleRelacionResponse {
     monto_variable: boolean;
     monto: string | null;
     estado: string;
+
     tarifas: {
       id: string;
       vigente_desde: string;

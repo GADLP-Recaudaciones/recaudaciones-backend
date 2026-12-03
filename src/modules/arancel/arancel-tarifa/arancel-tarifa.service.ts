@@ -303,12 +303,6 @@ export class ArancelTarifaService {
             arancel_general: { nombre: ILike(`%${search}%`) },
           },
         },
-        {
-          ...condiciones,
-          arancel_detalle: {
-            unidad_ejecutora: { nombre: ILike(`%${search}%`) },
-          },
-        },
       );
     } else {
       where.push(condiciones);
@@ -322,7 +316,6 @@ export class ArancelTarifaService {
         relations: {
           arancel_detalle: {
             arancel_general: true,
-            unidad_ejecutora: true,
           },
           _user_created_relacion: true,
           _user_update_relacion: true,

@@ -149,8 +149,6 @@ export class TipoTramiteService {
   }
 
   async crear(dto: CreateTipoTramiteDto, userId: string) {
-    console.log('DTO RECIBIDO:', dto);
-    console.log('UNIDAD ID:', dto.unidad_organizacional_id);
     try {
       const unidad = await this.obtenerUnidadOrganizacional(
         dto.unidad_organizacional_id,

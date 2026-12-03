@@ -19,24 +19,14 @@ import {
   OneToMany,
 } from 'typeorm';
 
-import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 import { ArancelGeneral } from '../../arancel-general/entities/arancel-general.entity';
 import { ArancelTarifa } from '../../arancel-tarifa/entities/arancel-tarifa.entity';
 import { ArancelRequisito } from '../../arancel-requisito/entities/arancel-requisito.entity';
 import { ArancelDetalleRelacion } from './arancel-detalle-relacion.entity';
 
-/**
- * Entidad ArancelDetalle.
- * Representa el detalle de un arancel general asociado a una
- * unidad ejecutora, incluyendo su número, descripción y monto variable.
- *
- * Desarrollado por: Missael Apaza - Fecha: 19/11/2026
- */
-
 @Entity({ schema: 'arancel', name: 'arancel_detalle' })
-@Unique('UQ_arancel_detalle_general_unidad_nro', [
+@Unique('UQ_arancel_detalle_general_nro', [
   'arancel_general_id',
-  'unidad_ejecutora_id',
   'nro_arancel',
   'descripcion',
 ])
@@ -70,28 +60,6 @@ export class ArancelDetalle {
   arancel_general!: ArancelGeneral;
 
   /*
-   * Identificador de la unidad ejecutora relacionada.
-   */
-  @Column({
-    type: 'uuid',
-    name: 'unidad_ejecutora_id',
-  })
-  unidad_ejecutora_id!: string;
-
-  /*
-   * Relación con la unidad ejecutora.
-   */
-  @ManyToOne(() => UnidadEjecutora, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({
-    name: 'unidad_ejecutora_id',
-    referencedColumnName: 'id',
-  })
-  unidad_ejecutora!: UnidadEjecutora;
-
-  /*
    * Número de identificación del arancel.
    */
   @Column({
@@ -101,7 +69,7 @@ export class ArancelDetalle {
   })
   nro_arancel!: string;
 
-  /**
+  /*
    * Grupo del detalle del arancel.
    */
   @Column({
@@ -129,6 +97,9 @@ export class ArancelDetalle {
   })
   monto_variable!: boolean;
 
+  /*
+   * Monto del arancel.
+   */
   @Column({
     type: 'numeric',
     name: 'monto',
@@ -178,7 +149,7 @@ export class ArancelDetalle {
   _deleted_at!: Date | null;
 
   /*
-   * id del usuario creador.
+   * ID del usuario creador.
    */
   @Column({
     type: 'varchar',
@@ -200,7 +171,7 @@ export class ArancelDetalle {
   _user_created_relacion!: Usuario;
 
   /*
-   * id del usuario actualizador.
+   * ID del usuario actualizador.
    */
   @Column({
     type: 'varchar',
@@ -223,7 +194,7 @@ export class ArancelDetalle {
   _user_update_relacion!: Usuario | null;
 
   /*
-   * id del usuario que realizó la baja lógica.
+   * ID del usuario que realizó la baja lógica.
    */
   @Column({
     type: 'varchar',
@@ -245,9 +216,15 @@ export class ArancelDetalle {
   })
   _user_delete_relacion!: Usuario | null;
 
+  /*
+   * Tarifas asociadas.
+   */
   @OneToMany(() => ArancelTarifa, (tarifa) => tarifa.arancel_detalle)
   tarifas!: ArancelTarifa[];
 
+  /*
+   * Requisitos asociados.
+   */
   @OneToMany(
     () => ArancelRequisito,
     (arancelRequisito) => arancelRequisito.arancel_detalle,

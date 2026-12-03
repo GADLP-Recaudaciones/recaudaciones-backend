@@ -20,6 +20,7 @@ import {
   Unique,
 } from 'typeorm';
 import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
+import { UnidadEjecutora } from '../../unidad-ejecutora/entities/unidad-ejecutora.entity';
 
 /**
  * Entidad ArancelGeneral.
@@ -41,6 +42,28 @@ export class ArancelGeneral {
    */
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  /*
+   * Identificador de la unidad ejecutora relacionada.
+   */
+  @Column({
+    type: 'uuid',
+    name: 'organizacion_id',
+  })
+  unidad_ejecutora_id!: string;
+
+  /*
+   * Relación con la unidad ejecutora.
+   */
+  @ManyToOne(() => UnidadEjecutora, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'organizacion_id',
+    referencedColumnName: 'id',
+  })
+  unidad_ejecutora!: UnidadEjecutora;
 
   /*
    * Nombre del arancel general.

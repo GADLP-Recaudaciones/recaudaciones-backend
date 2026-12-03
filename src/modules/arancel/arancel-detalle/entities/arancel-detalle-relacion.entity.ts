@@ -20,7 +20,7 @@ export class ArancelDetalleRelacion {
   id!: string;
 
   // Arancel padre
-  @Column({ type: 'uuid', name: 'padre_id' })
+  @Column({ type: 'uuid', name: 'arancel_detalle_padre_id' })
   padre_id!: string;
 
   @ManyToOne(() => ArancelDetalle, (detalle) => detalle.hijos, {
@@ -28,13 +28,13 @@ export class ArancelDetalleRelacion {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'padre_id',
+    name: 'arancel_detalle_padre_id',
     referencedColumnName: 'id',
   })
   padre!: ArancelDetalle;
 
   // Arancel hijo
-  @Column({ type: 'uuid', name: 'hijo_id' })
+  @Column({ type: 'uuid', name: 'arancel_detalle_hijo_id' })
   hijo_id!: string;
 
   @ManyToOne(() => ArancelDetalle, (detalle) => detalle.padres, {
@@ -42,7 +42,7 @@ export class ArancelDetalleRelacion {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'hijo_id',
+    name: 'arancel_detalle_hijo_id',
     referencedColumnName: 'id',
   })
   hijo!: ArancelDetalle;
