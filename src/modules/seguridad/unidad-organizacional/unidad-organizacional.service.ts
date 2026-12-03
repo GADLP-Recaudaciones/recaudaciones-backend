@@ -13,6 +13,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsWhere,
   ILike,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -653,6 +654,41 @@ export class UnidadOrganizacionalService {
       order: { nombre: 'ASC' },
     });
 
-    return unidades.map(mapearRespuesta);
+        return unidades.map(mapearRespuesta);
+  }
+
+  /**
+   * Valida un conjunto de unidades organizacionales.
+   *
+   * - Verifica que todas existan y estén ACTIVAS.
+   * - Devuelve las entidades en el mismo orden en que llegaron los IDs
+   *   (necesario para que el primer elemento sea la unidad principal).
+   */
+  async validarUnidadesActivas(
+    ids: string[],
+  ): Promise<UnidadOrganizacional[]> {
+    if (ids.length === 0) {
+      throw new BadRequestException(
+        'Debe seleccionar al menos una unidad organizacional.',
+      );
+    }
+
+    const unidades = await this.unidadRepository.find({
+      where: {
+        id: In(ids),
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (unidades.length !== ids.length) {
+      throw new NotFoundException(
+        'Una o varias unidades organizacionales no existen o no están activas.',
+      );
+    }
+
+    // Respetar el orden recibido para que el primer id sea la principal.
+    const mapa = new Map(unidades.map((u) => [u.id, u]));
+    return ids.map((id) => mapa.get(id)!).filter(Boolean);
   }
 }

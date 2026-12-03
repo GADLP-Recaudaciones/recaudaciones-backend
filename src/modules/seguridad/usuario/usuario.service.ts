@@ -19,9 +19,11 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
 
 import { Usuario } from './entities/usuario.entity';
+import { UsuarioUnidadOrganizacional } from '../usuario-unidad-organizacional/entities/usuario-unidad-organizacional.entity';
+import { UnidadOrganizacional } from '../unidad-organizacional/entities/unidad-organizacional.entity';
 
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
@@ -42,16 +44,18 @@ import { UnidadOrganizacionalService } from '../unidad-organizacional/unidad-org
 export class UsuarioService {
   private readonly logger = new Logger(UsuarioService.name);
 
-  constructor(
+    constructor(
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
+    @InjectRepository(UsuarioUnidadOrganizacional)
+    private readonly usuarioUnidadRepository: Repository<UsuarioUnidadOrganizacional>,
     private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
   ) {}
 
   /**
    * Registra un nuevo usuario.
    */
-  async crear(
+    async crear(
     dto: CreateUsuarioDto,
     idUsuario: string,
   ): Promise<UsuarioMessageResponse> {
@@ -64,18 +68,68 @@ export class UsuarioService {
         'El nombre de usuario o correo electrónico ya se encuentra registrado',
       );
     }
-    const unidad = await this.unidadOrganizacionalService.validarUnidadActiva(
-      dto.unidad_organizacional_id,
+
+    // Resolver la lista de unidades organizacionales.
+    // - Se acepta `unidad_organizacional_ids` (N:N, contrato nuevo).
+    // - Si solo llega `unidad_organizacional_id`, se trata como lista de uno
+    //   para conservar compatibilidad con consumidores anteriores.
+    const idsSolicitados =
+      dto.unidad_organizacional_ids && dto.unidad_organizacional_ids.length > 0
+        ? dto.unidad_organizacional_ids
+        : dto.unidad_organizacional_id
+          ? [dto.unidad_organizacional_id]
+          : [];
+
+    if (idsSolicitados.length === 0) {
+      throw new BadRequestException(
+        'Debe seleccionar al menos una unidad organizacional.',
+      );
+    }
+
+    // Validar que todas existan y estén activas.
+    const unidades = await this.unidadOrganizacionalService.validarUnidadesActivas(
+      idsSolicitados,
     );
 
+    // La primera es la principal; las demás se guardan en la tabla puente.
+    const unidadPrincipal = unidades[0];
+    const unidadesAdicionales = unidades.slice(1);
+
+    // Excluir del DTO los campos que no son columnas de la entidad.
+    const {
+      unidad_organizacional_id: _unidadIdIgnorada,
+      unidad_organizacional_ids: _unidadIdsIgnorados,
+      ...datosUsuario
+    } = dto;
+
     const usuario = this.usuarioRepository.create({
-      ...dto,
-      unidad_organizacional: unidad,
+      ...datosUsuario,
+      unidad_organizacional_id: unidadPrincipal.id,
+      unidad_organizacional: unidadPrincipal,
       usuario_creador: { id: idUsuario },
     });
 
     try {
-      await this.usuarioRepository.save(usuario);
+      await this.usuarioRepository.manager.transaction(async (manager) => {
+        const usuarioRepo = manager.getRepository(Usuario);
+        const puenteRepo = manager.getRepository(UsuarioUnidadOrganizacional);
+
+        const guardado = await usuarioRepo.save(usuario);
+
+        if (unidadesAdicionales.length > 0) {
+          const asignaciones = unidadesAdicionales.map((unidad) =>
+            puenteRepo.create({
+              usuario_id: guardado.id,
+              unidad_organizacional_id: unidad.id,
+              estado: 'ACTIVO',
+              usuario: { id: guardado.id },
+              unidad_organizacional: { id: unidad.id },
+              usuario_creador: { id: idUsuario },
+            }),
+          );
+          await puenteRepo.save(asignaciones);
+        }
+      });
 
       return {
         message: 'Usuario registrado correctamente',
@@ -163,7 +217,7 @@ export class UsuarioService {
     }
 
     // Consulta
-    const [registros, total] = await this.usuarioRepository.findAndCount({
+      const [registros, total] = await this.usuarioRepository.findAndCount({
       where,
       relations: {
         usuario_creador: true,
@@ -302,12 +356,68 @@ export class UsuarioService {
       }
     }
 
-    Object.assign(usuario, dto);
+    // Resolver la lista de unidades organizacionales, si vino en el DTO.
+    // Acepta tanto el contrato nuevo (`unidad_organizacional_ids`) como el
+    // anterior (`unidad_organizacional_id`), para no romper consumidores.
+    const idsSolicitados =
+      dto.unidad_organizacional_ids && dto.unidad_organizacional_ids.length > 0
+        ? dto.unidad_organizacional_ids
+        : dto.unidad_organizacional_id
+          ? [dto.unidad_organizacional_id]
+          : undefined;
+
+    let unidadPrincipal: UnidadOrganizacional | null = null;
+    let unidadesAdicionales: UnidadOrganizacional[] = [];
+
+    if (idsSolicitados) {
+      if (idsSolicitados.length === 0) {
+        throw new BadRequestException(
+          'Debe seleccionar al menos una unidad organizacional.',
+        );
+      }
+
+      const unidades =
+        await this.unidadOrganizacionalService.validarUnidadesActivas(
+          idsSolicitados,
+        );
+
+      unidadPrincipal = unidades[0];
+      unidadesAdicionales = unidades.slice(1);
+    }
+
+    // Excluir del `assign` los campos que no son columnas directas.
+    const {
+      unidad_organizacional_id: _unidadIdIgnorada,
+      unidad_organizacional_ids: _unidadIdsIgnorados,
+      ...datosUsuario
+    } = dto;
+
+    Object.assign(usuario, datosUsuario);
+
+    if (unidadPrincipal) {
+      usuario.unidad_organizacional_id = unidadPrincipal.id;
+      usuario.unidad_organizacional = unidadPrincipal;
+    }
 
     usuario._user_update = idUsuario;
 
     try {
-      await this.usuarioRepository.save(usuario);
+      await this.usuarioRepository.manager.transaction(async (manager) => {
+        const usuarioRepo = manager.getRepository(Usuario);
+        const puenteRepo = manager.getRepository(UsuarioUnidadOrganizacional);
+
+        await usuarioRepo.save(usuario);
+
+        // Sincronizar unidades adicionales solo si vino la lista.
+        if (unidadPrincipal) {
+          await this.sincronizarUnidadesAdicionales(
+            puenteRepo,
+            usuario.id,
+            unidadesAdicionales.map((u) => u.id),
+            idUsuario,
+          );
+        }
+      });
 
       return {
         message: 'Usuario actualizado correctamente',
@@ -327,6 +437,66 @@ export class UsuarioService {
       throw new InternalServerErrorException(
         'No se pudo actualizar el usuario',
       );
+    }
+  }
+
+  /**
+   * Sincroniza las unidades organizacionales ADICIONALES de un usuario.
+   *
+   * - Reactiva asignaciones existentes que vuelven a estar en la lista.
+   * - Desactiva (baja lógica) las asignaciones activas que ya no están.
+   * - Inserta las nuevas.
+   *
+   * No toca la unidad principal (`usuario.unidad_organizacional_id`).
+   */
+  private async sincronizarUnidadesAdicionales(
+    puenteRepo: Repository<UsuarioUnidadOrganizacional>,
+    usuarioId: string,
+    idsDeseados: string[],
+    idUsuario: string,
+  ): Promise<void> {
+    const existentes = await puenteRepo.find({
+      where: { usuario_id: usuarioId },
+    });
+
+    const deseados = new Set(idsDeseados);
+    const fechaActual = new Date();
+
+    for (const asignacion of existentes) {
+      const debeEstar = deseados.has(asignacion.unidad_organizacional_id);
+      const estaActiva = asignacion.estado === 'ACTIVO' && !asignacion.deletedAt;
+
+      if (debeEstar && !estaActiva) {
+        // Reactivar.
+        asignacion.estado = 'ACTIVO';
+        asignacion.deletedAt = null;
+        asignacion._user_delete = null;
+        asignacion._user_update = idUsuario;
+        await puenteRepo.save(asignacion);
+      } else if (!debeEstar && estaActiva) {
+        // Desactivar.
+        asignacion.estado = 'INACTIVO';
+        asignacion.deletedAt = fechaActual;
+        asignacion._user_delete = idUsuario;
+        asignacion._user_update = null;
+        await puenteRepo.save(asignacion);
+      }
+      deseados.delete(asignacion.unidad_organizacional_id);
+    }
+
+    // Las que quedan en `deseados` son nuevas.
+    if (deseados.size > 0) {
+      const nuevas = [...deseados].map((unidadId) =>
+        puenteRepo.create({
+          usuario_id: usuarioId,
+          unidad_organizacional_id: unidadId,
+          estado: 'ACTIVO',
+          usuario: { id: usuarioId },
+          unidad_organizacional: { id: unidadId },
+          usuario_creador: { id: idUsuario },
+        }),
+      );
+      await puenteRepo.save(nuevas);
     }
   }
 
