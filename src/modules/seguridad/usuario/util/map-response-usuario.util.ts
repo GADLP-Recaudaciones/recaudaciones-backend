@@ -35,14 +35,9 @@ export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
     estado: usuario.estado,
     ultimo_acceso: usuario.ultimoAcceso,
 
-    // Unidad organizacional
-    unidad_organizacional: usuario.unidad_organizacional
-      ? {
-          id: usuario.unidad_organizacional.id,
-          codigo: usuario.unidad_organizacional.codigo,
-          nombre: usuario.unidad_organizacional.nombre,
-        }
-      : null,
+        // La relación usuario <-> unidad organizacional es N:N.
+    // Se resuelve vía el endpoint /usuario-unidad-organizacional.
+    unidades_organizacionales: [],
 
     // Responsables de auditoría
     responsable_creacion: usuario.usuario_creador?.username ?? null,

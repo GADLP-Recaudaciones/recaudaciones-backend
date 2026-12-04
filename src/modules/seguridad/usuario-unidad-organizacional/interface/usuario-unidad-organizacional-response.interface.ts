@@ -21,13 +21,11 @@ export interface UsuarioUnidadOrganizacionalMessageResponse {
 /**
  * Respuesta con las unidades organizacionales del usuario.
  *
- * `principal` es la unidad que vive en usuario.unidad_organizacional_id
- * y `adicionales` las que viven en la tabla puente.
+ * La relación es N:N pura: todas las unidades viven en la tabla puente.
  */
 export interface UsuarioUnidadesResponse {
   usuario_id: string;
-  principal: UnidadResumen | null;
-  adicionales: UnidadResumen[];
+  unidades: UnidadResumen[];
 }
 
 export interface UnidadUsuarioResponse {
