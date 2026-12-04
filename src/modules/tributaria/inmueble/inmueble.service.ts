@@ -51,6 +51,8 @@ export class InmuebleService {
     const entidad = this.inmuebleRepository.create({
       ...dto,
       numero_inmueble: numero,
+      latitud: dto.latitud == null ? dto.latitud : String(dto.latitud),
+      longitud: dto.longitud == null ? dto.longitud : String(dto.longitud),
       estado: 'ACTIVO',
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
@@ -208,7 +210,15 @@ export class InmuebleService {
       dto.numero_inmueble = dto.numero_inmueble.trim().toUpperCase();
     }
 
-    Object.assign(entidad, dto);
+    Object.assign(entidad, {
+      ...dto,
+      ...(dto.latitud !== undefined
+        ? { latitud: dto.latitud === null ? null : String(dto.latitud) }
+        : {}),
+      ...(dto.longitud !== undefined
+        ? { longitud: dto.longitud === null ? null : String(dto.longitud) }
+        : {}),
+    });
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
 

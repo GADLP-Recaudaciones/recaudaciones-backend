@@ -23,13 +23,16 @@ import { CreateCalculoTributarioDto } from './dto/create-calculo-tributario.dto'
 import { UpdateCalculoTributarioDto } from './dto/update-calculo-tributario.dto';
 import { QueryCalculoTributarioDto } from './dto/query-calculo-tributario.dto';
 import {
+  CalculoTributarioPreviewResponse,
   CalculoTributarioCreateResponse,
   CalculoTributarioMessageResponse,
   CalculoTributarioResponse,
+  SimulacionCalculoTributarioResponse,
 } from './interface/calculo-tributario-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
+import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
 
 @ApiTags('Tributaria / Cálculo Tributario')
 @ApiBearerAuth('JWT')
@@ -39,6 +42,23 @@ export class CalculoTributarioController {
   constructor(
     private readonly calculoTributarioService: CalculoTributarioService,
   ) {}
+
+  @Post('previsualizar')
+  @ApiOperation({ summary: 'Previsualizar una liquidación tributaria sin guardarla' })
+  @ApiResponse({ status: 201, description: 'Vista previa calculada sin modificar registros.' })
+  @ApiResponse({ status: 400, description: 'Faltan datos o UFV para calcular.' })
+  async previsualizar(
+    @Body() dto: CalcularCalculoTributarioDto,
+  ): Promise<CalculoTributarioPreviewResponse> {
+    return this.calculoTributarioService.previsualizar(dto);
+  }
+
+  @Get('simular')
+  @ApiOperation({ summary: 'Simular el impuesto sin registrar transmisión ni liquidación' })
+  @ApiResponse({ status: 200, description: 'Simulación calculada sin modificar registros.' })
+  async simular(@Query() dto: SimularCalculoTributarioDto): Promise<SimulacionCalculoTributarioResponse> {
+    return this.calculoTributarioService.simular(dto);
+  }
 
   @Post('calcular')
   @ApiOperation({ summary: 'Calcular y guardar la liquidación tributaria' })

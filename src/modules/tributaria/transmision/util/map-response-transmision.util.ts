@@ -63,6 +63,8 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
           codigo_catastral: entidad.inmueble.codigo_catastral,
           folio_real: entidad.inmueble.folio_real,
           direccion: entidad.inmueble.direccion,
+          latitud: entidad.inmueble.latitud,
+          longitud: entidad.inmueble.longitud,
           superficie_transferida: entidad.inmueble.superficie_transferida,
           localidad: entidad.inmueble.localidad,
           zona: entidad.inmueble.zona,
