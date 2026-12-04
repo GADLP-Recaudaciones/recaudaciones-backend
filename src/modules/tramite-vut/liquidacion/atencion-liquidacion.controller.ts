@@ -7,6 +7,7 @@ import {
   Post,
   Res,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
@@ -21,20 +22,34 @@ import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencio
 @Controller('ingresos-tramite/:ingresoId/liquidacion')
 export class AtencionLiquidacionController {
   constructor(private readonly service: AtencionLiquidacionService) {}
-
-  @Get('conceptos')
+  @Post()
   @ApiOperation({
-    summary:
-      'Listar aranceles con tarifa vigente para agregar a la liquidación.',
+    summary: 'Generar la liquidación del ingreso con la tarifa vigente.',
   })
-  listarConceptos() {
-    return this.service.listarConceptosVigentes();
+  generar(
+    @Param('ingresoId', ParseUUIDPipe) ingresoId: string,
+    @Body() dto: GenerarLiquidacionAtencionDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.service.generar(ingresoId, dto, userId);
   }
 
   @Get()
   @ApiOperation({ summary: 'Consultar la liquidación del ingreso VUT.' })
   obtener(@Param('ingresoId', ParseUUIDPipe) ingresoId: string) {
     return this.service.obtenerPorIngreso(ingresoId);
+  }
+
+  @Get('conceptos')
+  @ApiOperation({
+    summary:
+      'Listar aranceles con tarifa vigente para agregar a la liquidación.',
+  })
+  listarConceptos(
+    @Param('ingresoId') ingresoId: string,
+    @Query('grupo') grupo?: string,
+  ) {
+    return this.service.listarConceptosVigentes(ingresoId, grupo);
   }
 
   @Get('impresion')
@@ -51,17 +66,5 @@ export class AtencionLiquidacionController {
         `inline; filename="liquidacion-${documento.numero}.html"`,
       )
       .send(documento.html);
-  }
-
-  @Post()
-  @ApiOperation({
-    summary: 'Generar la liquidación del ingreso con la tarifa vigente.',
-  })
-  generar(
-    @Param('ingresoId', ParseUUIDPipe) ingresoId: string,
-    @Body() dto: GenerarLiquidacionAtencionDto,
-    @IdUsuarioAutenticado() userId: string,
-  ) {
-    return this.service.generar(ingresoId, dto, userId);
   }
 }

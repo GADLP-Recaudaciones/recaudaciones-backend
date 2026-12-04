@@ -16,6 +16,7 @@ import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencion.dto';
 import { ArancelCalculoService } from 'src/modules/arancel/arancel-calculo/arancel-calculo.service';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -38,42 +39,94 @@ export class AtencionLiquidacionService {
     private readonly tramitePersonaRepository: Repository<TramitePersona>,
     private readonly dataSource: DataSource,
     private readonly arancelCalculoService: ArancelCalculoService,
+    @InjectRepository(ArancelDetalleRelacion)
+    private readonly arancelDetalleRelacionRepository: Repository<ArancelDetalleRelacion>,
   ) {}
 
-  async listarConceptosVigentes() {
+  async listarConceptosVigentes(ingresoId: string, grupo?: string) {
     const hoy = this.fechaLocal();
-    const detalles = await this.arancelDetalleRepository
-      .createQueryBuilder('detalle')
+
+    // 1. Obtener el ingreso y su arancel detalle asociado
+    const ingreso = await this.ingresoRepository.findOne({
+      where: {
+        id: ingresoId,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: {
+        arancel_detalle: true,
+      },
+    });
+
+    if (!ingreso) {
+      throw new NotFoundException('No se encontró el ingreso del trámite.');
+    }
+
+    if (!ingreso.arancel_detalle) {
+      throw new NotFoundException(
+        'El ingreso no tiene un arancel detalle asociado.',
+      );
+    }
+
+    const arancelDetalleId = ingreso.arancel_detalle.id;
+
+    // 2. Buscar los hijos tipo VALORES con tarifa vigente
+    const query = this.arancelDetalleRelacionRepository
+      .createQueryBuilder('relacion')
+      .innerJoinAndSelect('relacion.hijo', 'hijo')
       .innerJoinAndSelect(
-        'detalle.tarifas',
+        'hijo.tarifas',
         'tarifa',
         `tarifa.estado = 'ACTIVO'
-          AND tarifa._deleted_at IS NULL
-          AND tarifa.vigente_desde <= :hoy
-          AND (tarifa.vigente_hasta IS NULL OR tarifa.vigente_hasta >= :hoy)`,
+       AND tarifa._deleted_at IS NULL
+       AND tarifa.vigente_desde <= :hoy
+       AND (
+         tarifa.vigente_hasta IS NULL
+         OR tarifa.vigente_hasta >= :hoy
+       )`,
         { hoy },
       )
-      .leftJoinAndSelect('detalle.arancel_general', 'general')
-      .where('detalle.estado = :estado', { estado: 'ACTIVO' })
-      .andWhere('detalle._deleted_at IS NULL')
-      .orderBy('detalle.nro_arancel', 'ASC')
-      .getMany();
+      .leftJoinAndSelect('hijo.arancel_general', 'general')
+      .where('relacion.padre_id = :arancelDetalleId', {
+        arancelDetalleId,
+      })
+      .andWhere("relacion.tipo_relacion = 'VALORES'")
+      .andWhere("relacion.estado = 'ACTIVO'")
+      .andWhere('relacion._deleted_at IS NULL')
+      .andWhere("hijo.estado = 'ACTIVO'")
+      .andWhere('hijo._deleted_at IS NULL');
 
-    return detalles.map((detalle) => {
-      if (detalle.tarifas.length !== 1) {
-        throw new ConflictException(
-          `El arancel ${detalle.nro_arancel} tiene más de una tarifa vigente.`,
-        );
-      }
-      return {
-        arancel_detalle_id: detalle.id,
-        nro_arancel: detalle.nro_arancel,
-        descripcion: detalle.descripcion,
-        arancel_general: detalle.arancel_general?.descripcion ?? '',
-        monto_variable: detalle.monto_variable,
-        monto: detalle.tarifas[0].monto,
-      };
-    });
+    if (grupo) {
+      query.andWhere('hijo.grupo = :grupo', {
+        grupo: grupo.toUpperCase(),
+      });
+    }
+
+    const relaciones = await query.orderBy('hijo.nro_arancel', 'ASC').getMany();
+
+    // 3. Construir respuesta
+    return {
+      detalles: relaciones.map((relacion) => {
+        const hijo = relacion.hijo;
+        const tarifa = hijo.tarifas[0];
+
+        return {
+          arancel_detalle_id: hijo.id,
+          nro_arancel: hijo.nro_arancel,
+          descripcion: hijo.descripcion,
+          arancel_general: hijo.arancel_general?.descripcion ?? '',
+          monto_variable: hijo.monto_variable,
+          monto: tarifa.monto,
+          tarifa: {
+            id: tarifa.id,
+            vigente_desde: tarifa.vigente_desde,
+            vigente_hasta: tarifa.vigente_hasta,
+            monto: tarifa.monto,
+            estado: tarifa.estado,
+          },
+        };
+      }),
+    };
   }
 
   async obtenerPorIngreso(ingresoId: string) {
@@ -160,10 +213,14 @@ export class AtencionLiquidacionService {
             const persona = registro.persona_natural;
             const juridica = registro.persona_juridica;
             const nombre = persona
-              ? [persona.nombres, persona.apellido_paterno, persona.apellido_materno]
+              ? [
+                  persona.nombres,
+                  persona.apellido_paterno,
+                  persona.apellido_materno,
+                ]
                   .filter(Boolean)
                   .join(' ')
-              : juridica?.razon_social ?? '—';
+              : (juridica?.razon_social ?? '—');
             const documento = persona
               ? `${persona.tipo_documento} ${persona.numero_documento}${persona.complemento ? `-${persona.complemento}` : ''}${persona.expedido ? ` ${persona.expedido}` : ''}`
               : juridica?.nit
@@ -308,10 +365,7 @@ export class AtencionLiquidacionService {
         const montoBase = concepto.monto_base ?? 0;
         let montoUnitario: number;
         if (permiteCalculo) {
-          if (
-            !Number.isFinite(montoBase) ||
-            montoBase < 0
-          ) {
+          if (!Number.isFinite(montoBase) || montoBase < 0) {
             throw new BadRequestException(
               `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
             );
@@ -373,6 +427,7 @@ export class AtencionLiquidacionService {
           montoBase,
           precioCentavos,
           subtotalCentavos,
+          codigoCertificado: concepto.codigo_certificado?.trim() || null,
         };
       }),
     );
@@ -428,19 +483,24 @@ export class AtencionLiquidacionService {
           conceptosPreparados.map((concepto) => concepto.arancel.id),
         );
         const detallesActualizados = conceptosPreparados.map((concepto) => {
-          const detalle = existentes.find(
-            (item) => item.arancel_detalle_id === concepto.arancel.id,
-          ) ?? detalleRepo.create({
-            liquidacion_id: yaGenerada.id,
-            arancel_detalle_id: concepto.arancel.id,
-            created_at: ahora,
-            user_created: userId,
-          });
+          const detalle =
+            existentes.find(
+              (item) => item.arancel_detalle_id === concepto.arancel.id,
+            ) ??
+            detalleRepo.create({
+              liquidacion_id: yaGenerada.id,
+              arancel_detalle_id: concepto.arancel.id,
+              created_at: ahora,
+              user_created: userId,
+            });
           detalle.arancel_detalle = concepto.arancel;
           detalle.cantidad = concepto.cantidad;
-          detalle.monto_base = (Math.round(concepto.montoBase * 100) / 100).toFixed(2);
+          detalle.monto_base = (
+            Math.round(concepto.montoBase * 100) / 100
+          ).toFixed(2);
           detalle.precio_unitario = (concepto.precioCentavos / 100).toFixed(2);
           detalle.sub_total = (concepto.subtotalCentavos / 100).toFixed(2);
+          detalle.codigo_certificado = concepto.codigoCertificado;
           detalle.estado = 'ACTIVO';
           detalle.deleted_at = null;
           detalle.user_delete = null;
@@ -524,7 +584,7 @@ export class AtencionLiquidacionService {
             monto_base: (Math.round(concepto.montoBase * 100) / 100).toFixed(2),
             precio_unitario: (concepto.precioCentavos / 100).toFixed(2),
             sub_total: (concepto.subtotalCentavos / 100).toFixed(2),
-            codigo_certificado: null,
+            codigo_certificado: concepto.codigoCertificado,
             codigo_resolucion: null,
             rango_vendidos: null,
             observacion: null,
@@ -578,6 +638,7 @@ export class AtencionLiquidacionService {
         monto_base: detalle.monto_base,
         precio_unitario: detalle.precio_unitario,
         sub_total: detalle.sub_total,
+        codigo_certificado: detalle.codigo_certificado ?? null,
       })),
     };
   }

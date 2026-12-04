@@ -11,6 +11,7 @@ import { AtencionLiquidacionService } from './atencion-liquidacion.service';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { ArancelCalculoModule } from 'src/modules/arancel/arancel-calculo/arancel-calculo.module';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { ArancelCalculoModule } from 'src/modules/arancel/arancel-calculo/arance
       RequisitoEntregado,
       Tramite,
       TramitePersona,
+      ArancelDetalleRelacion,
     ]),
   ],
   controllers: [AtencionLiquidacionController],
