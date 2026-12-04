@@ -43,21 +43,44 @@ export class TipoTramite {
   @Column({ type: 'varchar', length: 20, default: 'ACTIVO' })
   estado!: string;
 
-  @Column({ type: 'timestamptz', name: '_created_at', default: () => 'now()' })
-  created_at!: Date;
+  @Column({
+    type: 'timestamptz',
+    name: '_created_at',
+    default: () => 'now()',
+  })
+  _created_at!: Date;
 
-  @Column({ type: 'timestamptz', name: '_updated_at', nullable: true })
-  updated_at!: Date | null;
+  @Column({
+    type: 'timestamptz',
+    name: '_updated_at',
+    nullable: true,
+  })
+  _updated_at!: Date | null;
 
-  @Column({ type: 'timestamptz', name: '_deleted_at', nullable: true })
-  deleted_at!: Date | null;
+  @Column({
+    type: 'timestamptz',
+    name: '_deleted_at',
+    nullable: true,
+  })
+  _deleted_at!: Date | null;
 
-  @Column({ type: 'uuid', name: '_user_created' })
-  user_created!: string;
+  @Column({
+    type: 'uuid',
+    name: '_user_created',
+  })
+  _user_created!: string;
 
-  @Column({ type: 'uuid', name: '_user_update', nullable: true })
-  user_update!: string | null;
+  @Column({
+    type: 'uuid',
+    name: '_user_update',
+    nullable: true,
+  })
+  _user_update!: string | null;
 
-  @Column({ type: 'uuid', name: '_user_delete', nullable: true })
-  user_delete!: string | null;
+  @Column({
+    type: 'uuid',
+    name: '_user_delete',
+    nullable: true,
+  })
+  _user_delete!: string | null;
 }
