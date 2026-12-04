@@ -6,6 +6,7 @@ import { UsuarioUnidadOrganizacional } from '../usuario-unidad-organizacional/en
 import { UsuarioController } from './usuario.controller';
 import { UsuarioService } from './usuario.service';
 import { UnidadOrganizacionalModule } from '../unidad-organizacional/unidad-organizacional.module';
+import { SucursalModule } from 'src/modules/catalogo/sucursal/sucursal.module';
 
 /**
  * Módulo: Seguridad / Usuario
@@ -22,6 +23,7 @@ import { UnidadOrganizacionalModule } from '../unidad-organizacional/unidad-orga
   imports: [
     TypeOrmModule.forFeature([Usuario, UsuarioUnidadOrganizacional]),
     UnidadOrganizacionalModule,
+    SucursalModule,
   ],
   controllers: [UsuarioController],
   providers: [UsuarioService],

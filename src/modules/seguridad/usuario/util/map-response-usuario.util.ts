@@ -35,7 +35,16 @@ export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
     estado: usuario.estado,
     ultimo_acceso: usuario.ultimoAcceso,
 
-        // La relación usuario <-> unidad organizacional es N:N.
+    // Sucursal y ventanilla del usuario.
+    sucursal: usuario.sucursal
+      ? {
+          id: usuario.sucursal.id,
+          nombre: usuario.sucursal.nombre,
+        }
+      : null,
+    ventanilla: usuario.ventanilla,
+
+    // La relación usuario <-> unidad organizacional es N:N.
     // Se resuelve vía el endpoint /usuario-unidad-organizacional.
     unidades_organizacionales: [],
 

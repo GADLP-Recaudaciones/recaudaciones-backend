@@ -4,7 +4,6 @@ import {
   ArrayUnique,
   IsArray,
   IsEmail,
-  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -67,6 +66,33 @@ export class CreateUsuarioDto {
   @IsString()
   @MaxLength(20)
   celular?: string | null;
+
+  /** Sucursal a la que pertenece el usuario (opcional). */
+  @ApiPropertyOptional({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'Identificador de la sucursal del usuario.',
+  })
+  @IsOptional()
+  @IsUUID('4', {
+    message: 'La sucursal debe tener un identificador UUID válido',
+  })
+  sucursal_id?: string | null;
+
+  /**
+   * Ventanilla asignada al usuario dentro de su sucursal.
+   * Es texto libre corto (por ejemplo "1", "2", "CAJA-01").
+   */
+  @ApiPropertyOptional({
+    example: '1',
+    maxLength: 20,
+    description: 'Ventanilla del usuario.',
+  })
+  @IsOptional()
+  @IsString({ message: 'La ventanilla debe ser un texto' })
+  @MaxLength(20, {
+    message: 'La ventanilla no debe superar los 20 caracteres',
+  })
+  ventanilla?: string | null;
 
   /**
    * Unidades organizacionales del usuario (N:N).
