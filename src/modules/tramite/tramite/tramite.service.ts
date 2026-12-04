@@ -223,9 +223,32 @@ export class TramiteService {
         deleted_at: IsNull(),
         ...(ingresoId ? { id: ingresoId } : {}),
       },
-      relations: { arancel_detalle: { arancel_general: true } },
+      relations: {
+        arancel_detalle: {
+          arancel_general: true,
+          tarifas: true,
+        },
+      },
       order: { created_at: 'DESC' },
     });
+    if (!ingreso || ingreso.deleted_at) {
+      throw new NotFoundException(
+        'No se encontró el ingreso VUT del expediente.',
+      );
+    }
+    const fechaActual = new Date().toISOString().slice(0, 10);
+
+    const tarifaVigente =
+      ingreso.arancel_detalle.tarifas
+        ?.filter(
+          (tarifa) =>
+            tarifa.estado === 'ACTIVO' &&
+            !tarifa._deleted_at &&
+            tarifa.vigente_desde <= fechaActual &&
+            (!tarifa.vigente_hasta || tarifa.vigente_hasta >= fechaActual),
+        )
+        .sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))[0] ??
+      null;
     if (!ingreso || ingreso.deleted_at)
       throw new NotFoundException(
         'No se encontró el ingreso VUT del expediente.',
@@ -246,6 +269,7 @@ export class TramiteService {
         descripcion: ingreso.arancel_detalle.descripcion,
         monto: ingreso.arancel_detalle.monto,
         monto_variable: ingreso.arancel_detalle.monto_variable,
+        tarifa: tarifaVigente,
         arancel_general:
           ingreso.arancel_detalle.arancel_general?.descripcion ?? null,
       },

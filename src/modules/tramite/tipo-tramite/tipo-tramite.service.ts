@@ -134,7 +134,7 @@ export class TipoTramiteService {
         grupo: dto.grupo,
         descripcion: dto.descripcion?.trim() || null,
         estado: 'ACTIVO',
-        user_created: userId,
+        _user_created: userId,
       });
 
       return await this.repository.save(tipo);
@@ -176,8 +176,8 @@ export class TipoTramiteService {
       tipo.unidad_organizacional = unidad;
     }
 
-    tipo.user_update = userId;
-    tipo.updated_at = new Date();
+    tipo._user_update = userId;
+    tipo._updated_at = new Date();
 
     try {
       return await this.repository.save(tipo);
@@ -229,7 +229,7 @@ export class TipoTramiteService {
     return this.repository.find({
       where: {
         unidad_organizacional_id: In(ids),
-        deleted_at: IsNull(),
+        _deleted_at: IsNull(),
       },
       relations: {
         unidad_organizacional: true,
@@ -244,10 +244,10 @@ export class TipoTramiteService {
     const tipo = await this.buscarPorId(id);
 
     tipo.estado = tipo.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    tipo.deleted_at = tipo.estado === 'INACTIVO' ? new Date() : null;
-    tipo.user_update = userId;
-    tipo.user_delete = tipo.estado === 'INACTIVO' ? userId : null;
-    tipo.updated_at = new Date();
+    tipo._deleted_at = tipo.estado === 'INACTIVO' ? new Date() : null;
+    tipo._user_update = userId;
+    tipo._user_delete = tipo.estado === 'INACTIVO' ? userId : null;
+    tipo._updated_at = new Date();
 
     const actualizado = await this.repository.save(tipo);
 
