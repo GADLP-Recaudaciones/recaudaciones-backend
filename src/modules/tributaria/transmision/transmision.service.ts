@@ -280,6 +280,7 @@ export class TransmisionService {
         search,
       tramite_id,
       subtipo_tramite_id,
+      tipo_tramite_id,
       estado_transmision,
       status,
       sortBy,
@@ -333,6 +334,9 @@ export class TransmisionService {
       }
       if (filtros.subtipo_tramite_id) {
         builder.andWhere('transmision.subtipo_tramite_id = :subtipoId', { subtipoId: filtros.subtipo_tramite_id });
+      }
+      if (tipo_tramite_id) {
+        builder.andWhere('tipoTramite.id = :tipoTramiteId', { tipoTramiteId: tipo_tramite_id });
       }
       if (filtros.estado_transmision) {
         builder.andWhere('transmision.estado_transmision = :estadoTransmision', {

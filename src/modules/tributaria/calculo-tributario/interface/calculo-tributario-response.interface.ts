@@ -9,6 +9,10 @@
 export interface CalculoTributarioResponse {
   id: string;
   transmision_id: string;
+  nro_tramite?: string | null;
+  persona_nombre?: string | null;
+  tipo_tramite_nombre?: string | null;
+  subtipo_tramite_nombre?: string | null;
   alicuota_id: string;
   subtipo_tramite_id: string;
   usuario_id: string;
@@ -33,6 +37,52 @@ export interface CalculoTributarioResponse {
   recargos_pendientes?: boolean;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
+}
+
+export interface CalculoTributarioPreviewResponse {
+  transmision_id: string;
+  alicuota_id: string;
+  subtipo_tramite_id: string;
+  version_formula: string;
+  parametros_aplicados: Record<string, unknown>;
+  base_imponible: string;
+  alicuota_aplicada: string;
+  tributo_omitido: string;
+  interes_aplicado: string;
+  intereses: string;
+  multa: string;
+  exencion: string;
+  pago_a_cuenta: string;
+  deuda_tributaria: string;
+  total_pagar: string;
+  dias_mora: number;
+  fecha_limite_pago: string;
+  vigente: boolean;
+  estado: string;
+  puede_pagar: boolean;
+  recargos_pendientes: boolean;
+}
+
+export interface SimulacionCalculoTributarioResponse {
+  tipo_tramite_id: string;
+  alicuota_id: string;
+  version_formula: string;
+  parametros_aplicados: Record<string, unknown>;
+  base_imponible: string;
+  alicuota_aplicada: string;
+  tributo_omitido: string;
+  interes_aplicado: string;
+  intereses: string;
+  multa: string;
+  exencion: string;
+  pago_a_cuenta: string;
+  deuda_tributaria: string;
+  total_pagar: string;
+  dias_mora: number;
+  fecha_limite_pago: string;
+  vigente: boolean;
+  puede_pagar: boolean;
+  recargos_pendientes: boolean;
 }
 
 export interface CalculoTributarioCreateResponse {

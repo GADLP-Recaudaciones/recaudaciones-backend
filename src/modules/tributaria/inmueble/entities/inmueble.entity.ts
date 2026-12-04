@@ -54,6 +54,13 @@ export class Inmueble {
   @Column({ type: 'varchar', length: 250 })
   direccion!: string;
 
+  /** Coordenadas geográficas WGS84 del inmueble. */
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  latitud!: string | null;
+
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  longitud!: string | null;
+
   /** Localidad del inmueble. */
   @Column({ type: 'varchar', length: 150, nullable: true })
   localidad!: string | null;

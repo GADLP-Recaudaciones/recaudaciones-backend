@@ -21,6 +21,11 @@ export class QueryTransmisionDto extends QueryPaginatedDto {
   @IsUUID('4')
   subtipo_tramite_id?: string;
 
+  @ApiPropertyOptional({ description: 'Filtra por UUID del tipo de trámite tributario' })
+  @IsOptional()
+  @IsUUID('4')
+  tipo_tramite_id?: string;
+
   @ApiPropertyOptional({ description: 'Filtra por estado funcional' })
   @IsOptional()
   @IsString()

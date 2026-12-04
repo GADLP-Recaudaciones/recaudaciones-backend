@@ -15,9 +15,11 @@ import { CreateCalculoTributarioDto } from './dto/create-calculo-tributario.dto'
 import { UpdateCalculoTributarioDto } from './dto/update-calculo-tributario.dto';
 import { QueryCalculoTributarioDto } from './dto/query-calculo-tributario.dto';
 import {
+  CalculoTributarioPreviewResponse,
   CalculoTributarioCreateResponse,
   CalculoTributarioMessageResponse,
   CalculoTributarioResponse,
+  SimulacionCalculoTributarioResponse,
 } from './interface/calculo-tributario-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { mapearRespuesta } from './util/map-response-calculo-tributario.util';
@@ -25,6 +27,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
 import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
+import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
 
 function fechaLaPaz(): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
@@ -111,10 +114,9 @@ export class CalculoTributarioService {
    * Calcula la base actualizada con UFV y el tributo según la alícuota
    * vigente. Los recargos de mora quedan expresamente pendientes de regla.
    */
-  async calcular(
+  async previsualizar(
     dto: CalcularCalculoTributarioDto,
-    idUsuario: string,
-  ): Promise<CalculoTributarioResponse> {
+  ): Promise<CalculoTributarioPreviewResponse> {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: dto.transmision_id, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: { subtipo_tramite: true },
@@ -176,17 +178,11 @@ export class CalculoTributarioService {
     const vencido = hoy > fechaLimite;
     const diasMora = vencido ? diferenciaDias(fechaLimite, hoy) : 0;
 
-    // Aun vencido se conserva el cálculo del tributo base para revisión, pero
-    // no queda vigente ni habilita pagos hasta definir y aplicar los recargos.
-    await this.calculoRepository.update(
-      { transmision_id: dto.transmision_id, vigente: true },
-      { vigente: false },
-    );
-    const entidad = this.calculoRepository.create({
+    // La vista previa no modifica la base de datos ni versiona el cálculo.
+    return {
       transmision_id: dto.transmision_id,
       alicuota_id: alicuota.id,
       subtipo_tramite_id: transmision.subtipo_tramite_id,
-      usuario_id: idUsuario,
       version_formula: 'UFV_ALICUOTA_SIN_RECARGOS_V1',
       parametros_aplicados: {
         tipo_transmision: dto.tipo_transmision,
@@ -219,11 +215,119 @@ export class CalculoTributarioService {
       fecha_limite_pago: fechaLimite,
       vigente: !vencido,
       estado: 'ACTIVO',
+      puede_pagar: !vencido,
+      recargos_pendientes: vencido,
+    };
+  }
+
+  async calcular(
+    dto: CalcularCalculoTributarioDto,
+    idUsuario: string,
+  ): Promise<CalculoTributarioResponse> {
+    const vistaPrevia = await this.previsualizar(dto);
+    const { puede_pagar: _puedePagar, recargos_pendientes: _recargosPendientes, ...datosPersistibles } = vistaPrevia;
+
+    // Aun vencido se conserva el cálculo del tributo base para revisión, pero
+    // no queda vigente ni habilita pagos hasta definir y aplicar los recargos.
+    await this.calculoRepository.update(
+      { transmision_id: dto.transmision_id, vigente: true },
+      { vigente: false },
+    );
+    const entidad = this.calculoRepository.create({
+      ...datosPersistibles,
+      usuario_id: idUsuario,
       _user_created: idUsuario,
       usuario_creador: { id: idUsuario } as Usuario,
     });
     const guardada = await this.calculoRepository.save(entidad);
     return mapearRespuesta(guardada);
+  }
+
+  async simular(dto: SimularCalculoTributarioDto): Promise<SimulacionCalculoTributarioResponse> {
+    // Simulación deliberadamente de solo lectura: consulta alícuota, UFV y calendario.
+    // No crea ni actualiza transmisiones, cálculos, liquidaciones o pagos.
+    const alicuota = await this.alicuotaRepository.findOne({
+      where: { id: dto.alicuota_id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!alicuota || alicuota.tipo_tramite_id !== dto.tipo_tramite_id) {
+      throw new BadRequestException('Seleccione una alícuota activa para el tipo de trámite elegido.');
+    }
+    if (alicuota.vigente_desde > dto.fecha_hecho_generador || (alicuota.vigente_hasta && alicuota.vigente_hasta < dto.fecha_hecho_generador)) {
+      throw new BadRequestException('La alícuota seleccionada no estaba vigente en la fecha del hecho generador.');
+    }
+
+    const baseDeclarada = Number(dto.base_imponible_declarada ?? 0);
+    const baseDocumental = Number(dto.base_imponible_documental ?? 0);
+    const baseReferencia = Math.max(baseDeclarada, baseDocumental);
+    if (!Number.isFinite(baseReferencia) || baseReferencia <= 0) {
+      throw new BadRequestException('Ingrese una base declarada o documental mayor que cero.');
+    }
+
+    const fechaHecho = dto.fecha_hecho_generador;
+    const fechaMesAnterior = new Date(`${fechaHecho}T00:00:00.000Z`);
+    const ufvObjetivoMes = new Date(Date.UTC(fechaMesAnterior.getUTCFullYear(), fechaMesAnterior.getUTCMonth(), 0)).toISOString().slice(0, 10);
+    const ufvObjetivoAnio = `${Number(fechaHecho.slice(0, 4)) - 1}-12-31`;
+    const [ufvMes, ufvAnio, ufvLiquidacion] = await Promise.all([
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoMes), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoAnio), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(dto.fecha_liquidacion), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+    ]);
+    const faltantes: string[] = [];
+    if (!ufvMes) faltantes.push(`cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`);
+    if (!ufvAnio || Number(ufvAnio.valor) <= 0) faltantes.push(`cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`);
+    if (faltantes.length) {
+      throw new BadRequestException(`Faltan valores UFV históricos para calcular la base: ${faltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`);
+    }
+    if (!ufvMes || !ufvAnio) throw new BadRequestException('No se pudieron recuperar los valores UFV históricos requeridos.');
+
+    const porcentaje = Number(alicuota.porcentaje);
+    if (!Number.isFinite(porcentaje) || porcentaje <= 0) throw new BadRequestException('La alícuota debe tener un porcentaje mayor que cero.');
+    const baseActualizada = baseReferencia * Number(ufvMes.valor) / Number(ufvAnio.valor);
+    const tributo = baseActualizada * porcentaje / 100;
+    const fechaLimite = await this.calcularFechaLimite(fechaHecho, dto.tipo_transmision);
+    const hoy = fechaLaPaz();
+    const vencido = hoy > fechaLimite;
+
+    return {
+      tipo_tramite_id: dto.tipo_tramite_id,
+      alicuota_id: alicuota.id,
+      version_formula: 'UFV_ALICUOTA_SIN_RECARGOS_V1',
+      parametros_aplicados: {
+        simulacion: true,
+        fecha_hecho_generador: fechaHecho,
+        fecha_liquidacion: dto.fecha_liquidacion,
+        tipo_transmision: dto.tipo_transmision,
+        ufv_fecha_base: ufvMes.fecha,
+        ufv_base_anual_fecha: ufvAnio.fecha,
+        ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
+        ufv_valor_liquidacion: ufvLiquidacion ? String(ufvLiquidacion.valor) : null,
+        ufv_valor_mes_anterior: String(ufvMes.valor),
+        ufv_valor_anio_anterior: String(ufvAnio.valor),
+        base_declarada: monto2(baseDeclarada),
+        base_documental: monto2(baseDocumental),
+        base_referencia: monto2(baseReferencia),
+        base_actualizada: monto2(baseActualizada),
+        porcentaje_ingresado: alicuota.porcentaje,
+        alicuota_parentesco: alicuota.parentesco,
+        recargos_pendientes: vencido,
+        advertencia: vencido ? 'El plazo venció; intereses y multa no están incluidos.' : 'Simulación del tributo base; no se aplican recargos de mora.',
+      },
+      base_imponible: monto2(baseActualizada),
+      alicuota_aplicada: porcentaje.toFixed(4),
+      tributo_omitido: monto2(tributo),
+      interes_aplicado: '0.0000',
+      intereses: '0.00',
+      multa: '0.00',
+      exencion: '0.00',
+      pago_a_cuenta: '0.00',
+      deuda_tributaria: monto2(tributo),
+      total_pagar: monto2(tributo),
+      dias_mora: vencido ? diferenciaDias(fechaLimite, hoy) : 0,
+      fecha_limite_pago: fechaLimite,
+      vigente: !vencido,
+      puede_pagar: false,
+      recargos_pendientes: vencido,
+    };
   }
 
   async generarDocumentoImpresion(transmisionId: string): Promise<string> {
@@ -441,7 +545,10 @@ export class CalculoTributarioService {
       const [entidades, total] = await this.calculoRepository.findAndCount({
         where: filtros,
         relations: {
-          transmision: true,
+          transmision: {
+            tramite: { tipo_tramite: true, persona_natural: true, persona_juridica: true },
+            subtipo_tramite: true,
+          },
           alicuota: true,
           subtipo_tramite: true,
           usuario: true,
@@ -479,7 +586,10 @@ export class CalculoTributarioService {
     const entidad = await this.calculoRepository.findOne({
       where: { id },
       relations: {
-        transmision: true,
+        transmision: {
+          tramite: { tipo_tramite: true, persona_natural: true, persona_juridica: true },
+          subtipo_tramite: true,
+        },
         alicuota: true,
         subtipo_tramite: true,
         usuario: true,

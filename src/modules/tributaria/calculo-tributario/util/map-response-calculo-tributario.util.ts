@@ -12,9 +12,21 @@ import { CalculoTributarioResponse } from '../interface/calculo-tributario-respo
 export function mapearRespuesta(
   entidad: CalculoTributario,
 ): CalculoTributarioResponse {
+  const transmision = entidad.transmision;
+  const tramite = transmision?.tramite;
+  const personaNatural = tramite?.persona_natural;
+  const nombreNatural = personaNatural
+    ? [personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno]
+        .filter(Boolean)
+        .join(' ')
+    : null;
   return {
     id: entidad.id,
     transmision_id: entidad.transmision_id,
+    nro_tramite: tramite?.nro_tramite ?? null,
+    persona_nombre: nombreNatural || tramite?.persona_juridica?.razon_social || null,
+    tipo_tramite_nombre: tramite?.tipo_tramite?.nombre ?? null,
+    subtipo_tramite_nombre: transmision?.subtipo_tramite?.nombre ?? null,
     alicuota_id: entidad.alicuota_id,
     subtipo_tramite_id: entidad.subtipo_tramite_id,
     usuario_id: entidad.usuario_id,
