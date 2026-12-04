@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   Matches,
   MaxLength,
   Min,
@@ -33,6 +35,20 @@ export class CreateInmuebleDto {
   @Matches(/\S/)
   @MaxLength(250)
   direccion!: string;
+
+  @ApiPropertyOptional({ example: -16.5, minimum: -90, maximum: 90 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 7 })
+  @Min(-90)
+  @Max(90)
+  latitud?: number | null;
+
+  @ApiPropertyOptional({ example: -68.15, minimum: -180, maximum: 180 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 7 })
+  @Min(-180)
+  @Max(180)
+  longitud?: number | null;
 
   @ApiPropertyOptional({ example: '120.50' })
   @IsOptional()

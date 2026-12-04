@@ -40,6 +40,8 @@ export interface TransmisionResponse {
     codigo_catastral: string | null;
     folio_real: string | null;
     direccion: string;
+    latitud: string | null;
+    longitud: string | null;
     superficie_transferida: string | null;
     localidad: string | null;
     zona: string | null;
