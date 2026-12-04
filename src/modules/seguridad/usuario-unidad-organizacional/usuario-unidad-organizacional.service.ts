@@ -48,22 +48,21 @@ export class UsuarioUnidadOrganizacionalService {
   ) {}
 
   /**
-   * Devuelve la unidad principal del usuario junto con sus unidades
-   * adicionales activas.
+   * Devuelve las unidades organizacionales activas del usuario.
+   *
+   * La relación es N:N pura: no existe unidad principal ni secundaria,
+   * todas viven en la tabla puente.
    */
   async listarPorUsuario(usuarioId: string): Promise<UnidadUsuarioResponse[]> {
     const usuario = await this.asignacionRepository.manager
       .getRepository(Usuario)
-      .findOne({
-        where: { id: usuarioId },
-        relations: { unidad_organizacional: true },
-      });
+      .findOne({ where: { id: usuarioId } });
 
     if (!usuario) {
       throw new NotFoundException('No existe un usuario con ese identificador');
     }
 
-    const adicionales = await this.asignacionRepository.find({
+    const asignaciones = await this.asignacionRepository.find({
       where: {
         usuario_id: usuarioId,
         estado: 'ACTIVO',
@@ -77,22 +76,11 @@ export class UsuarioUnidadOrganizacionalService {
       order: { createdAt: 'ASC' },
     });
 
-    return [
-      ...(usuario.unidad_organizacional
-        ? [
-            {
-              id: usuario.unidad_organizacional.id,
-              codigo: usuario.unidad_organizacional.codigo,
-              nombre: usuario.unidad_organizacional.nombre,
-            },
-          ]
-        : []),
-      ...adicionales.map(({ unidad_organizacional }) => ({
-        id: unidad_organizacional.id,
-        codigo: unidad_organizacional.codigo,
-        nombre: unidad_organizacional.nombre,
-      })),
-    ];
+    return asignaciones.map(({ unidad_organizacional }) => ({
+      id: unidad_organizacional.id,
+      codigo: unidad_organizacional.codigo,
+      nombre: unidad_organizacional.nombre,
+    }));
   }
 
   /**
@@ -122,16 +110,6 @@ export class UsuarioUnidadOrganizacionalService {
       if (usuario.estado !== 'ACTIVO' || usuario.deletedAt) {
         throw new ConflictException(
           'No se pueden asignar unidades a un usuario inactivo',
-        );
-      }
-
-      // No permitir asignar como adicional la unidad principal.
-      if (
-        usuario.unidad_organizacional_id &&
-        dto.unidades.includes(usuario.unidad_organizacional_id)
-      ) {
-        throw new ConflictException(
-          'La unidad principal del usuario ya está asignada y no puede registrarse como adicional',
         );
       }
 

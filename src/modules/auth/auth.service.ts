@@ -653,16 +653,6 @@ export class AuthService implements OnModuleInit {
       email: autorizacion.usuario?.email ?? user.email,
       roles,
       permissions: autorizacion.permisos,
-      unidad_organizacional: autorizacion.usuario?.unidad_organizacional
-        ? {
-            id: autorizacion.usuario.unidad_organizacional.id,
-            codigo: autorizacion.usuario.unidad_organizacional.codigo,
-            nombre: autorizacion.usuario.unidad_organizacional.nombre,
-            tipo: autorizacion.usuario.unidad_organizacional.tipo,
-            unidad_superior_id:
-              autorizacion.usuario.unidad_organizacional.unidad_superior_id,
-          }
-        : null,
     };
 
         const token = this.jwtService.sign(payload);
@@ -713,16 +703,7 @@ export class AuthService implements OnModuleInit {
         permisos: autorizacion.permisos,
         modulos: autorizacion.modulos,
         roles_detalle: autorizacion.roles,
-        unidad_organizacional: autorizacion.usuario?.unidad_organizacional
-          ? {
-              id: autorizacion.usuario.unidad_organizacional.id,
-              codigo: autorizacion.usuario.unidad_organizacional.codigo,
-              nombre: autorizacion.usuario.unidad_organizacional.nombre,
-              tipo: autorizacion.usuario.unidad_organizacional.tipo,
-              unidad_superior_id:
-                autorizacion.usuario.unidad_organizacional.unidad_superior_id,
-            }
-          : null,
+        unidades_organizacionales: [],
       },
     };
   }
@@ -732,10 +713,6 @@ export class AuthService implements OnModuleInit {
   ): Promise<{ usuario: Usuario | null } & DatosAutorizacionLogin> {
     const usuario = await this.usuarioRepository
       .createQueryBuilder('usuario')
-      .leftJoinAndSelect(
-        'usuario.unidad_organizacional',
-        'unidad_organizacional',
-      )
       .where('LOWER(usuario.username) = LOWER(:username)', { username })
       .andWhere('usuario.deletedAt IS NULL')
       .getOne();

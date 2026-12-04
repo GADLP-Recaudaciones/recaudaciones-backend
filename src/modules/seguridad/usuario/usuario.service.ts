@@ -19,11 +19,10 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { Usuario } from './entities/usuario.entity';
 import { UsuarioUnidadOrganizacional } from '../usuario-unidad-organizacional/entities/usuario-unidad-organizacional.entity';
-import { UnidadOrganizacional } from '../unidad-organizacional/entities/unidad-organizacional.entity';
 
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
@@ -70,15 +69,10 @@ export class UsuarioService {
     }
 
     // Resolver la lista de unidades organizacionales.
-    // - Se acepta `unidad_organizacional_ids` (N:N, contrato nuevo).
-    // - Si solo llega `unidad_organizacional_id`, se trata como lista de uno
-    //   para conservar compatibilidad con consumidores anteriores.
-    const idsSolicitados =
-      dto.unidad_organizacional_ids && dto.unidad_organizacional_ids.length > 0
-        ? dto.unidad_organizacional_ids
-        : dto.unidad_organizacional_id
-          ? [dto.unidad_organizacional_id]
-          : [];
+    // La relación usuario <-> unidad organizacional es N:N pura:
+    // todas las unidades se guardan en la tabla puente y no existe
+    // unidad principal ni secundaria.
+    const idsSolicitados = dto.unidad_organizacional_ids ?? [];
 
     if (idsSolicitados.length === 0) {
       throw new BadRequestException(
@@ -87,25 +81,19 @@ export class UsuarioService {
     }
 
     // Validar que todas existan y estén activas.
-    const unidades = await this.unidadOrganizacionalService.validarUnidadesActivas(
-      idsSolicitados,
-    );
-
-    // La primera es la principal; las demás se guardan en la tabla puente.
-    const unidadPrincipal = unidades[0];
-    const unidadesAdicionales = unidades.slice(1);
+    const unidades =
+      await this.unidadOrganizacionalService.validarUnidadesActivas(
+        idsSolicitados,
+      );
 
     // Excluir del DTO los campos que no son columnas de la entidad.
     const {
-      unidad_organizacional_id: _unidadIdIgnorada,
       unidad_organizacional_ids: _unidadIdsIgnorados,
       ...datosUsuario
     } = dto;
 
     const usuario = this.usuarioRepository.create({
       ...datosUsuario,
-      unidad_organizacional_id: unidadPrincipal.id,
-      unidad_organizacional: unidadPrincipal,
       usuario_creador: { id: idUsuario },
     });
 
@@ -116,8 +104,8 @@ export class UsuarioService {
 
         const guardado = await usuarioRepo.save(usuario);
 
-        if (unidadesAdicionales.length > 0) {
-          const asignaciones = unidadesAdicionales.map((unidad) =>
+        if (unidades.length > 0) {
+          const asignaciones = unidades.map((unidad) =>
             puenteRepo.create({
               usuario_id: guardado.id,
               unidad_organizacional_id: unidad.id,
@@ -222,7 +210,6 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
-        unidad_organizacional: true,
       },
       order: {
         [campoOrdenamiento]: orden,
@@ -232,20 +219,7 @@ export class UsuarioService {
     });
 
     // Mapear respuesta
-    const items = registros.map((registro) => {
-      const unidad = registro.unidad_organizacional;
-
-      return {
-        ...mapearRespuesta(registro),
-        unidadOrganizacional: unidad
-          ? {
-              id: unidad.id,
-              codigo: unidad.codigo,
-              nombre: unidad.nombre,
-            }
-          : null,
-      };
-    });
+    const items = registros.map((registro) => mapearRespuesta(registro));
 
     const totalPages = Math.ceil(total / limite);
 
@@ -357,47 +331,31 @@ export class UsuarioService {
     }
 
     // Resolver la lista de unidades organizacionales, si vino en el DTO.
-    // Acepta tanto el contrato nuevo (`unidad_organizacional_ids`) como el
-    // anterior (`unidad_organizacional_id`), para no romper consumidores.
-    const idsSolicitados =
-      dto.unidad_organizacional_ids && dto.unidad_organizacional_ids.length > 0
-        ? dto.unidad_organizacional_ids
-        : dto.unidad_organizacional_id
-          ? [dto.unidad_organizacional_id]
-          : undefined;
+    // La relación es N:N pura: no existe unidad principal ni secundaria.
+    const idsSolicitados = dto.unidad_organizacional_ids;
 
-    let unidadPrincipal: UnidadOrganizacional | null = null;
-    let unidadesAdicionales: UnidadOrganizacional[] = [];
+    let unidades: { id: string }[] | undefined = undefined;
 
-    if (idsSolicitados) {
+    if (idsSolicitados !== undefined) {
       if (idsSolicitados.length === 0) {
         throw new BadRequestException(
           'Debe seleccionar al menos una unidad organizacional.',
         );
       }
 
-      const unidades =
+      unidades =
         await this.unidadOrganizacionalService.validarUnidadesActivas(
           idsSolicitados,
         );
-
-      unidadPrincipal = unidades[0];
-      unidadesAdicionales = unidades.slice(1);
     }
 
     // Excluir del `assign` los campos que no son columnas directas.
     const {
-      unidad_organizacional_id: _unidadIdIgnorada,
       unidad_organizacional_ids: _unidadIdsIgnorados,
       ...datosUsuario
     } = dto;
 
     Object.assign(usuario, datosUsuario);
-
-    if (unidadPrincipal) {
-      usuario.unidad_organizacional_id = unidadPrincipal.id;
-      usuario.unidad_organizacional = unidadPrincipal;
-    }
 
     usuario._user_update = idUsuario;
 
@@ -408,12 +366,12 @@ export class UsuarioService {
 
         await usuarioRepo.save(usuario);
 
-        // Sincronizar unidades adicionales solo si vino la lista.
-        if (unidadPrincipal) {
-          await this.sincronizarUnidadesAdicionales(
+        // Sincronizar unidades solo si vino la lista.
+        if (unidades !== undefined) {
+          await this.sincronizarUnidades(
             puenteRepo,
             usuario.id,
-            unidadesAdicionales.map((u) => u.id),
+            unidades.map((u) => u.id),
             idUsuario,
           );
         }
@@ -441,15 +399,13 @@ export class UsuarioService {
   }
 
   /**
-   * Sincroniza las unidades organizacionales ADICIONALES de un usuario.
+   * Sincroniza las unidades organizacionales del usuario (N:N).
    *
    * - Reactiva asignaciones existentes que vuelven a estar en la lista.
    * - Desactiva (baja lógica) las asignaciones activas que ya no están.
    * - Inserta las nuevas.
-   *
-   * No toca la unidad principal (`usuario.unidad_organizacional_id`).
    */
-  private async sincronizarUnidadesAdicionales(
+  private async sincronizarUnidades(
     puenteRepo: Repository<UsuarioUnidadOrganizacional>,
     usuarioId: string,
     idsDeseados: string[],

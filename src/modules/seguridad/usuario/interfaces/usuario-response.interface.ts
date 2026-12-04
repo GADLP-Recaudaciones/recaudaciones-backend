@@ -9,7 +9,6 @@
  * Desarrollado por: Missael Apaza - Fecha: 11/11/2026
  */
 
-import { UnidadSuperiorResponse } from '../../unidad-organizacional/interface/unidad-organizacional-response.interface';
 
 /**
  * Interfaz: UsuarioResponse
@@ -32,7 +31,18 @@ export interface UsuarioResponse {
   celular: string | null;
   estado: string;
   ultimo_acceso: Date | null;
-  unidad_organizacional: UnidadSuperiorResponse | null;
+    /**
+   * Unidades organizacionales del usuario (N:N).
+   *
+   * Se mantiene como arreglo vacío en el listado por compatibilidad de
+   * forma. El detalle se obtiene desde
+   * `/usuario-unidad-organizacional/usuario/:id`.
+   */
+  unidades_organizacionales: Array<{
+    id: string;
+    codigo: string;
+    nombre: string;
+  }>;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
   responsable_eliminacion: string | null;

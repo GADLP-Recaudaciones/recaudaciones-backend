@@ -34,15 +34,7 @@ export function mapearRespuesta(usuario: Usuario): UsuarioResponse {
     celular: usuario.celular,
     estado: usuario.estado,
     ultimo_acceso: usuario.ultimoAcceso,
-
-    // Unidad organizacional
-    unidad_organizacional: usuario.unidad_organizacional
-      ? {
-          id: usuario.unidad_organizacional.id,
-          codigo: usuario.unidad_organizacional.codigo,
-          nombre: usuario.unidad_organizacional.nombre,
-        }
-      : null,
+    unidades_organizacionales: [],
 
     // Responsables de auditoría
     responsable_creacion: usuario.usuario_creador?.username ?? null,

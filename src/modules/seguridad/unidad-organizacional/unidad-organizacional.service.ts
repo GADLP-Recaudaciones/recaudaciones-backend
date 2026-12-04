@@ -513,24 +513,31 @@ export class UnidadOrganizacionalService {
     }
   }
   /**
+   * Obtiene la unidad organizacional asociada a un usuario.
    *
+   * La relación usuario <-> unidad organizacional es N:N y vive en la
+   * tabla puente `seguridad.usuario_unidad_organizacional`. Se devuelve
+   * la primera asignación activa encontrada.
    *
-   * Servicio para obtener el la unidad organizacional de usuario
+   * Se conserva este método para no romper el endpoint
+   * `GET /unidad-organizacional/usuario/:idUsuario`.
    */
   async buscarPorUsuario(idUsuario: string): Promise<UnidadOrganizacional> {
     try {
-      const unidad = await this.unidadRepository.findOne({
-        where: {
-          usuarios: {
-            id: idUsuario,
-          },
-          deletedAt: IsNull(),
-        },
-        relations: {
-          unidad_superior: true,
-          usuarios: true,
-        },
-      });
+      const unidad = await this.unidadRepository
+        .createQueryBuilder('unidad')
+        .innerJoin(
+          'seguridad.usuario_unidad_organizacional',
+          'asignacion',
+          'asignacion.unidad_organizacional_id = unidad.id',
+        )
+        .leftJoinAndSelect('unidad.unidad_superior', 'unidad_superior')
+        .where('asignacion.usuario_id = :idUsuario', { idUsuario })
+        .andWhere('asignacion.estado = :estado', { estado: 'ACTIVO' })
+        .andWhere('asignacion._deleted_at IS NULL')
+        .andWhere('unidad.deletedAt IS NULL')
+        .orderBy('asignacion._created_at', 'ASC')
+        .getOne();
 
       if (!unidad) {
         throw new NotFoundException(
@@ -554,7 +561,6 @@ export class UnidadOrganizacionalService {
       );
     }
   }
-
   async validarUnidadActiva(id: string): Promise<UnidadOrganizacional> {
     const unidad = await this.unidadRepository.findOne({
       where: {

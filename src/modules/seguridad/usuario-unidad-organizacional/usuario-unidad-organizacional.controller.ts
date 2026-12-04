@@ -52,7 +52,7 @@ export class UsuarioUnidadOrganizacionalController {
   @ApiOperation({
     summary: 'Listar unidades organizacionales de un usuario',
     description:
-      'Devuelve la unidad principal (usuario.unidad_organizacional_id) y las unidades adicionales activas registradas en la tabla puente.',
+      'Devuelve todas las unidades organizacionales activas del usuario registradas en la tabla puente.',
   })
   @ApiParam({
     name: 'usuario_id',
