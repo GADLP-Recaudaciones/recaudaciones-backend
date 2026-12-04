@@ -31,6 +31,16 @@ export interface UsuarioResponse {
   celular: string | null;
   estado: string;
   ultimo_acceso: Date | null;
+
+  /** Sucursal del usuario (resumida). */
+  sucursal: {
+    id: string;
+    nombre: string;
+  } | null;
+
+  /** Ventanilla del usuario dentro de su sucursal. */
+  ventanilla: string | null;
+
     /**
    * Unidades organizacionales del usuario (N:N).
    *

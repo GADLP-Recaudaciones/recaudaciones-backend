@@ -25,6 +25,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { BancoModule } from './modules/catalogo/banco/banco.module';
+import { SucursalModule } from './modules/catalogo/sucursal/sucursal.module';
 import { ArancelTarifaModule } from './modules/arancel/arancel-tarifa/arancel-tarifa.module';
 import { ArancelRequisitoModule } from './modules/arancel/arancel-requisito/arancel-requisito.module';
 import { TipoArancelModule } from './modules/arancel/tipo-arancel/tipo-arancel.module';
@@ -88,6 +89,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     BitacoraModule,
     HttpModule,
     BancoModule,
+    SucursalModule,
     ArancelTarifaModule,
     ArancelRequisitoModule,
     TipoArancelModule,

@@ -27,6 +27,7 @@ import { UsuarioUnidadOrganizacional } from '../usuario-unidad-organizacional/en
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
+import { ReasignarVentanillaDto } from './dto/reasignar-ventanilla.dto';
 
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 
@@ -38,6 +39,7 @@ import {
   UsuarioResponse,
 } from './interfaces/usuario-response.interface';
 import { UnidadOrganizacionalService } from '../unidad-organizacional/unidad-organizacional.service';
+import { SucursalService } from 'src/modules/catalogo/sucursal/sucursal.service';
 
 @Injectable()
 export class UsuarioService {
@@ -49,6 +51,7 @@ export class UsuarioService {
     @InjectRepository(UsuarioUnidadOrganizacional)
     private readonly usuarioUnidadRepository: Repository<UsuarioUnidadOrganizacional>,
     private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
+    private readonly sucursalService: SucursalService,
   ) {}
 
   /**
@@ -85,6 +88,11 @@ export class UsuarioService {
       await this.unidadOrganizacionalService.validarUnidadesActivas(
         idsSolicitados,
       );
+
+    // Validar sucursal si vino.
+    if (dto.sucursal_id) {
+      await this.sucursalService.validarSucursal(dto.sucursal_id);
+    }
 
     // Excluir del DTO los campos que no son columnas de la entidad.
     const {
@@ -152,6 +160,7 @@ export class UsuarioService {
       sortOrder = 'DESC',
       status = 'ACTIVO',
       search,
+      sucursal_id,
     } = query;
 
     // Validar paginación
@@ -186,6 +195,11 @@ export class UsuarioService {
       condicionesBase.estado = status;
     }
 
+    // Filtro por sucursal.
+    if (sucursal_id) {
+      condicionesBase.sucursal_id = sucursal_id;
+    }
+
     // Filtro por búsqueda
     let where: FindOptionsWhere<Usuario> | FindOptionsWhere<Usuario>[];
 
@@ -210,6 +224,7 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        sucursal: true,
       },
       order: {
         [campoOrdenamiento]: orden,
@@ -248,6 +263,7 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        sucursal: true,
       },
     });
 
@@ -271,6 +287,7 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        sucursal: true,
       },
     });
 
@@ -283,6 +300,33 @@ export class UsuarioService {
     return mapearRespuesta(usuario);
   }
 
+  /**
+   * Lista los usuarios activos asignados a una sucursal.
+   *
+   * Operación de solo lectura, pensada para el detalle de sucursal:
+   * muestra qué funcionarios operan en cada sede y en qué ventanilla.
+   */
+  async listarPorSucursal(sucursalId: string): Promise<UsuarioResponse[]> {
+    const usuarios = await this.usuarioRepository.find({
+      where: {
+        sucursal_id: sucursalId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: {
+        usuario_creador: true,
+        usuario_actualizador: true,
+        sucursal: true,
+      },
+      order: {
+        apellidoPaterno: 'ASC',
+        apellidoMaterno: 'ASC',
+        nombres: 'ASC',
+      },
+    });
+
+    return usuarios.map((usuario) => mapearRespuesta(usuario));
+  }
   /**
    * Actualiza los datos de un usuario.
    */
@@ -328,6 +372,11 @@ export class UsuarioService {
           'El correo electrónico ya se encuentra registrado',
         );
       }
+    }
+
+    // Validar sucursal si vino.
+    if (dto.sucursal_id !== undefined && dto.sucursal_id !== null) {
+      await this.sucursalService.validarSucursal(dto.sucursal_id);
     }
 
     // Resolver la lista de unidades organizacionales, si vino en el DTO.
@@ -394,6 +443,53 @@ export class UsuarioService {
 
       throw new InternalServerErrorException(
         'No se pudo actualizar el usuario',
+      );
+    }
+  }
+
+  /**
+   * Reasigna la sucursal y ventanilla de un usuario.
+   *
+   * Operación pensada para supervisores. Solo actualiza esos dos campos
+   * y registra la auditoría de actualización. No toca unidades,
+   * credenciales ni roles.
+   */
+  async reasignarVentanilla(
+    id: string,
+    dto: ReasignarVentanillaDto,
+    idUsuario: string,
+  ): Promise<UsuarioMessageResponse> {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+    });
+
+    if (!usuario) {
+      throw new NotFoundException('No existe un usuario con ese identificador');
+    }
+
+    if (usuario.estado !== 'ACTIVO') {
+      throw new ConflictException(
+        'No se puede reasignar la ventanilla de un usuario inactivo',
+      );
+    }
+
+    await this.sucursalService.validarSucursal(dto.sucursal_id);
+
+    usuario.sucursal_id = dto.sucursal_id;
+    usuario.ventanilla = dto.ventanilla ?? null;
+    usuario._user_update = idUsuario;
+    usuario.updatedAt = new Date();
+
+    try {
+      await this.usuarioRepository.save(usuario);
+      return { message: 'Ventanilla reasignada correctamente' };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error al reasignar ventanilla. Usuario: ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException(
+        'No se pudo reasignar la ventanilla',
       );
     }
   }

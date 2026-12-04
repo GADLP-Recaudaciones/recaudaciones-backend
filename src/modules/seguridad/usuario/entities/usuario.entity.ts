@@ -8,6 +8,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
+import { Sucursal } from 'src/modules/catalogo/sucursal/entities/sucursal.entity';
 
 /**
  * Módulo: Seguridad / Usuario
@@ -28,6 +29,33 @@ export class Usuario {
   /** Identificador UUID del usuario. */
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  /** Sucursal a la que pertenece el usuario (opcional). */
+  @Column({
+    type: 'uuid',
+    name: 'sucursal_id',
+    nullable: true,
+  })
+  sucursal_id!: string | null;
+
+  @ManyToOne(() => Sucursal, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'sucursal_id',
+    referencedColumnName: 'id',
+  })
+  sucursal!: Sucursal | null;
+
+  /**
+   * Ventanilla asignada al usuario dentro de su sucursal.
+   * Es un atributo simple (texto corto), no una tabla.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'ventanilla',
+    length: 20,
+    nullable: true,
+  })
+  ventanilla!: string | null;
 
   /** Nombre de usuario utilizado para identificarlo. */
   @Column({
