@@ -225,5 +225,8 @@ gestion!: string;
     referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
+<<<<<<< HEAD
 
+=======
+>>>>>>> 44e51a69cc9712152a02ed924ada2da1d0ef772f
 }

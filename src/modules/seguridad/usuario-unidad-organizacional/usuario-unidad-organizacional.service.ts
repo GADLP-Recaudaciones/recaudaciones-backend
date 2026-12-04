@@ -113,8 +113,6 @@ export class UsuarioUnidadOrganizacionalService {
         );
       }
 
-
-
       const unidades = await unidadRepo.find({
         where: {
           id: In(dto.unidades),

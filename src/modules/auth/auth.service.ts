@@ -653,7 +653,6 @@ export class AuthService implements OnModuleInit {
       email: autorizacion.usuario?.email ?? user.email,
       roles,
       permissions: autorizacion.permisos,
-
     };
 
         const token = this.jwtService.sign(payload);

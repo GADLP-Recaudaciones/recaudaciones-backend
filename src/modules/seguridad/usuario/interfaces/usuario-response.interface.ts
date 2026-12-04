@@ -31,7 +31,14 @@ export interface UsuarioResponse {
   celular: string | null;
   estado: string;
   ultimo_acceso: Date | null;
-unidades_organizacionales: Array<{
+    /**
+   * Unidades organizacionales del usuario (N:N).
+   *
+   * Se mantiene como arreglo vacío en el listado por compatibilidad de
+   * forma. El detalle se obtiene desde
+   * `/usuario-unidad-organizacional/usuario/:id`.
+   */
+  unidades_organizacionales: Array<{
     id: string;
     codigo: string;
     nombre: string;

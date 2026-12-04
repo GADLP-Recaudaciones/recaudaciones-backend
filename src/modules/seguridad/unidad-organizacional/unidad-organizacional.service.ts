@@ -561,7 +561,6 @@ export class UnidadOrganizacionalService {
       );
     }
   }
-
   async validarUnidadActiva(id: string): Promise<UnidadOrganizacional> {
     const unidad = await this.unidadRepository.findOne({
       where: {
