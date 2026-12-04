@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsWhere,
+  In,
   IsNull,
   QueryFailedError,
   Repository,
@@ -79,34 +80,6 @@ export class TipoTramiteService {
     }
 
     return tipos;
-  }
-
-  async listarPorUnidad(unidadOrganizacionalId: string) {
-    const unidad = await this.unidadRepository.findOne({
-      where: {
-        id: unidadOrganizacionalId,
-        estado: 'ACTIVO',
-        deletedAt: IsNull(),
-      },
-    });
-
-    if (!unidad) {
-      return [];
-    }
-
-    return this.repository.find({
-      where: {
-        unidad_organizacional_id: unidadOrganizacionalId,
-        estado: 'ACTIVO',
-        deleted_at: IsNull(),
-      },
-      relations: {
-        unidad_organizacional: true,
-      },
-      order: {
-        nombre: 'ASC',
-      },
-    });
   }
 
   async buscarPorId(id: string): Promise<TipoTramite> {
@@ -219,6 +192,52 @@ export class TipoTramiteService {
       }
       throw error;
     }
+  }
+
+  async listarPorUnidad(unidadesIds: string | string[]) {
+    const ids = [
+      ...new Set(
+        (Array.isArray(unidadesIds) ? unidadesIds : [unidadesIds]).filter(
+          Boolean,
+        ),
+      ),
+    ];
+
+    if (!ids.length) {
+      return [];
+    }
+
+    const unidades = await this.unidadRepository.find({
+      where: {
+        id: In(ids),
+        deletedAt: IsNull(),
+      },
+    });
+
+    const unidadesEncontradas = unidades.map((unidad) => unidad.id);
+
+    const unidadesNoEncontradas = ids.filter(
+      (id) => !unidadesEncontradas.includes(id),
+    );
+
+    if (unidadesNoEncontradas.length) {
+      throw new NotFoundException(
+        `No se encontraron las siguientes unidades organizacionales: ${unidadesNoEncontradas.join(', ')}`,
+      );
+    }
+
+    return this.repository.find({
+      where: {
+        unidad_organizacional_id: In(ids),
+        deleted_at: IsNull(),
+      },
+      relations: {
+        unidad_organizacional: true,
+      },
+      order: {
+        nombre: 'ASC',
+      },
+    });
   }
 
   async cambiarEstado(id: string, userId: string) {

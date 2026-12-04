@@ -74,7 +74,9 @@ export class TransmisionService {
     idUsuario: string,
   ): Promise<AtencionTributariaCreateResponse> {
     if (Boolean(dto.persona_natural_id) === Boolean(dto.persona_juridica_id)) {
-      throw new BadRequestException('Seleccione una persona natural o jurídica.');
+      throw new BadRequestException(
+        'Seleccione una persona natural o jurídica.',
+      );
     }
 
     return this.dataSource.transaction(async (manager) => {
@@ -85,84 +87,113 @@ export class TransmisionService {
       const tramiteRepository = manager.getRepository(Tramite);
       const transmisionRepository = manager.getRepository(Transmision);
       const requisitoRepository = manager.getRepository(RequisitoTributario);
-      const requisitoEntregadoRepository = manager.getRepository(RequisitoTransmision);
+      const requisitoEntregadoRepository =
+        manager.getRepository(RequisitoTransmision);
 
       const tipo = await tipoRepository.findOne({
-        where: { id: dto.tipo_tramite_id, grupo: 'TRIBUTARIO', estado: 'ACTIVO' },
+        where: {
+          id: dto.tipo_tramite_id,
+          grupo: 'TRIBUTARIO',
+          estado: 'ACTIVO',
+        },
       });
       if (!tipo) {
-        throw new BadRequestException('Seleccione un tipo de trámite activo del grupo TRIBUTARIO.');
+        throw new BadRequestException(
+          'Seleccione un tipo de trámite activo del grupo TRIBUTARIO.',
+        );
       }
 
       const subtipo = await subtipoRepository.findOne({
-        where: { id: dto.subtipo_tramite_id, tipo_tramite_id: tipo.id, estado: 'ACTIVO' },
+        where: {
+          id: dto.subtipo_tramite_id,
+          tipo_tramite_id: tipo.id,
+          estado: 'ACTIVO',
+        },
       });
       if (!subtipo) {
-        throw new BadRequestException('El subtipo no corresponde al tipo de trámite seleccionado.');
+        throw new BadRequestException(
+          'El subtipo no corresponde al tipo de trámite seleccionado.',
+        );
       }
 
       if (dto.persona_natural_id) {
         const persona = await naturalRepository.findOne({
           where: { id: dto.persona_natural_id, estado: 'ACTIVO' },
         });
-        if (!persona) throw new BadRequestException('La persona natural no existe o está inactiva.');
+        if (!persona)
+          throw new BadRequestException(
+            'La persona natural no existe o está inactiva.',
+          );
       }
       if (dto.persona_juridica_id) {
         const persona = await juridicaRepository.findOne({
           where: { id: dto.persona_juridica_id, estado: 'ACTIVO' },
         });
-        if (!persona) throw new BadRequestException('La persona jurídica no existe o está inactiva.');
+        if (!persona)
+          throw new BadRequestException(
+            'La persona jurídica no existe o está inactiva.',
+          );
       }
 
       const gestion = new Date().getFullYear();
-      await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [73521, gestion]);
+      await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
+        73521,
+        gestion,
+      ]);
       const total = await tramiteRepository.count({ where: { gestion } });
       const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
-      const fechaIngreso = dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10);
-      const tramite = await tramiteRepository.save(tramiteRepository.create({
-        tipo_tramite_id: tipo.id,
-        nro_tramite: nroTramite,
-        fecha_ingreso: fechaIngreso,
-        persona_natural_id: dto.persona_natural_id ?? null,
-        persona_juridica_id: dto.persona_juridica_id ?? null,
-        gestion,
-        observaciones: dto.observaciones?.trim() || null,
-        estado_tramite: 'SOLICITUD',
-        estado: 'ACTIVO',
-        user_created: idUsuario,
-      }));
+      const fechaIngreso =
+        dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10);
+      const tramite = await tramiteRepository.save(
+        tramiteRepository.create({
+          tipo_tramite_id: tipo.id,
+          nro_tramite: nroTramite,
+          fecha_ingreso: fechaIngreso,
+          persona_natural_id: dto.persona_natural_id ?? null,
+          persona_juridica_id: dto.persona_juridica_id ?? null,
+          gestion,
+          observaciones: dto.observaciones?.trim() || null,
+          estado_tramite: 'SOLICITUD',
+          estado: 'ACTIVO',
+          user_created: idUsuario,
+        }),
+      );
 
-      const transmision = await transmisionRepository.save(transmisionRepository.create({
-        tramite_id: tramite.id,
-        subtipo_tramite_id: subtipo.id,
-        inmueble_id: null,
-        mueble_id: null,
-        fecha_hecho_generador: null,
-        fecha_liquidacion: null,
-        estado_transmision: 'BORRADOR',
-        observaciones: dto.observaciones?.trim() || null,
-        estado: 'ACTIVO',
-        _user_created: idUsuario,
-        usuario_creador: { id: idUsuario } as Usuario,
-      }));
+      const transmision = await transmisionRepository.save(
+        transmisionRepository.create({
+          tramite_id: tramite.id,
+          subtipo_tramite_id: subtipo.id,
+          inmueble_id: null,
+          mueble_id: null,
+          fecha_hecho_generador: null,
+          fecha_liquidacion: null,
+          estado_transmision: 'BORRADOR',
+          observaciones: dto.observaciones?.trim() || null,
+          estado: 'ACTIVO',
+          _user_created: idUsuario,
+          usuario_creador: { id: idUsuario } as Usuario,
+        }),
+      );
 
       const requisitos = await requisitoRepository.find({
         where: { tipo_tramite_id: tipo.id, estado: 'ACTIVO' },
         order: { orden: 'ASC' },
       });
       if (requisitos.length > 0) {
-        await requisitoEntregadoRepository.save(requisitos.map((requisito) =>
-          requisitoEntregadoRepository.create({
-            transmision_id: transmision.id,
-            requisito_trib_id: requisito.id,
-            estado_revision: 'PENDIENTE',
-            entregado: false,
-            observaciones: null,
-            estado: 'ACTIVO',
-            _user_created: idUsuario,
-            usuario_creador: { id: idUsuario } as Usuario,
-          }),
-        ));
+        await requisitoEntregadoRepository.save(
+          requisitos.map((requisito) =>
+            requisitoEntregadoRepository.create({
+              transmision_id: transmision.id,
+              requisito_trib_id: requisito.id,
+              estado_revision: 'PENDIENTE',
+              entregado: false,
+              observaciones: null,
+              estado: 'ACTIVO',
+              _user_created: idUsuario,
+              usuario_creador: { id: idUsuario } as Usuario,
+            }),
+          ),
+        );
       }
 
       return {
@@ -277,7 +308,7 @@ export class TransmisionService {
     const {
       page = 1,
       limit = 10,
-        search,
+      search,
       tramite_id,
       subtipo_tramite_id,
       estado_transmision,
@@ -326,18 +357,27 @@ export class TransmisionService {
         .leftJoinAndSelect('transmision.usuario_actualizador', 'actualizador');
 
       if (filtros.estado) {
-        builder.andWhere('transmision.estado = :estado', { estado: filtros.estado });
+        builder.andWhere('transmision.estado = :estado', {
+          estado: filtros.estado,
+        });
       }
       if (filtros.tramite_id) {
-        builder.andWhere('transmision.tramite_id = :tramiteId', { tramiteId: filtros.tramite_id });
+        builder.andWhere('transmision.tramite_id = :tramiteId', {
+          tramiteId: filtros.tramite_id,
+        });
       }
       if (filtros.subtipo_tramite_id) {
-        builder.andWhere('transmision.subtipo_tramite_id = :subtipoId', { subtipoId: filtros.subtipo_tramite_id });
+        builder.andWhere('transmision.subtipo_tramite_id = :subtipoId', {
+          subtipoId: filtros.subtipo_tramite_id,
+        });
       }
       if (filtros.estado_transmision) {
-        builder.andWhere('transmision.estado_transmision = :estadoTransmision', {
-          estadoTransmision: filtros.estado_transmision,
-        });
+        builder.andWhere(
+          'transmision.estado_transmision = :estadoTransmision',
+          {
+            estadoTransmision: filtros.estado_transmision,
+          },
+        );
       }
       if (search?.trim()) {
         const busqueda = `%${search.trim()}%`;
@@ -397,7 +437,11 @@ export class TransmisionService {
         subtipo_tramite: true,
         inmueble: true,
         mueble: true,
-        tramite: { persona_natural: true, persona_juridica: true, tipo_tramite: true },
+        tramite: {
+          persona_natural: true,
+          persona_juridica: true,
+          tipo_tramite: true,
+        },
         usuario_creador: true,
         usuario_actualizador: true,
       },
@@ -498,7 +542,9 @@ export class TransmisionService {
         where: { id: entidad.tramite_id, estado: 'ACTIVO' },
       });
       if (!tramite) {
-        throw new NotFoundException('No se encontró el trámite activo asociado.');
+        throw new NotFoundException(
+          'No se encontró el trámite activo asociado.',
+        );
       }
 
       if (tramite.estado_tramite === 'FINALIZADO') {
@@ -538,7 +584,9 @@ export class TransmisionService {
       }
 
       const pasoDestino = this.pasosAtencion.indexOf(estadoTramite);
-      const pasoEstadoTramite = this.pasosAtencion.indexOf(tramite.estado_tramite);
+      const pasoEstadoTramite = this.pasosAtencion.indexOf(
+        tramite.estado_tramite,
+      );
       const pasoGuardado = pasoEstadoTramite >= 0 ? pasoEstadoTramite : 0;
       if (pasoDestino < 0) {
         throw new BadRequestException(

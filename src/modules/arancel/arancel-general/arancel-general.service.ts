@@ -442,4 +442,24 @@ export class ArancelGeneralService {
       );
     }
   }
+  async listarPorUnidadesOrganizacionales(
+    unidadesOrganizacionalesIds: string[],
+  ): Promise<ArancelGeneral[]> {
+    if (!unidadesOrganizacionalesIds?.length) {
+      return [];
+    }
+
+    return this.arancelGeneralRepository
+      .createQueryBuilder('arancel')
+      .innerJoin('arancel.unidad_ejecutora', 'unidadEjecutora')
+      .where('unidadEjecutora.unidad_organizacional_id IN (:...ids)', {
+        ids: unidadesOrganizacionalesIds,
+      })
+      .andWhere('arancel.estado = :estado', {
+        estado: 'ACTIVO',
+      })
+      .andWhere('arancel._deleted_at IS NULL')
+      .orderBy('arancel.nombre', 'ASC')
+      .getMany();
+  }
 }

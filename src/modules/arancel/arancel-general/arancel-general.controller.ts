@@ -17,6 +17,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseArrayPipe,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -28,6 +29,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiOkResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 
 import { ArancelGeneralService } from './arancel-general.service';
@@ -126,6 +128,47 @@ export class ArancelGeneralController {
   })
   listar(@Query() query: QueryArancelGeneralDto) {
     return this.arancelGeneralService.listar(query);
+  }
+
+  @Get('por-unidades-organizacionales')
+  @ApiOperation({
+    summary: 'Listar aranceles por unidades organizacionales',
+    description:
+      'Obtiene los aranceles generales según las unidades organizacionales proporcionadas.',
+  })
+  @ApiQuery({
+    name: 'unidadesIds',
+    description:
+      'Identificadores de unidades organizacionales separados por comas.',
+    required: true,
+    example: 'uuid1,uuid2,uuid3',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Parámetros de consulta inválidos.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Acceso denegado.',
+  })
+  async listarPorUnidadesOrganizacionales(
+    @Query(
+      'unidadesIds',
+      new ParseArrayPipe({
+        items: String,
+        separator: ',',
+        optional: false,
+      }),
+    )
+    unidadesIds: string[],
+  ) {
+    return this.arancelGeneralService.listarPorUnidadesOrganizacionales(
+      unidadesIds,
+    );
   }
 
   /*

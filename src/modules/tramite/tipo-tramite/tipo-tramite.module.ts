@@ -6,9 +6,7 @@ import { TipoTramiteService } from './tipo-tramite.service';
 import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([TipoTramite, UnidadOrganizacional]),
-  ],
+  imports: [TypeOrmModule.forFeature([TipoTramite, UnidadOrganizacional])],
   controllers: [TipoTramiteController],
   providers: [TipoTramiteService],
   exports: [TipoTramiteService],
