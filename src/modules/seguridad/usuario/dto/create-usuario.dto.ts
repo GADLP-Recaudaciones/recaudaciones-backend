@@ -69,41 +69,18 @@ export class CreateUsuarioDto {
   celular?: string | null;
 
   /**
-   * Unidad organizacional principal.
-   *
-   * Se mantiene por compatibilidad con el contrato anterior y con
-   * `POST /usuarios` desde consumidores externos. Cuando se envía
-   * junto con `unidad_organizacional_ids`, el servicio toma el primer
-   * elemento del arreglo como principal.
-   *
-   * @deprecated Usar `unidad_organizacional_ids`.
-   */
-  @ApiPropertyOptional({
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    description:
-      'Unidad organizacional principal. Se conserva por compatibilidad.',
-    deprecated: true,
-  })
-  @IsOptional()
-  @IsUUID('4', {
-    message: 'La unidad organizacional debe ser un UUID válido',
-  })
-  unidad_organizacional_id?: string;
-
-  /**
    * Unidades organizacionales del usuario (N:N).
    *
-   * El primer elemento se persiste en `usuario.unidad_organizacional_id`
-   * como unidad principal; el resto se guarda en la tabla puente
-   * `usuario_unidad_organizacional`.
+   * Todas se persisten en la tabla puente
+   * `seguridad.usuario_unidad_organizacional`. No existe unidad
+   * principal ni secundaria.
    */
   @ApiProperty({
     example: [
       '550e8400-e29b-41d4-a716-446655440000',
       '8b461287-8416-412e-84e7-b5c77615ea2a',
     ],
-    description:
-      'Unidades organizacionales del usuario. La primera será la principal.',
+    description: 'Unidades organizacionales asignadas al usuario.',
     type: [String],
   })
   @IsArray({ message: 'Las unidades deben enviarse como una lista' })
