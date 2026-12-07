@@ -29,7 +29,12 @@ import { EstadoProgresoTramite } from './dto/actualizar-progreso-tramite.dto';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
+import { LiquidacionDetalle } from 'src/modules/tramite-vut/liquidicacion-detalle/entities/liquidicacion-detalle.entity';
 import { UsuarioRol } from 'src/modules/seguridad/usuario-rol/entities/usuario-rol.entity';
+import {
+  AtencionVutResumen,
+  AtencionesVutResponse,
+} from './interface/tramite-response.interface';
 
 @Injectable()
 export class TramiteService {
@@ -503,6 +508,228 @@ export class TramiteService {
             })),
         })),
     };
+  }
+  /**
+   * Lista todas las atenciones (ingresos) del trámite con su liquidación,
+   * detalles y pagos asociados. Se usa en la pantalla de resumen del
+   * expediente para mostrar el acordeón de atenciones/liquidaciones.
+   *
+   * La relación pago→atención se calcula por rango temporal:
+   * pago.created_at ∈ [ingreso.created_at, siguienteIngreso.created_at).
+   * Esta regla es consistente con la lógica de negocio donde una nueva
+   * liquidación sólo puede crearse cuando la anterior está concluida y pagada.
+   *
+   * NOTA: La entidad LiquidacionDetalle declara la columna como
+   * `arancel_det_id`, pero la BD real usa `arancel_detalle_id`. Para no
+   * tocar la entidad (usada por otros módulos), aquí se evita cargar la
+   * relación `arancelDetalle` y se resuelve el arancel por separado.
+   */
+  async obtenerAtencionesVut(
+    id: string,
+  ): Promise<AtencionesVutResponse> {
+    const tramite = await this.buscarPorId(id);
+
+    const ingresos = await this.ingresoRepository.find({
+      where: { tramite_id: id, estado: 'ACTIVO', deleted_at: IsNull() },
+      relations: {
+        arancel_detalle: { arancel_general: true },
+      },
+      order: { created_at: 'ASC' },
+    });
+
+    if (!ingresos.length) {
+      return { tramite, atenciones: [] };
+    }
+
+    const liquidaciones = await this.dataSource
+      .getRepository(Liquidacion)
+      .find({
+        where: {
+          ingreso_tramite_id: In(ingresos.map((i) => i.id)),
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+        order: { created_at: 'DESC' },
+      });
+
+    const liquidacionIds = liquidaciones.map((l) => l.id);
+
+    // Se leen los detalles con QueryBuilder y se mapea la columna real
+    // `arancel_detalle_id` para no depender de la relación `arancelDetalle`
+    // (la entidad declara `arancel_det_id`, que no existe en la BD).
+    const detallesCrudos: Array<{
+      id: string;
+      liquidacion_id: string;
+      arancel_detalle_id: string;
+      cantidad: number;
+      precio_unitario: string;
+      subtotal: string;
+      codigo_certificado: string | null;
+      observacion: string | null;
+    }> =
+      liquidacionIds.length > 0
+        ? await this.dataSource.query(
+            `SELECT
+               ld.id,
+               ld.liquidacion_id,
+               ld.arancel_detalle_id,
+               ld.cantidad,
+               ld.precio_unitario,
+               ld.sub_total AS subtotal,
+               ld.codigo_certificado,
+               ld.observacion
+             FROM tramite_vut.liquidacion_detalle ld
+             WHERE ld.liquidacion_id = ANY($1::uuid[])
+               AND ld.estado = 'ACTIVO'
+               AND ld._deleted_at IS NULL
+             ORDER BY ld._created_at ASC`,
+            [liquidacionIds],
+          )
+        : [];
+
+    // Cargar los aranceles usados por los detalles para mostrar nro/desc.
+    const arancelIds = [...new Set(detallesCrudos.map((d) => d.arancel_detalle_id))];
+    const arancelesMap = new Map<
+      string,
+      { nro_arancel: string; descripcion: string }
+    >();
+    if (arancelIds.length > 0) {
+      const aranceles = await this.arancelDetalleRepository.find({
+        where: { id: In(arancelIds) },
+        select: { id: true, nro_arancel: true, descripcion: true },
+      });
+      for (const a of aranceles) {
+        arancelesMap.set(a.id, {
+          nro_arancel: a.nro_arancel,
+          descripcion: a.descripcion,
+        });
+      }
+    }
+
+    const pagos = await this.pagoRepository.find({
+      where: { tramite_id: id, estado: 'ACTIVO', deleted_at: IsNull() },
+      order: { created_at: 'ASC' },
+    });
+
+    const detallesPorLiquidacion = new Map<string, typeof detallesCrudos>();
+    for (const detalle of detallesCrudos) {
+      const lista = detallesPorLiquidacion.get(detalle.liquidacion_id) ?? [];
+      lista.push(detalle);
+      detallesPorLiquidacion.set(detalle.liquidacion_id, lista);
+    }
+
+    const liquidacionPorIngreso = new Map<string, Liquidacion>();
+    for (const liq of liquidaciones) {
+      if (!liquidacionPorIngreso.has(liq.ingreso_tramite_id)) {
+        liquidacionPorIngreso.set(liq.ingreso_tramite_id, liq);
+      }
+    }
+
+    const atenciones: AtencionVutResumen[] = ingresos.map(
+      (ingreso, index) => {
+        const inicio = ingreso.created_at.getTime();
+        const siguiente = ingresos[index + 1];
+        const fin = siguiente
+          ? siguiente.created_at.getTime()
+          : Number.POSITIVE_INFINITY;
+
+        const pagosAtencion = pagos.filter((p) => {
+          const t = p.created_at.getTime();
+          return t >= inicio && t < fin;
+        });
+
+        const liquidacionEntity = liquidacionPorIngreso.get(ingreso.id) ?? null;
+        const detallesLiq = liquidacionEntity
+          ? detallesPorLiquidacion.get(liquidacionEntity.id) ?? []
+          : [];
+
+        const totalPagadoCentavos = pagosAtencion
+          .filter((p) => p.estado_pago === 'PAGADO')
+          .reduce(
+            (acc, p) => acc + Math.round(Number(p.monto) * 100),
+            0,
+          );
+        const totalPagado = (totalPagadoCentavos / 100).toFixed(2);
+
+        const montoTotalCentavos = liquidacionEntity
+          ? Math.round(Number(liquidacionEntity.monto_total) * 100)
+          : 0;
+        const saldoCentavos = Math.max(
+          0,
+          montoTotalCentavos - totalPagadoCentavos,
+        );
+        const saldo = (saldoCentavos / 100).toFixed(2);
+
+        let estadoAtencion: AtencionVutResumen['estado_atencion'] =
+          'PENDIENTE_LIQUIDACION';
+        if (liquidacionEntity) {
+          const pagada =
+            liquidacionEntity.estado_liquidacion === 'PAGADO' ||
+            liquidacionEntity.estado_liquidacion === 'CONCLUIDO' ||
+            (montoTotalCentavos > 0 && saldoCentavos === 0);
+          estadoAtencion = pagada ? 'CONCLUIDA' : 'EN_CURSO';
+        }
+
+        return {
+          ingreso_tramite_id: ingreso.id,
+          fecha_ingreso: ingreso.fecha,
+          estado_ingreso: ingreso.estado,
+          estado_atencion: estadoAtencion,
+          servicio: {
+            id: ingreso.arancel_detalle.id,
+            nro_arancel: ingreso.arancel_detalle.nro_arancel,
+            descripcion: ingreso.arancel_detalle.descripcion,
+            arancel_general:
+              ingreso.arancel_detalle.arancel_general?.descripcion ?? null,
+          },
+          liquidacion: liquidacionEntity
+            ? {
+                id: liquidacionEntity.id,
+                nro_liquidacion: liquidacionEntity.nro_liquidacion,
+                fecha: liquidacionEntity.fecha,
+                monto_total: liquidacionEntity.monto_total,
+                estado_liquidacion: liquidacionEntity.estado_liquidacion,
+                estado: liquidacionEntity.estado,
+                observacion: liquidacionEntity.observacion,
+                detalles: detallesLiq.map((d) => {
+                  const arancel = arancelesMap.get(d.arancel_detalle_id);
+                  return {
+                    id: d.id,
+                    arancel_detalle_id: d.arancel_detalle_id,
+                    nro_arancel: arancel?.nro_arancel ?? null,
+                    descripcion: arancel?.descripcion ?? null,
+                    cantidad: d.cantidad,
+                    precio_unitario: d.precio_unitario,
+                    subtotal: d.subtotal,
+                    codigo_certificado: d.codigo_certificado,
+                  };
+                }),
+              }
+            : null,
+          pagos: pagosAtencion.map((p) => ({
+            id: p.id,
+            monto: p.monto,
+            moneda: p.moneda,
+            fecha: p.fecha,
+            nro_comprobante: p.nro_comprobante,
+            nro_transaccion: p.nro_transaccion,
+            tipo_pago: p.tipo_pago,
+            estado_pago: p.estado_pago,
+            fecha_confirmacion: p.fecha_confirmacion
+              ? p.fecha_confirmacion.toISOString()
+              : null,
+            nombre_pagador: p.nombre_pagador,
+            documento_pagador: p.documento_pagador,
+            observacion: p.observacion,
+            motivo_rechazo: p.motivo_rechazo,
+          })),
+          total_pagado: totalPagado,
+          saldo,
+        };
+      },
+    );
+
+    return { tramite, atenciones };
   }
 
   async crearNuevaLiquidacionVut(
