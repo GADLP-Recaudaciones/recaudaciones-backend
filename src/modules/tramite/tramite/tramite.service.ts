@@ -4,7 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, MoreThanOrEqual, Repository } from 'typeorm';
+import {
+  DataSource,
+  FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { Tramite } from './entities/tramite.entity';
 import { CreateTramiteDto } from './dto/create-tramite.dto';
 import { UpdateTramiteDto } from './dto/update-tramite.dto';
@@ -21,6 +29,7 @@ import { EstadoProgresoTramite } from './dto/actualizar-progreso-tramite.dto';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
+import { UsuarioRol } from 'src/modules/seguridad/usuario-rol/entities/usuario-rol.entity';
 
 @Injectable()
 export class TramiteService {
@@ -35,6 +44,8 @@ export class TramiteService {
     @InjectRepository(Pago)
     private readonly pagoRepository: Repository<Pago>,
     private readonly dataSource: DataSource,
+    @InjectRepository(UsuarioRol)
+    private readonly usuarioRolRepository: Repository<UsuarioRol>,
   ) {}
 
   async crear(
@@ -126,65 +137,254 @@ export class TramiteService {
 
   async listarVut(
     query: QueryTramiteDto,
+    usuarioId: string,
   ): Promise<PaginatedResponse<TramiteResponse>> {
-    return this.listarDesdeEsquema(query, true);
+    if (!usuarioId) {
+      throw new BadRequestException(
+        'No se pudo identificar al usuario autenticado.',
+      );
+    }
+
+    const administrador = await this.esAdministrador(usuarioId);
+
+    return this.listarDesdeEsquema(
+      query,
+      true,
+      administrador ? undefined : usuarioId,
+      administrador ? query.usuario_id : undefined,
+    );
   }
 
   private async listarDesdeEsquema(
     query: QueryTramiteDto,
     soloVut: boolean,
+    usuarioId?: string,
+    usuarioFiltro?: string,
   ): Promise<PaginatedResponse<TramiteResponse>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
-    const builder = this.repository
-      .createQueryBuilder('tramite')
-      .leftJoinAndSelect('tramite.tipo_tramite', 'tipo_tramite')
-      .leftJoinAndSelect('tramite.persona_natural', 'persona_natural')
-      .leftJoinAndSelect('tramite.persona_juridica', 'persona_juridica')
-      .where('tramite._deleted_at IS NULL');
+
+    const orden: 'ASC' | 'DESC' =
+      query.sortOrder?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    const camposOrdenables = [
+      'fecha_ingreso',
+      'nro_tramite',
+      'gestion',
+      'estado',
+      'estado_tramite',
+    ];
+
+    const sortBy =
+      query.sortBy && camposOrdenables.includes(query.sortBy)
+        ? query.sortBy
+        : 'fecha_ingreso';
+
+    let tramiteIdsVut: string[] | undefined;
+    const ingresoPorTramite = new Map<string, string>();
+
+    // ==========================================
+    // 1. IDENTIFICAR TRÁMITES VUT
+    // ==========================================
+
     if (soloVut) {
-      builder
-        .innerJoin(
-          IngresoTramite,
-          'ingreso_vut',
-          'ingreso_vut.tramite_id = tramite.id AND ingreso_vut.estado = :estadoIngreso AND ingreso_vut._deleted_at IS NULL',
-          { estadoIngreso: 'ACTIVO' },
-        )
-        .distinct(true);
+      const ingresoRepo = this.ingresoRepository;
+
+      const ingresos = await ingresoRepo.find({
+        where: {
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+        select: {
+          id: true,
+          tramite_id: true,
+          user_created: true,
+        },
+        order: {
+          created_at: 'DESC',
+        },
+      });
+
+      const idsVut = new Set<string>();
+      const idsUsuario = new Set<string>();
+
+      for (const ingreso of ingresos) {
+        idsVut.add(ingreso.tramite_id);
+
+        if (
+          (usuarioId && ingreso.user_created === usuarioId) ||
+          (usuarioFiltro && ingreso.user_created === usuarioFiltro)
+        ) {
+          idsUsuario.add(ingreso.tramite_id);
+        }
+
+        if (!ingresoPorTramite.has(ingreso.tramite_id)) {
+          ingresoPorTramite.set(ingreso.tramite_id, ingreso.id);
+        }
+      }
+
+      if (usuarioId) {
+        const tramitesCreados = await this.repository.find({
+          where: {
+            user_created: usuarioId,
+            id: In([...idsVut]),
+            deleted_at: IsNull(),
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        tramitesCreados.forEach((tramite) => idsUsuario.add(tramite.id));
+      }
+
+      if (usuarioFiltro) {
+        const tramitesCreados = await this.repository.find({
+          where: {
+            user_created: usuarioFiltro,
+            id: In([...idsVut]),
+            deleted_at: IsNull(),
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        tramitesCreados.forEach((tramite) => idsUsuario.add(tramite.id));
+      }
+
+      tramiteIdsVut =
+        usuarioId || usuarioFiltro ? [...idsUsuario] : [...idsVut];
+
+      if (!tramiteIdsVut.length) {
+        return {
+          items: [],
+          pagination: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        };
+      }
     }
-    if (query.tipo_tramite_id)
-      builder.andWhere('tramite.tipo_tramite_id = :tipoId', {
-        tipoId: query.tipo_tramite_id,
-      });
-    if (query.estado_tramite)
-      builder.andWhere('tramite.estado_tramite = :estadoTramite', {
-        estadoTramite: query.estado_tramite,
-      });
-    if (query.status && query.status !== 'TODOS')
-      builder.andWhere('tramite.estado = :estado', { estado: query.status });
-    if (query.startDate)
-      builder.andWhere('tramite.fecha_ingreso >= :desde', {
-        desde: query.startDate,
-      });
-    if (query.endDate)
-      builder.andWhere('tramite.fecha_ingreso <= :hasta', {
-        hasta: query.endDate,
-      });
+
+    // ==========================================
+    // 2. CONSTRUIR FILTROS ORM
+    // ==========================================
+
+    const condiciones: FindOptionsWhere<Tramite> = {
+      deleted_at: IsNull(),
+      ...(soloVut ? { id: In(tramiteIdsVut!) } : {}),
+      ...(query.tipo_tramite_id
+        ? { tipo_tramite_id: query.tipo_tramite_id }
+        : {}),
+      ...(query.estado_tramite ? { estado_tramite: query.estado_tramite } : {}),
+      ...(query.status && query.status !== 'TODOS'
+        ? { estado: query.status }
+        : {}),
+      ...(query.startDate
+        ? { fecha_ingreso: MoreThanOrEqual(query.startDate) }
+        : {}),
+    };
+
+    const where: FindOptionsWhere<Tramite>[] = [];
+
     if (query.search?.trim()) {
       const term = `%${query.search.trim()}%`;
-      builder.andWhere(
-        '(tramite.nro_tramite ILIKE :term OR persona_natural.nombres ILIKE :term OR persona_juridica.razon_social ILIKE :term)',
-        { term },
+
+      where.push(
+        {
+          ...condiciones,
+          nro_tramite: ILike(term),
+        },
+        {
+          ...condiciones,
+          personas: {
+            titular: true,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+            persona_natural: {
+              nombres: ILike(term),
+            },
+          },
+        },
+        {
+          ...condiciones,
+          personas: {
+            titular: true,
+            estado: 'ACTIVO',
+            persona_natural: {
+              numero_documento: ILike(term),
+            },
+          },
+        },
+        {
+          ...condiciones,
+          personas: {
+            titular: true,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+            persona_juridica: {
+              razon_social: ILike(term),
+            },
+          },
+        },
+        {
+          ...condiciones,
+          personas: {
+            titular: true,
+            estado: 'ACTIVO',
+            persona_juridica: {
+              nit: ILike(term),
+            },
+          },
+        },
       );
+    } else {
+      where.push(condiciones);
     }
-    const [rows, total] = await builder
-      .orderBy('tramite.fecha_ingreso', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
+
+    // ==========================================
+    // 4. CONSULTAR TRÁMITES CON FULL ORM
+    // ==========================================
+
+    const [rows, total] = await this.repository.findAndCount({
+      where,
+      relations: {
+        tipo_tramite: true,
+        personas: {
+          persona_natural: true,
+          persona_juridica: true,
+        },
+      },
+      order: {
+        [sortBy]: orden,
+        created_at: 'DESC',
+      },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    // ==========================================
+    // 5. RESPUESTA
+    // ==========================================
+
+    const items = rows.map((tramite) => ({
+      ...mapearRespuesta(tramite),
+      ...(soloVut
+        ? {
+            ingreso_tramite_id: ingresoPorTramite.get(tramite.id),
+          }
+        : {}),
+    }));
+
     const totalPages = Math.ceil(total / limit);
+
     return {
-      items: rows.map(mapearRespuesta),
+      items,
       pagination: {
         total,
         page,
@@ -591,5 +791,24 @@ export class TramiteService {
   /** Alias conservado para archivos de los controladores VUT retirados. */
   async verificarTramiteActivo(id: string): Promise<void> {
     await this.obtenerTramiteActivo(id);
+  }
+
+  private async esAdministrador(usuarioId: string): Promise<boolean> {
+    const asignacion = await this.usuarioRolRepository
+      .createQueryBuilder('usuario_rol')
+      .innerJoin('usuario_rol.rol', 'rol')
+      .where('usuario_rol.usuario_id = :usuarioId', { usuarioId })
+      .andWhere('usuario_rol.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('usuario_rol.deletedAt IS NULL')
+      .andWhere('rol.codigo = :codigo', {
+        codigo: 'ADMINISTRADOR',
+      })
+      .andWhere('rol.estado = :estadoRol', {
+        estadoRol: 'ACTIVO',
+      })
+      .andWhere('rol.deletedAt IS NULL')
+      .getOne();
+
+    return !!asignacion;
   }
 }
