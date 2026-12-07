@@ -86,29 +86,6 @@ export class ArancelDetalle {
     name: 'descripcion',
   })
   descripcion!: string;
-
-  /*
-   * Indica si el monto del arancel es variable.
-   */
-  @Column({
-    type: 'boolean',
-    name: 'monto_variable',
-    default: false,
-  })
-  monto_variable!: boolean;
-
-  /*
-   * Monto del arancel.
-   */
-  @Column({
-    type: 'numeric',
-    name: 'monto',
-    precision: 12,
-    scale: 2,
-    nullable: true,
-  })
-  monto!: string | null;
-
   /*
    * Estado del registro: ACTIVO / INACTIVO.
    */

@@ -1,4 +1,3 @@
-
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -6,25 +5,25 @@ import {
   ManyToOne,
   JoinColumn,
   Unique,
+  OneToMany,
 } from 'typeorm';
 
 import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
 import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { TipoTramite } from '../../tipo-tramite/entities/tipo-tramite.entity';
+import { TramitePersona } from '../../tramite-persona/entities/tramite-persona.entity';
 
 /** Expediente principal definido por la estructura VUT. */
 @Entity({ schema: 'tramite', name: 'tramite' })
 @Unique('uq_tramite_nro_tramite', ['nro_tramite'])
 export class Tramite {
-
   // ==========================================
   // 1. PRIMARY KEY
   // ==========================================
 
   @PrimaryGeneratedColumn('uuid')
   id!: string;
-
 
   // ==========================================
   // 2. FOREIGN KEYS Y RELACIONES
@@ -37,14 +36,12 @@ export class Tramite {
   @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
   tipo_tramite!: TipoTramite;
 
-
   @Column({ type: 'uuid', name: 'persona_natural_id', nullable: true })
   persona_natural_id!: string | null;
 
   @ManyToOne(() => PersonaNatural, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'persona_natural_id', referencedColumnName: 'id' })
   persona_natural!: PersonaNatural | null;
-
 
   @Column({ type: 'uuid', name: 'persona_juridica_id', nullable: true })
   persona_juridica_id!: string | null;
@@ -53,12 +50,15 @@ export class Tramite {
   @JoinColumn({ name: 'persona_juridica_id', referencedColumnName: 'id' })
   persona_juridica!: PersonaJuridica | null;
 
-
   // ==========================================
   // 3. ATRIBUTOS
   // ==========================================
 
-  @Column({ type: 'date', name: 'fecha_ingreso', default: () => 'CURRENT_DATE' })
+  @Column({
+    type: 'date',
+    name: 'fecha_ingreso',
+    default: () => 'CURRENT_DATE',
+  })
   fecha_ingreso!: string;
 
   @Column({ type: 'varchar', length: 30, name: 'nro_tramite' })
@@ -75,7 +75,6 @@ export class Tramite {
 
   @Column({ type: 'varchar', length: 20, default: 'ACTIVO' })
   estado!: string;
-
 
   // ==========================================
   // 4. AUDITORÍA
@@ -123,4 +122,7 @@ export class Tramite {
   declare createdAt: Date;
   declare updatedAt: Date | null;
   declare deletedAt: Date | null;
+
+  @OneToMany(() => TramitePersona, (tramitePersona) => tramitePersona.tramite)
+  personas!: TramitePersona[];
 }

@@ -12,4 +12,12 @@ export class QueryTramiteDto extends QueryPaginatedDto {
   @IsOptional()
   @IsString()
   estado_tramite?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Filtro contextual opcional por usuario.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  usuario_id?: string;
 }

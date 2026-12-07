@@ -31,19 +31,15 @@ export function mapearArancelCompleto(
       nro_arancel: detalle.nro_arancel,
       grupo: detalle.grupo,
       descripcion: detalle.descripcion,
-      monto_variable: detalle.monto_variable,
-      monto: detalle.monto_variable ? detalle.monto : null,
       estado: detalle.estado,
 
-      tarifas: detalle.monto_variable
-        ? []
-        : (detalle.tarifas ?? []).map((tarifa) => ({
-            id: tarifa.id,
-            vigente_desde: tarifa.vigente_desde,
-            vigente_hasta: tarifa.vigente_hasta,
-            monto: tarifa.monto,
-            estado: tarifa.estado,
-          })),
+      tarifas: (detalle.tarifas ?? []).map((tarifa) => ({
+        id: tarifa.id,
+        vigente_desde: tarifa.vigente_desde,
+        vigente_hasta: tarifa.vigente_hasta,
+        monto: tarifa.monto,
+        estado: tarifa.estado,
+      })),
 
       requisitos: (detalle.requisitos ?? [])
         .sort((a, b) => a.orden - b.orden)
@@ -72,8 +68,6 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.padre.nro_arancel,
             descripcion: relacion.padre.descripcion,
             grupo: relacion.padre.grupo,
-            monto_variable: relacion.padre.monto_variable,
-            monto: relacion.padre.monto,
             estado: relacion.padre.estado,
             tarifas: (relacion.padre.tarifas ?? [])
               .filter((t) => t._deleted_at === null)
@@ -108,8 +102,6 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.hijo.nro_arancel,
             descripcion: relacion.hijo.descripcion,
             grupo: relacion.hijo.grupo,
-            monto_variable: relacion.hijo.monto_variable,
-            monto: relacion.hijo.monto,
             estado: relacion.hijo.estado,
             tarifas: (relacion.hijo.tarifas ?? [])
               .filter((t) => t._deleted_at === null)

@@ -115,7 +115,6 @@ export class AtencionLiquidacionService {
           nro_arancel: hijo.nro_arancel,
           descripcion: hijo.descripcion,
           arancel_general: hijo.arancel_general?.descripcion ?? '',
-          monto_variable: hijo.monto_variable,
           monto: tarifa.monto,
           tarifa: {
             id: tarifa.id,
