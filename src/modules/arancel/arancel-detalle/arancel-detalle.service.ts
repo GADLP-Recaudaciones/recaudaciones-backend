@@ -115,7 +115,6 @@ export class ArancelDetalleService {
 
     const detalle = this.arancelDetalleRepository.create({
       ...dto,
-      monto: dto.monto_variable && dto.monto != null ? String(dto.monto) : null,
       estado: 'ACTIVO',
       _created_at: new Date(),
       _updated_at: null,
@@ -328,6 +327,7 @@ export class ArancelDetalleService {
   /*
    * Actualizar un arancel detalle.
    */
+
   async actualizar(
     id: string,
     dto: UpdateArancelDetalleDto,
@@ -352,45 +352,32 @@ export class ArancelDetalleService {
       );
     }
 
+    // Obtener los valores actuales o los nuevos valores del DTO.
     const arancelGeneralId =
       dto.arancel_general_id ?? detalle.arancel_general_id;
 
     const nroArancel = dto.nro_arancel ?? detalle.nro_arancel;
 
-    // Validar duplicados.
-    const duplicado = await this.arancelDetalleRepository
-      .createQueryBuilder('detalle')
-      .where('detalle.arancel_general_id = :arancelGeneralId', {
-        arancelGeneralId,
-      })
+    const descripcion = dto.descripcion ?? detalle.descripcion;
 
-      .andWhere('detalle.nro_arancel = :nroArancel', {
-        nroArancel,
-      })
-      .andWhere('detalle.id != :id', { id })
-      .getOne();
-
-    if (duplicado) {
-      throw new ConflictException(
-        'Ya existe otro arancel con ese número para esta unidad ejecutora',
-      );
-    }
-
-    // Manejo correcto del monto variable.
-    const montoVariable = dto.monto_variable ?? detalle.monto_variable;
-
-    const monto = dto.monto !== undefined ? dto.monto : detalle.monto;
-
-    if (montoVariable && monto == null) {
-      throw new BadRequestException(
-        'Debe proporcionar un monto cuando el arancel sea variable',
-      );
-    }
-
-    Object.assign(detalle, {
-      ...dto,
-      monto: montoVariable ? String(monto) : null,
+    // Validar duplicados utilizando TypeORM ORM.
+    const duplicado = await this.arancelDetalleRepository.findOne({
+      where: {
+        arancel_general_id: arancelGeneralId,
+        nro_arancel: nroArancel,
+        descripcion,
+        _deleted_at: IsNull(),
+      },
     });
+
+    if (duplicado && duplicado.id !== id) {
+      throw new ConflictException(
+        'Ya existe otro arancel con ese número y descripción para esta unidad ejecutora',
+      );
+    }
+
+    // Aplicar actualización.
+    Object.assign(detalle, dto);
 
     detalle._user_update = idUsuario;
     detalle._user_update_relacion = {
@@ -554,8 +541,6 @@ export class ArancelDetalleService {
       nro_arancel: detalle.nro_arancel,
       grupo: detalle.grupo,
       descripcion: detalle.descripcion,
-      monto_variable: detalle.monto_variable,
-      monto: detalle.monto,
       estado: detalle.estado,
       _created_at: detalle._created_at,
       _updated_at: detalle._updated_at,
@@ -572,8 +557,6 @@ export class ArancelDetalleService {
           nro_arancel: relacion.padre.nro_arancel,
           descripcion: relacion.padre.descripcion,
           grupo: relacion.padre.grupo,
-          monto_variable: relacion.padre.monto_variable,
-          monto: relacion.padre.monto,
           estado: relacion.padre.estado,
           tarifas: (relacion.padre.tarifas ?? []).map((t) => ({
             id: t.id,
@@ -594,8 +577,6 @@ export class ArancelDetalleService {
           nro_arancel: relacion.hijo.nro_arancel,
           descripcion: relacion.hijo.descripcion,
           grupo: relacion.hijo.grupo,
-          monto_variable: relacion.hijo.monto_variable,
-          monto: relacion.hijo.monto,
           estado: relacion.hijo.estado,
           tarifas: (relacion.hijo.tarifas ?? []).map((t) => ({
             id: t.id,
@@ -677,8 +658,6 @@ export class ArancelDetalleService {
         tipo_relacion: relacion.tipo_relacion,
         estado: hijo.estado,
 
-        monto_variable: hijo.monto_variable,
-        monto: hijo.monto,
         tarifas: hijo.tarifas
           .filter((t) => t.estado === 'ACTIVO')
           .map((t) => ({

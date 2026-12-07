@@ -267,8 +267,6 @@ export class TramiteService {
         id: ingreso.arancel_detalle.id,
         nro_arancel: ingreso.arancel_detalle.nro_arancel,
         descripcion: ingreso.arancel_detalle.descripcion,
-        monto: ingreso.arancel_detalle.monto,
-        monto_variable: ingreso.arancel_detalle.monto_variable,
         tarifa: tarifaVigente,
         arancel_general:
           ingreso.arancel_detalle.arancel_general?.descripcion ?? null,

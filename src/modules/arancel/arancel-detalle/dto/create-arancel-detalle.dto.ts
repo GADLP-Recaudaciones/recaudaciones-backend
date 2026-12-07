@@ -1,15 +1,6 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsNotEmpty,
-  IsNumber,
-  IsString,
-  IsUUID,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateArancelDetalleDto {
   @ApiProperty({ example: 'UUID_ARANCEL_GENERAL' })
@@ -48,24 +39,4 @@ export class CreateArancelDetalleDto {
   @IsNotEmpty({ message: 'La descripción es obligatoria.' })
   @IsString({ message: 'La descripción debe ser un texto.' })
   descripcion!: string;
-
-  @ApiProperty({ example: false, default: false })
-  @IsBoolean({ message: 'El campo monto_variable debe ser verdadero o falso.' })
-  monto_variable!: boolean;
-
-  @ApiPropertyOptional({
-    example: 150.5,
-    description: 'Monto del arancel cuando es variable.',
-  })
-  @ValidateIf((dto: CreateArancelDetalleDto) => dto.monto_variable === true)
-  @Type(() => Number)
-  @IsNotEmpty({
-    message: 'El monto es obligatorio cuando el arancel es variable.',
-  })
-  @IsNumber(
-    { maxDecimalPlaces: 2 },
-    { message: 'El monto debe ser un número con máximo 2 decimales.' },
-  )
-  @Min(0, { message: 'El monto no puede ser un valor negativo.' })
-  monto!: number | null;
 }
