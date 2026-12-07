@@ -154,6 +154,26 @@ export class TramiteController {
     return this.tramiteService.obtenerAtencionVut(id, ingresoId);
   }
 
+    /**
+   * GET /tramites/:id/atenciones
+   * Lista todas las atenciones del trámite con su liquidación, detalles y pagos.
+   * Se usa para el acordeón del resumen del expediente.
+   */
+  @Get(':id/atenciones')
+  @ApiOperation({
+    summary: 'Listar atenciones de un trámite',
+    description:
+      'Devuelve todas las atenciones (ingresos) del trámite, cada una con su liquidación, detalles y los pagos asociados por rango temporal.',
+  })
+  @ApiParam({ name: 'id', description: 'Identificador UUID del trámite.' })
+  @ApiOkResponse({
+    description: 'Atenciones del trámite obtenidas correctamente.',
+  })
+  @ApiResponse({ status: 404, description: 'Trámite no encontrado.' })
+  obtenerAtencionesVut(@Param('id') id: string) {
+    return this.tramiteService.obtenerAtencionesVut(id);
+  }
+
   /**
    * GET /numero/:nroTramite
    * Obtiene el tramite a traves del número de tramite

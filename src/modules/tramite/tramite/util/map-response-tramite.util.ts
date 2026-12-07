@@ -36,8 +36,10 @@ export function mapearRespuesta(tramite: Tramite): TramiteResponse {
       ? {
           id: tramite.tipo_tramite.id,
           nombre: tramite.tipo_tramite.nombre,
+          grupo: tramite.tipo_tramite.grupo,
         }
       : null,
+    tipo_tramite_grupo: tramite.tipo_tramite?.grupo ?? null,
 
     fecha_ingreso: tramite.fecha_ingreso,
     nro_tramite: tramite.nro_tramite,
