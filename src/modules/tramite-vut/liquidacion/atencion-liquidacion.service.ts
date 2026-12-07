@@ -502,7 +502,7 @@ export class AtencionLiquidacionService {
           detalle.codigo_certificado = concepto.codigoCertificado;
           detalle.estado = 'ACTIVO';
           detalle.deleted_at = null;
-          detalle.user_delete = null;
+          detalle.user_delete = userId;
           detalle.updated_at = ahora;
           detalle.user_update = userId;
           return detalle;
@@ -589,11 +589,11 @@ export class AtencionLiquidacionService {
             observacion: null,
             estado: 'ACTIVO',
             created_at: ahora,
-            updated_at: null,
+            updated_at: ahora,
             deleted_at: null,
             user_created: userId,
             user_update: null,
-            user_delete: null,
+            user_delete: userId,
           }),
         ),
       );

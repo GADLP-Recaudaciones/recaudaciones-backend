@@ -524,9 +524,7 @@ export class TramiteService {
    * tocar la entidad (usada por otros módulos), aquí se evita cargar la
    * relación `arancelDetalle` y se resuelve el arancel por separado.
    */
-  async obtenerAtencionesVut(
-    id: string,
-  ): Promise<AtencionesVutResponse> {
+  async obtenerAtencionesVut(id: string): Promise<AtencionesVutResponse> {
     const tramite = await this.buscarPorId(id);
 
     const ingresos = await this.ingresoRepository.find({
@@ -588,7 +586,9 @@ export class TramiteService {
         : [];
 
     // Cargar los aranceles usados por los detalles para mostrar nro/desc.
-    const arancelIds = [...new Set(detallesCrudos.map((d) => d.arancel_detalle_id))];
+    const arancelIds = [
+      ...new Set(detallesCrudos.map((d) => d.arancel_detalle_id)),
+    ];
     const arancelesMap = new Map<
       string,
       { nro_arancel: string; descripcion: string }
@@ -625,109 +625,104 @@ export class TramiteService {
       }
     }
 
-    const atenciones: AtencionVutResumen[] = ingresos.map(
-      (ingreso, index) => {
-        const inicio = ingreso.created_at.getTime();
-        const siguiente = ingresos[index + 1];
-        const fin = siguiente
-          ? siguiente.created_at.getTime()
-          : Number.POSITIVE_INFINITY;
+    const atenciones: AtencionVutResumen[] = ingresos.map((ingreso, index) => {
+      const inicio = ingreso.created_at.getTime();
+      const siguiente = ingresos[index + 1];
+      const fin = siguiente
+        ? siguiente.created_at.getTime()
+        : Number.POSITIVE_INFINITY;
 
-        const pagosAtencion = pagos.filter((p) => {
-          const t = p.created_at.getTime();
-          return t >= inicio && t < fin;
-        });
+      const pagosAtencion = pagos.filter((p) => {
+        const t = p.created_at.getTime();
+        return t >= inicio && t < fin;
+      });
 
-        const liquidacionEntity = liquidacionPorIngreso.get(ingreso.id) ?? null;
-        const detallesLiq = liquidacionEntity
-          ? detallesPorLiquidacion.get(liquidacionEntity.id) ?? []
-          : [];
+      const liquidacionEntity = liquidacionPorIngreso.get(ingreso.id) ?? null;
+      const detallesLiq = liquidacionEntity
+        ? (detallesPorLiquidacion.get(liquidacionEntity.id) ?? [])
+        : [];
 
-        const totalPagadoCentavos = pagosAtencion
-          .filter((p) => p.estado_pago === 'PAGADO')
-          .reduce(
-            (acc, p) => acc + Math.round(Number(p.monto) * 100),
-            0,
-          );
-        const totalPagado = (totalPagadoCentavos / 100).toFixed(2);
+      const totalPagadoCentavos = pagosAtencion
+        .filter((p) => p.estado_pago === 'PAGADO')
+        .reduce((acc, p) => acc + Math.round(Number(p.monto) * 100), 0);
+      const totalPagado = (totalPagadoCentavos / 100).toFixed(2);
 
-        const montoTotalCentavos = liquidacionEntity
-          ? Math.round(Number(liquidacionEntity.monto_total) * 100)
-          : 0;
-        const saldoCentavos = Math.max(
-          0,
-          montoTotalCentavos - totalPagadoCentavos,
-        );
-        const saldo = (saldoCentavos / 100).toFixed(2);
+      const montoTotalCentavos = liquidacionEntity
+        ? Math.round(Number(liquidacionEntity.monto_total) * 100)
+        : 0;
+      const saldoCentavos = Math.max(
+        0,
+        montoTotalCentavos - totalPagadoCentavos,
+      );
+      const saldo = (saldoCentavos / 100).toFixed(2);
 
-        let estadoAtencion: AtencionVutResumen['estado_atencion'] =
-          'PENDIENTE_LIQUIDACION';
-        if (liquidacionEntity) {
-          const pagada =
-            liquidacionEntity.estado_liquidacion === 'PAGADO' ||
-            liquidacionEntity.estado_liquidacion === 'CONCLUIDO' ||
-            (montoTotalCentavos > 0 && saldoCentavos === 0);
-          estadoAtencion = pagada ? 'CONCLUIDA' : 'EN_CURSO';
-        }
+      let estadoAtencion: AtencionVutResumen['estado_atencion'] =
+        'PENDIENTE_LIQUIDACION';
+      if (liquidacionEntity) {
+        const pagada =
+          liquidacionEntity.estado_liquidacion === 'PAGADO' ||
+          liquidacionEntity.estado_liquidacion === 'CONCLUIDO' ||
+          (montoTotalCentavos > 0 && saldoCentavos === 0);
+        estadoAtencion = pagada ? 'CONCLUIDA' : 'EN_CURSO';
+      }
 
-        return {
-          ingreso_tramite_id: ingreso.id,
-          fecha_ingreso: ingreso.fecha,
-          estado_ingreso: ingreso.estado,
-          estado_atencion: estadoAtencion,
-          servicio: {
-            id: ingreso.arancel_detalle.id,
-            nro_arancel: ingreso.arancel_detalle.nro_arancel,
-            descripcion: ingreso.arancel_detalle.descripcion,
-            arancel_general:
-              ingreso.arancel_detalle.arancel_general?.descripcion ?? null,
-          },
-          liquidacion: liquidacionEntity
-            ? {
-                id: liquidacionEntity.id,
-                nro_liquidacion: liquidacionEntity.nro_liquidacion,
-                fecha: liquidacionEntity.fecha,
-                monto_total: liquidacionEntity.monto_total,
-                estado_liquidacion: liquidacionEntity.estado_liquidacion,
-                estado: liquidacionEntity.estado,
-                observacion: liquidacionEntity.observacion,
-                detalles: detallesLiq.map((d) => {
-                  const arancel = arancelesMap.get(d.arancel_detalle_id);
-                  return {
-                    id: d.id,
-                    arancel_detalle_id: d.arancel_detalle_id,
-                    nro_arancel: arancel?.nro_arancel ?? null,
-                    descripcion: arancel?.descripcion ?? null,
-                    cantidad: d.cantidad,
-                    precio_unitario: d.precio_unitario,
-                    subtotal: d.subtotal,
-                    codigo_certificado: d.codigo_certificado,
-                  };
-                }),
-              }
+      return {
+        ingreso_tramite_id: ingreso.id,
+        fecha_ingreso: ingreso.fecha,
+        estado_ingreso: ingreso.estado,
+        estado_atencion: estadoAtencion,
+        servicio: {
+          id: ingreso.arancel_detalle.id,
+          nro_arancel: ingreso.arancel_detalle.nro_arancel,
+          descripcion: ingreso.arancel_detalle.descripcion,
+          arancel_general:
+            ingreso.arancel_detalle.arancel_general?.descripcion ?? null,
+        },
+        liquidacion: liquidacionEntity
+          ? {
+              id: liquidacionEntity.id,
+              nro_liquidacion: liquidacionEntity.nro_liquidacion,
+              fecha: liquidacionEntity.fecha,
+              monto_total: liquidacionEntity.monto_total,
+              estado_liquidacion: liquidacionEntity.estado_liquidacion,
+              estado: liquidacionEntity.estado,
+              observacion: liquidacionEntity.observacion,
+              detalles: detallesLiq.map((d) => {
+                const arancel = arancelesMap.get(d.arancel_detalle_id);
+                return {
+                  id: d.id,
+                  arancel_detalle_id: d.arancel_detalle_id,
+                  nro_arancel: arancel?.nro_arancel ?? null,
+                  descripcion: arancel?.descripcion ?? null,
+                  cantidad: d.cantidad,
+                  precio_unitario: d.precio_unitario,
+                  subtotal: d.subtotal,
+                  codigo_certificado: d.codigo_certificado,
+                };
+              }),
+            }
+          : null,
+        pagos: pagosAtencion.map((p) => ({
+          id: p.id,
+          monto: p.monto,
+          moneda: p.moneda,
+          fecha: p.fecha,
+          nro_comprobante: p.nro_comprobante,
+          nro_transaccion: p.nro_transaccion,
+          tipo_pago: p.tipo_pago,
+          estado_pago: p.estado_pago,
+          fecha_confirmacion: p.fecha_confirmacion
+            ? p.fecha_confirmacion.toISOString()
             : null,
-          pagos: pagosAtencion.map((p) => ({
-            id: p.id,
-            monto: p.monto,
-            moneda: p.moneda,
-            fecha: p.fecha,
-            nro_comprobante: p.nro_comprobante,
-            nro_transaccion: p.nro_transaccion,
-            tipo_pago: p.tipo_pago,
-            estado_pago: p.estado_pago,
-            fecha_confirmacion: p.fecha_confirmacion
-              ? p.fecha_confirmacion.toISOString()
-              : null,
-            nombre_pagador: p.nombre_pagador,
-            documento_pagador: p.documento_pagador,
-            observacion: p.observacion,
-            motivo_rechazo: p.motivo_rechazo,
-          })),
-          total_pagado: totalPagado,
-          saldo,
-        };
-      },
-    );
+          nombre_pagador: p.nombre_pagador,
+          documento_pagador: p.documento_pagador,
+          observacion: p.observacion,
+          motivo_rechazo: p.motivo_rechazo,
+        })),
+        total_pagado: totalPagado,
+        saldo,
+      };
+    });
 
     return { tramite, atenciones };
   }
