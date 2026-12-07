@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 
 import { UnidadOrganizacional } from 'src/modules/seguridad/unidad-organizacional/entities/unidad-organizacional.entity';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 export const GRUPOS_TIPO_TRAMITE = ['ARANCEL', 'TRIBUTARIO'] as const;
 export type GrupoTipoTramite = (typeof GRUPOS_TIPO_TRAMITE)[number];
@@ -83,4 +84,18 @@ export class TipoTramite {
     nullable: true,
   })
   _user_delete!: string | null;
+
+  @ManyToOne(() => Usuario)
+  @JoinColumn({
+    name: '_user_created',
+    referencedColumnName: 'id',
+  })
+  usuario_creador!: Usuario;
+
+  @ManyToOne(() => Usuario)
+  @JoinColumn({
+    name: '_user_update',
+    referencedColumnName: 'id',
+  })
+  usuario_actualizador!: Usuario;
 }

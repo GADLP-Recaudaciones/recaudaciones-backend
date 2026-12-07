@@ -56,6 +56,8 @@ export class TipoTramiteService {
       where,
       relations: {
         unidad_organizacional: true,
+        usuario_creador: true,
+        usuario_actualizador: true,
       },
       order: {
         nombre: 'ASC',
