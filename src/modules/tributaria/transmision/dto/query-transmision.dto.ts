@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
 /**
@@ -31,4 +31,14 @@ export class QueryTransmisionDto extends QueryPaginatedDto {
   @IsString()
   @MaxLength(30)
   estado_transmision?: string;
+
+  /**
+   * Filtra por el tipo de bien asociado a la transmisión.
+   * `INMUEBLE` → solo transmisiones con inmueble_id no nulo.
+   * `MUEBLE`   → solo transmisiones con mueble_id no nulo.
+   */
+  @ApiPropertyOptional({ enum: ['INMUEBLE', 'MUEBLE'] })
+  @IsOptional()
+  @IsIn(['INMUEBLE', 'MUEBLE'])
+  tipo_bien?: 'INMUEBLE' | 'MUEBLE';
 }

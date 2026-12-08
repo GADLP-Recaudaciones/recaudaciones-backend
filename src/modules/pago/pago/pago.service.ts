@@ -358,7 +358,11 @@ export class PagoService {
         deleted_at: IsNull(),
       },
       relations: {
-        tramite: { tipo_tramite: true },
+        tramite: { 
+          tipo_tramite: true,
+          persona_natural: true,
+          persona_juridica: true,
+        },
         cuenta_bancaria: true,
         verificado_por: true,
         user_created_relacion: true,

@@ -313,6 +313,7 @@ export class TransmisionService {
       subtipo_tramite_id,
       tipo_tramite_id,
       estado_transmision,
+      tipo_bien,
       status,
       sortBy,
       sortOrder,
@@ -374,6 +375,12 @@ export class TransmisionService {
       }
       if (tipo_tramite_id) {
         builder.andWhere('tipoTramite.id = :tipoTramiteId', { tipoTramiteId: tipo_tramite_id });
+      }
+      // Filtro por tipo de bien (inmueble / mueble).
+      if (tipo_bien === 'INMUEBLE') {
+        builder.andWhere('transmision.inmueble_id IS NOT NULL');
+      } else if (tipo_bien === 'MUEBLE') {
+        builder.andWhere('transmision.mueble_id IS NOT NULL');
       }
       if (filtros.estado_transmision) {
         builder.andWhere(
