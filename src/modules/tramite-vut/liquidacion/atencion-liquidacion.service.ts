@@ -531,11 +531,14 @@ export class AtencionLiquidacionService {
           relations: { arancel_detalle: true },
           order: { created_at: 'ASC' },
         });
-        await manager.getRepository(Tramite).update(ingreso.tramite_id, {
-          estado_tramite: 'PAGO',
-          user_update: userId,
-          updated_at: ahora,
+        const tramiteRepo = manager.getRepository(Tramite);
+        const tramite = await tramiteRepo.findOneByOrFail({
+          id: ingreso.tramite_id,
         });
+        tramite.estado_tramite = 'PAGO';
+        tramite.user_update = userId;
+        tramite.updated_at = ahora;
+        await tramiteRepo.save(tramite);
         return this.mapear(yaGenerada, lineas);
       }
 
@@ -597,11 +600,14 @@ export class AtencionLiquidacionService {
           }),
         ),
       );
-      await manager.getRepository(Tramite).update(ingreso.tramite_id, {
-        estado_tramite: 'PAGO',
-        user_update: userId,
-        updated_at: ahora,
+      const tramiteRepo = manager.getRepository(Tramite);
+      const tramite = await tramiteRepo.findOneByOrFail({
+        id: ingreso.tramite_id,
       });
+      tramite.estado_tramite = 'PAGO';
+      tramite.user_update = userId;
+      tramite.updated_at = ahora;
+      await tramiteRepo.save(tramite);
       return this.mapear(liquidacion, detalles);
     });
   }

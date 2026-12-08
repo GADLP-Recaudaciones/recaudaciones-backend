@@ -43,6 +43,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { AsignarVariosUsuarioRolDto } from './dto/crear-varios-usuario-rol.dto';
 import { DesactivarVariosUsuarioRolDto } from './dto/desactivar-varios-usuario-rol.dto';
+import { ReemplazarRolesUsuarioDto } from './dto/reemplazar-roles-usuario.dto';
 import { UsuarioService } from '../usuario/usuario.service';
 import { RolService } from '../rol/rol.service';
 
@@ -266,6 +267,102 @@ export class UsuarioRolService {
       return {
         message: 'Roles asignados al usuario correctamente',
       };
+    });
+  }
+
+  /** Reemplaza en una transacción el conjunto completo de roles del usuario. */
+  async reemplazarRoles(
+    usuarioId: string,
+    dto: ReemplazarRolesUsuarioDto,
+    idUsuario: string,
+  ): Promise<UsuarioRolMessageResponse> {
+    return this.usuarioRolRepository.manager.transaction(async (manager) => {
+      const usuarioRepo = manager.getRepository(Usuario);
+      const rolRepo = manager.getRepository(Rol);
+      const asignacionRepo = manager.getRepository(UsuarioRol);
+
+      const usuario = await usuarioRepo.findOne({ where: { id: usuarioId } });
+      if (!usuario) {
+        throw new NotFoundException(
+          'No existe un usuario con ese identificador',
+        );
+      }
+      if (usuario.estado !== 'ACTIVO' || usuario.deletedAt) {
+        throw new ConflictException(
+          'No se pueden modificar roles de un usuario inactivo',
+        );
+      }
+
+      const rolesDeseados = dto.roles ?? [];
+      const rolesDisponibles = rolesDeseados.length
+        ? await rolRepo.find({
+            where: {
+              id: In(rolesDeseados),
+              estado: 'ACTIVO',
+              deletedAt: IsNull(),
+            },
+          })
+        : [];
+      if (rolesDisponibles.length !== rolesDeseados.length) {
+        throw new NotFoundException(
+          'Uno o varios roles no existen o no están disponibles',
+        );
+      }
+
+      const asignacionesExistentes = await asignacionRepo.find({
+        where: { usuario_id: usuarioId },
+      });
+      const asignacionesPorRol = new Map(
+        asignacionesExistentes.map((asignacion) => [
+          asignacion.rol_id,
+          asignacion,
+        ]),
+      );
+      const deseados = new Set(rolesDeseados);
+      const guardar: UsuarioRol[] = [];
+      const fechaBaja = new Date();
+
+      for (const asignacion of asignacionesExistentes) {
+        if (
+          deseados.has(asignacion.rol_id) ||
+          asignacion.estado !== 'ACTIVO' ||
+          asignacion.deletedAt
+        ) {
+          continue;
+        }
+        asignacion.estado = 'INACTIVO';
+        asignacion.deletedAt = fechaBaja;
+        asignacion._user_delete = idUsuario;
+        asignacion._user_update = null;
+        guardar.push(asignacion);
+      }
+
+      for (const rolId of rolesDeseados) {
+        const existente = asignacionesPorRol.get(rolId);
+        if (existente) {
+          if (existente.estado === 'ACTIVO' && !existente.deletedAt) continue;
+          existente.estado = 'ACTIVO';
+          existente.deletedAt = null;
+          existente._user_delete = null;
+          existente._user_update = idUsuario;
+          guardar.push(existente);
+          continue;
+        }
+
+        guardar.push(
+          asignacionRepo.create({
+            usuario_id: usuarioId,
+            rol_id: rolId,
+            usuario: { id: usuarioId },
+            rol: { id: rolId },
+            estado: 'ACTIVO',
+            usuario_creador: { id: idUsuario },
+          }),
+        );
+      }
+
+      if (guardar.length > 0) await asignacionRepo.save(guardar);
+      return { message: 'Roles del usuario actualizados correctamente' };
     });
   }
 

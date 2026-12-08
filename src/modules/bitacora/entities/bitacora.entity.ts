@@ -11,47 +11,44 @@ import { Usuario } from '../../seguridad/usuario/entities/usuario.entity';
 @Entity('bitacora_general')
 export class Bitacora {
   @PrimaryGeneratedColumn('uuid')
-    id!: string;
-
-  @Column({ name: 'sistema_id', nullable: true })
-    sistemaId!: string;
+  id!: string;
 
   @Column({ name: 'tabla_afectada', type: 'varchar', length: 100 })
-    tablaAfectada!: string;
+  tablaAfectada!: string;
 
   @Column({ name: 'registro_id', type: 'uuid' })
-    registroId!: string;
+  registroId!: string;
 
   @Column({ type: 'varchar', length: 50 })
-    accion!: string;
+  accion!: string;
 
   @Column({
     name: 'datos_anteriores',
     type: 'jsonb',
     nullable: true,
   })
-  datosAnteriores: any;
+  datosAnteriores!: Record<string, unknown> | null;
 
   @Column({
     name: 'datos_nuevos',
     type: 'jsonb',
     nullable: true,
   })
-  datosNuevos: any;
+  datosNuevos!: Record<string, unknown> | null;
 
   @Column({ name: 'ip_origen', type: 'varchar', length: 50, nullable: true })
-    ipOrigen!: string;
+  ipOrigen!: string | null;
 
   @Column({ name: 'user_agent', type: 'text', nullable: true })
-    userAgent!: string;
+  userAgent!: string | null;
 
   @CreateDateColumn({ name: 'fecha', type: 'timestamptz' })
-    fecha!: Date;
+  fecha!: Date;
 
   @Column({ name: 'usuario_id', type: 'uuid', nullable: true })
-    usuarioId!: string;  
+  usuarioId!: string | null;
 
   @ManyToOne(() => Usuario, { nullable: true })
-    @JoinColumn({ name: 'usuario_id', referencedColumnName: 'id', })
-    usuario!: Usuario;
+  @JoinColumn({ name: 'usuario_id', referencedColumnName: 'id' })
+  usuario!: Usuario;
 }

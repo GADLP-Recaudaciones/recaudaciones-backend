@@ -302,8 +302,7 @@ export class TramitePersonaService {
       }
     }
 
-    const pasaATitular =
-      dto.titular === true && registro.titular !== true;
+    const pasaATitular = dto.titular === true && registro.titular !== true;
 
     if (pasaATitular) {
       await this.verificarTitularUnico(tramiteId, registro.id);
@@ -429,7 +428,7 @@ export class TramitePersonaService {
       },
     });
 
-    const faltantes: ('TITULAR')[] = [];
+    const faltantes: 'TITULAR'[] = [];
     if (!titularActivo) faltantes.push('TITULAR');
 
     return {
@@ -467,22 +466,27 @@ export class TramitePersonaService {
       const repo = manager.getRepository(TramitePersona);
 
       // Desmarcar al titular anterior (si existe y no es el mismo).
-      await repo
-        .createQueryBuilder()
-        .update(TramitePersona)
-        .set({ titular: false, user_update: usuarioId, updated_at: new Date() })
-        .where('tramite_id = :tramiteId', { tramiteId })
-        .andWhere('id <> :id', { id })
-        .andWhere('titular = true')
-        .andWhere('_deleted_at IS NULL')
-        .execute();
+      const titularesAnteriores = await repo.find({
+        where: {
+          tramite_id: tramiteId,
+          titular: true,
+          deleted_at: IsNull(),
+        },
+      });
+      const fechaActualizacion = new Date();
+      for (const titularAnterior of titularesAnteriores) {
+        if (titularAnterior.id === id) continue;
+        titularAnterior.titular = false;
+        titularAnterior.user_update = usuarioId;
+        titularAnterior.updated_at = fechaActualizacion;
+        await repo.save(titularAnterior);
+      }
 
       // Marcar este registro como titular.
-      await repo.update(id, {
-        titular: true,
-        user_update: usuarioId,
-        updated_at: new Date(),
-      });
+      registro.titular = true;
+      registro.user_update = usuarioId;
+      registro.updated_at = fechaActualizacion;
+      await repo.save(registro);
     });
 
     return this.obtenerTitular(tramiteId);

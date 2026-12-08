@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, FindOptionsWhere, IsNull, LessThanOrEqual, Repository } from 'typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  IsNull,
+  LessThanOrEqual,
+  Repository,
+} from 'typeorm';
 
 import { CalculoTributario } from './entities/calculo-tributario.entity';
 import { Transmision } from '../transmision/entities/transmision.entity';
@@ -31,9 +37,13 @@ import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dt
 
 function fechaLaPaz(): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   }).formatToParts(new Date());
-  const valor = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? '';
+  const valor = (tipo: string) =>
+    partes.find((parte) => parte.type === tipo)?.value ?? '';
   return `${valor('year')}-${valor('month')}-${valor('day')}`;
 }
 
@@ -44,24 +54,99 @@ function sumarDias(fecha: string, dias: number): string {
 }
 
 function diferenciaDias(inicio: string, fin: string): number {
-  return Math.max(0, Math.floor((Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86_400_000));
+  return Math.max(
+    0,
+    Math.floor(
+      (Date.parse(`${fin}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) /
+        86_400_000,
+    ),
+  );
 }
 
 function monto2(valor: number): string {
   return (Math.round((valor + Number.EPSILON) * 100) / 100).toFixed(2);
 }
 
+function enteroExcel(valor: number): number {
+  return Math.floor(valor + 0.5);
+}
+
+function sumarAnios(fecha: string, anios: number): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  // Replica DATE(año + n, mes, día) de Excel, incluido el desbordamiento de 29-feb.
+  return new Date(Date.UTC(anio + anios, mes - 1, dia))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function interesCompuesto(
+  base: number,
+  tasaAnual: number,
+  dias: number,
+): number {
+  if (dias <= 0) return 0;
+  const factor =
+    Math.round(((1 + tasaAnual / 360) ** dias - 1) * 100_000) / 100_000;
+  return base * factor;
+}
+
 function numeroEnLetrasMenorMil(numero: number): string {
-  const unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
-  const especiales = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
-  const decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-  const centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+  const unidades = [
+    '',
+    'uno',
+    'dos',
+    'tres',
+    'cuatro',
+    'cinco',
+    'seis',
+    'siete',
+    'ocho',
+    'nueve',
+  ];
+  const especiales = [
+    'diez',
+    'once',
+    'doce',
+    'trece',
+    'catorce',
+    'quince',
+    'dieciséis',
+    'diecisiete',
+    'dieciocho',
+    'diecinueve',
+    'veinte',
+  ];
+  const decenas = [
+    '',
+    '',
+    'veinte',
+    'treinta',
+    'cuarenta',
+    'cincuenta',
+    'sesenta',
+    'setenta',
+    'ochenta',
+    'noventa',
+  ];
+  const centenas = [
+    '',
+    'ciento',
+    'doscientos',
+    'trescientos',
+    'cuatrocientos',
+    'quinientos',
+    'seiscientos',
+    'setecientos',
+    'ochocientos',
+    'novecientos',
+  ];
   if (numero === 0) return 'cero';
   if (numero === 100) return 'cien';
   if (numero <= 9) return unidades[numero];
   if (numero <= 20) return especiales[numero - 10];
   if (numero < 30) return `veinti${unidades[numero - 20]}`;
-  if (numero < 100) return `${decenas[Math.floor(numero / 10)]}${numero % 10 ? ` y ${unidades[numero % 10]}` : ''}`;
+  if (numero < 100)
+    return `${decenas[Math.floor(numero / 10)]}${numero % 10 ? ` y ${unidades[numero % 10]}` : ''}`;
   return `${centenas[Math.floor(numero / 100)]}${numero % 100 ? ` ${numeroEnLetrasMenorMil(numero % 100)}` : ''}`;
 }
 
@@ -76,9 +161,14 @@ function numeroEnLetras(numero: number): string {
   return `${millones === 1 ? 'un millón' : `${numeroEnLetras(millones)} millones`}${entero % 1_000_000 ? ` ${numeroEnLetras(entero % 1_000_000)}` : ''}`;
 }
 
-function fechaFormatoBoliviano(valor: string | Date | null | undefined): string {
+function fechaFormatoBoliviano(
+  valor: string | Date | null | undefined,
+): string {
   if (!valor) return '—';
-  const fecha = typeof valor === 'string' ? valor.slice(0, 10) : valor.toISOString().slice(0, 10);
+  const fecha =
+    typeof valor === 'string'
+      ? valor.slice(0, 10)
+      : valor.toISOString().slice(0, 10);
   const [anio, mes, dia] = fecha.split('-');
   return anio && mes && dia ? `${dia}-${mes}-${anio}` : '—';
 }
@@ -121,42 +211,91 @@ export class CalculoTributarioService {
       where: { id: dto.transmision_id, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: { subtipo_tramite: true },
     });
-    if (!transmision) throw new NotFoundException('No se encontró la transmisión activa.');
+    if (!transmision)
+      throw new NotFoundException('No se encontró la transmisión activa.');
     if (!transmision.fecha_hecho_generador) {
-      throw new BadRequestException('Registre primero la fecha del hecho generador.');
+      throw new BadRequestException(
+        'Registre primero la fecha del hecho generador.',
+      );
     }
 
     const alicuota = await this.alicuotaRepository.findOne({
       where: { id: dto.alicuota_id, estado: 'ACTIVO', deletedAt: IsNull() },
     });
-    if (!alicuota || alicuota.tipo_tramite_id !== transmision.subtipo_tramite.tipo_tramite_id) {
-      throw new BadRequestException('Seleccione una alícuota activa para este tipo de trámite.');
+    if (
+      !alicuota ||
+      alicuota.tipo_tramite_id !== transmision.subtipo_tramite.tipo_tramite_id
+    ) {
+      throw new BadRequestException(
+        'Seleccione una alícuota activa para este tipo de trámite.',
+      );
     }
     const fechaHecho = transmision.fecha_hecho_generador;
-    if (alicuota.vigente_desde > fechaHecho || (alicuota.vigente_hasta && alicuota.vigente_hasta < fechaHecho)) {
-      throw new BadRequestException('La alícuota seleccionada no estaba vigente en la fecha del hecho generador.');
+    if (
+      alicuota.vigente_desde > fechaHecho ||
+      (alicuota.vigente_hasta && alicuota.vigente_hasta < fechaHecho)
+    ) {
+      throw new BadRequestException(
+        'La alícuota seleccionada no estaba vigente en la fecha del hecho generador.',
+      );
     }
 
     const baseDeclarada = Number(transmision.base_imponible_dec ?? 0);
     const baseDocumental = Number(transmision.base_imponible_doc ?? 0);
     const baseReferencia = Math.max(baseDeclarada, baseDocumental);
     if (!Number.isFinite(baseReferencia) || baseReferencia <= 0) {
-      throw new BadRequestException('Registre una base declarada o documental mayor que cero.');
+      throw new BadRequestException(
+        'Registre una base declarada o documental mayor que cero.',
+      );
     }
 
     const fechaMesAnterior = new Date(`${fechaHecho}T00:00:00.000Z`);
-    const ufvObjetivoMes = new Date(Date.UTC(fechaMesAnterior.getUTCFullYear(), fechaMesAnterior.getUTCMonth(), 0)).toISOString().slice(0, 10);
+    const ufvObjetivoMes = new Date(
+      Date.UTC(
+        fechaMesAnterior.getUTCFullYear(),
+        fechaMesAnterior.getUTCMonth(),
+        0,
+      ),
+    )
+      .toISOString()
+      .slice(0, 10);
     const ufvObjetivoAnio = `${Number(fechaHecho.slice(0, 4)) - 1}-12-31`;
     const fechaLiquidacion = transmision.fecha_liquidacion ?? fechaLaPaz();
     const [ufvMes, ufvAnio, ufvLiquidacion] = await Promise.all([
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoMes), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoAnio), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(fechaLiquidacion), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+      this.ufvRepository.findOne({
+        where: {
+          fecha: LessThanOrEqual(ufvObjetivoMes),
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { fecha: 'DESC' },
+      }),
+      this.ufvRepository.findOne({
+        where: {
+          fecha: LessThanOrEqual(ufvObjetivoAnio),
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { fecha: 'DESC' },
+      }),
+      this.ufvRepository.findOne({
+        where: {
+          fecha: LessThanOrEqual(fechaLiquidacion),
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { fecha: 'DESC' },
+      }),
     ]);
     const fechasUfvFaltantes: string[] = [];
-    if (!ufvMes) fechasUfvFaltantes.push(`cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`);
+    if (!ufvMes)
+      fechasUfvFaltantes.push(
+        `cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`,
+      );
     if (!ufvAnio || Number(ufvAnio.valor) <= 0) {
-      fechasUfvFaltantes.push(`cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`);
+      fechasUfvFaltantes.push(
+        `cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`,
+      );
     }
     if (fechasUfvFaltantes.length) {
       throw new BadRequestException(
@@ -164,16 +303,24 @@ export class CalculoTributarioService {
       );
     }
     if (!ufvMes || !ufvAnio) {
-      throw new BadRequestException('No se pudieron recuperar los valores UFV históricos requeridos.');
+      throw new BadRequestException(
+        'No se pudieron recuperar los valores UFV históricos requeridos.',
+      );
     }
 
-    const baseActualizada = baseReferencia * Number(ufvMes.valor) / Number(ufvAnio.valor);
+    const baseActualizada =
+      (baseReferencia * Number(ufvMes.valor)) / Number(ufvAnio.valor);
     const porcentaje = Number(alicuota.porcentaje);
     if (!Number.isFinite(porcentaje) || porcentaje <= 0) {
-      throw new BadRequestException('La alícuota debe tener un porcentaje mayor que cero.');
+      throw new BadRequestException(
+        'La alícuota debe tener un porcentaje mayor que cero.',
+      );
     }
-    const tributo = baseActualizada * porcentaje / 100;
-    const fechaLimite = await this.calcularFechaLimite(fechaHecho, dto.tipo_transmision);
+    const tributo = (baseActualizada * porcentaje) / 100;
+    const fechaLimite = await this.calcularFechaLimite(
+      fechaHecho,
+      dto.tipo_transmision,
+    );
     const hoy = fechaLaPaz();
     const vencido = hoy > fechaLimite;
     const diasMora = vencido ? diferenciaDias(fechaLimite, hoy) : 0;
@@ -191,7 +338,9 @@ export class CalculoTributarioService {
         ufv_valor_mes_anterior: String(ufvMes.valor),
         ufv_valor_anio_anterior: String(ufvAnio.valor),
         ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
-        ufv_valor_liquidacion: ufvLiquidacion ? String(ufvLiquidacion.valor) : null,
+        ufv_valor_liquidacion: ufvLiquidacion
+          ? String(ufvLiquidacion.valor)
+          : null,
         base_declarada: transmision.base_imponible_dec,
         base_documental: transmision.base_imponible_doc,
         base_referencia: monto2(baseReferencia),
@@ -199,7 +348,9 @@ export class CalculoTributarioService {
         porcentaje_ingresado: alicuota.porcentaje,
         alicuota_parentesco: alicuota.parentesco,
         recargos_pendientes: vencido,
-        advertencia: vencido ? 'El plazo venció; intereses y multa no están incluidos.' : 'Cálculo del tributo base; no se aplican recargos de mora.',
+        advertencia: vencido
+          ? 'El plazo venció; intereses y multa no están incluidos.'
+          : 'Cálculo del tributo base; no se aplican recargos de mora.',
       },
       base_imponible: monto2(baseActualizada),
       alicuota_aplicada: Number(porcentaje).toFixed(4),
@@ -225,14 +376,15 @@ export class CalculoTributarioService {
     idUsuario: string,
   ): Promise<CalculoTributarioResponse> {
     const vistaPrevia = await this.previsualizar(dto);
-    const { puede_pagar: _puedePagar, recargos_pendientes: _recargosPendientes, ...datosPersistibles } = vistaPrevia;
+    const {
+      puede_pagar: _puedePagar,
+      recargos_pendientes: _recargosPendientes,
+      ...datosPersistibles
+    } = vistaPrevia;
 
     // Aun vencido se conserva el cálculo del tributo base para revisión, pero
     // no queda vigente ni habilita pagos hasta definir y aplicar los recargos.
-    await this.calculoRepository.update(
-      { transmision_id: dto.transmision_id, vigente: true },
-      { vigente: false },
-    );
+    await this.desactivarCalculosVigentes(dto.transmision_id);
     const entidad = this.calculoRepository.create({
       ...datosPersistibles,
       usuario_id: idUsuario,
@@ -243,90 +395,211 @@ export class CalculoTributarioService {
     return mapearRespuesta(guardada);
   }
 
-  async simular(dto: SimularCalculoTributarioDto): Promise<SimulacionCalculoTributarioResponse> {
+  async simular(
+    dto: SimularCalculoTributarioDto,
+  ): Promise<SimulacionCalculoTributarioResponse> {
     // Simulación deliberadamente de solo lectura: consulta alícuota, UFV y calendario.
     // No crea ni actualiza transmisiones, cálculos, liquidaciones o pagos.
     const alicuota = await this.alicuotaRepository.findOne({
       where: { id: dto.alicuota_id, estado: 'ACTIVO', deletedAt: IsNull() },
     });
     if (!alicuota || alicuota.tipo_tramite_id !== dto.tipo_tramite_id) {
-      throw new BadRequestException('Seleccione una alícuota activa para el tipo de trámite elegido.');
+      throw new BadRequestException(
+        'Seleccione una alícuota activa para el tipo de trámite elegido.',
+      );
     }
-    if (alicuota.vigente_desde > dto.fecha_hecho_generador || (alicuota.vigente_hasta && alicuota.vigente_hasta < dto.fecha_hecho_generador)) {
-      throw new BadRequestException('La alícuota seleccionada no estaba vigente en la fecha del hecho generador.');
+    if (
+      alicuota.vigente_desde > dto.fecha_hecho_generador ||
+      (alicuota.vigente_hasta &&
+        alicuota.vigente_hasta < dto.fecha_hecho_generador)
+    ) {
+      throw new BadRequestException(
+        'La alícuota seleccionada no estaba vigente en la fecha del hecho generador.',
+      );
     }
 
     const baseDeclarada = Number(dto.base_imponible_declarada ?? 0);
     const baseDocumental = Number(dto.base_imponible_documental ?? 0);
     const baseReferencia = Math.max(baseDeclarada, baseDocumental);
     if (!Number.isFinite(baseReferencia) || baseReferencia <= 0) {
-      throw new BadRequestException('Ingrese una base declarada o documental mayor que cero.');
+      throw new BadRequestException(
+        'Ingrese una base declarada o documental mayor que cero.',
+      );
     }
 
     const fechaHecho = dto.fecha_hecho_generador;
-    const fechaMesAnterior = new Date(`${fechaHecho}T00:00:00.000Z`);
-    const ufvObjetivoMes = new Date(Date.UTC(fechaMesAnterior.getUTCFullYear(), fechaMesAnterior.getUTCMonth(), 0)).toISOString().slice(0, 10);
-    const ufvObjetivoAnio = `${Number(fechaHecho.slice(0, 4)) - 1}-12-31`;
-    const [ufvMes, ufvAnio, ufvLiquidacion] = await Promise.all([
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoMes), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(ufvObjetivoAnio), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
-      this.ufvRepository.findOne({ where: { fecha: LessThanOrEqual(dto.fecha_liquidacion), estado: 'ACTIVO', deletedAt: IsNull() }, order: { fecha: 'DESC' } }),
+    const fechaLimite = await this.calcularFechaLimite(
+      fechaHecho,
+      dto.tipo_transmision,
+    );
+    const [ufvVencimiento, ufvLiquidacion] = await Promise.all([
+      this.ufvRepository.findOne({
+        where: {
+          fecha: LessThanOrEqual(fechaLimite),
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { fecha: 'DESC' },
+      }),
+      this.ufvRepository.findOne({
+        where: {
+          fecha: LessThanOrEqual(dto.fecha_liquidacion),
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { fecha: 'DESC' },
+      }),
     ]);
     const faltantes: string[] = [];
-    if (!ufvMes) faltantes.push(`cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`);
-    if (!ufvAnio || Number(ufvAnio.valor) <= 0) faltantes.push(`cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`);
-    if (faltantes.length) {
-      throw new BadRequestException(`Faltan valores UFV históricos para calcular la base: ${faltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`);
-    }
-    if (!ufvMes || !ufvAnio) throw new BadRequestException('No se pudieron recuperar los valores UFV históricos requeridos.');
+    if (!ufvVencimiento || Number(ufvVencimiento.valor) <= 0)
+      faltantes.push(
+        `fecha de vencimiento (${fechaLimite} o una fecha previa)`,
+      );
+    if (!ufvLiquidacion || Number(ufvLiquidacion.valor) <= 0)
+      faltantes.push(
+        `fecha estimada de liquidación (${dto.fecha_liquidacion} o una fecha previa)`,
+      );
+    if (faltantes.length)
+      throw new BadRequestException(
+        `Faltan valores UFV históricos para calcular: ${faltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`,
+      );
+    if (!ufvVencimiento || !ufvLiquidacion)
+      throw new BadRequestException(
+        'No se pudieron recuperar los valores UFV requeridos.',
+      );
 
     const porcentaje = Number(alicuota.porcentaje);
-    if (!Number.isFinite(porcentaje) || porcentaje <= 0) throw new BadRequestException('La alícuota debe tener un porcentaje mayor que cero.');
-    const baseActualizada = baseReferencia * Number(ufvMes.valor) / Number(ufvAnio.valor);
-    const tributo = baseActualizada * porcentaje / 100;
-    const fechaLimite = await this.calcularFechaLimite(fechaHecho, dto.tipo_transmision);
-    const hoy = fechaLaPaz();
-    const vencido = hoy > fechaLimite;
+    if (!Number.isFinite(porcentaje) || porcentaje <= 0)
+      throw new BadRequestException(
+        'La alícuota debe tener un porcentaje mayor que cero.',
+      );
+    const vencido = dto.fecha_liquidacion > fechaLimite;
+    const ufvVencimientoValor = Number(ufvVencimiento.valor);
+    const ufvLiquidacionValor = Number(ufvLiquidacion.valor);
+    const baseActualizada =
+      (baseReferencia * ufvLiquidacionValor) / ufvVencimientoValor;
+    const tributoOmitido = enteroExcel((baseReferencia * porcentaje) / 100);
+    const mantenimientoValor = enteroExcel(
+      tributoOmitido * (ufvLiquidacionValor / ufvVencimientoValor - 1),
+    );
+    const tributoActualizado = tributoOmitido + mantenimientoValor;
+    const corteCuatroAnios = sumarAnios(fechaLimite, 4);
+    const corteSieteAnios = sumarAnios(fechaLimite, 7);
+    const diasTramo4 = vencido
+      ? diferenciaDias(
+          fechaLimite,
+          dto.fecha_liquidacion < corteCuatroAnios
+            ? dto.fecha_liquidacion
+            : corteCuatroAnios,
+        )
+      : 0;
+    const diasTramo6 =
+      vencido && dto.fecha_liquidacion > corteCuatroAnios
+        ? diferenciaDias(
+            corteCuatroAnios,
+            dto.fecha_liquidacion < corteSieteAnios
+              ? dto.fecha_liquidacion
+              : corteSieteAnios,
+          )
+        : 0;
+    const diasTramo10 =
+      vencido && dto.fecha_liquidacion > corteSieteAnios
+        ? diferenciaDias(corteSieteAnios, dto.fecha_liquidacion)
+        : 0;
+    const interes4 = interesCompuesto(tributoActualizado, 0.04, diasTramo4);
+    const interes6 = interesCompuesto(tributoActualizado, 0.06, diasTramo6);
+    const interes10 = interesCompuesto(tributoActualizado, 0.1, diasTramo10);
+    const intereses = enteroExcel(interes4 + interes6 + interes10);
+    const multaUfv = vencido
+      ? dto.tipo_contribuyente === 'JURIDICA'
+        ? 400
+        : 150
+      : 0;
+    const multa = multaUfv * ufvLiquidacionValor;
+    const pagoACuenta = Number(dto.pago_a_cuenta ?? 0);
+    if (!Number.isFinite(pagoACuenta) || pagoACuenta < 0)
+      throw new BadRequestException(
+        'El pago a cuenta debe ser un importe válido mayor o igual a cero.',
+      );
+    const sancionConducta = Number(dto.sancion_conducta ?? 0);
+    if (!Number.isFinite(sancionConducta) || sancionConducta < 0)
+      throw new BadRequestException(
+        'La sanción por conducta debe ser un importe válido mayor o igual a cero.',
+      );
+    const incentivo =
+      dto.fecha_liquidacion <= '2016-08-31' ? sancionConducta * 0.1 : 0;
+    const sancionNeta = sancionConducta - incentivo;
+    const deudaTributaria = enteroExcel(
+      tributoActualizado + intereses + sancionNeta,
+    );
+    const totalBruto = deudaTributaria + multa;
+    const totalPagar = Math.max(0, totalBruto - pagoACuenta);
 
     return {
       tipo_tramite_id: dto.tipo_tramite_id,
       alicuota_id: alicuota.id,
-      version_formula: 'UFV_ALICUOTA_SIN_RECARGOS_V1',
+      version_formula: 'UFV_LEY_812_INTERESES_ESCALONADOS_V2',
       parametros_aplicados: {
         simulacion: true,
         fecha_hecho_generador: fechaHecho,
         fecha_liquidacion: dto.fecha_liquidacion,
         tipo_transmision: dto.tipo_transmision,
-        ufv_fecha_base: ufvMes.fecha,
-        ufv_base_anual_fecha: ufvAnio.fecha,
-        ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
-        ufv_valor_liquidacion: ufvLiquidacion ? String(ufvLiquidacion.valor) : null,
-        ufv_valor_mes_anterior: String(ufvMes.valor),
-        ufv_valor_anio_anterior: String(ufvAnio.valor),
+        tipo_contribuyente: dto.tipo_contribuyente,
+        fecha_vencimiento: fechaLimite,
+        ufv_fecha_vencimiento: ufvVencimiento.fecha,
+        ufv_valor_vencimiento: String(ufvVencimiento.valor),
+        ufv_fecha_liquidacion: ufvLiquidacion.fecha,
+        ufv_valor_liquidacion: String(ufvLiquidacion.valor),
         base_declarada: monto2(baseDeclarada),
         base_documental: monto2(baseDocumental),
         base_referencia: monto2(baseReferencia),
         base_actualizada: monto2(baseActualizada),
+        tributo_omitido: monto2(tributoOmitido),
+        mantenimiento_valor: monto2(mantenimientoValor),
+        tributo_actualizado: monto2(tributoActualizado),
+        dias_interes_4: diasTramo4,
+        dias_interes_6: diasTramo6,
+        dias_interes_10: diasTramo10,
+        intereses_4: monto2(interes4),
+        intereses_6: monto2(interes6),
+        intereses_10: monto2(interes10),
+        multa_ufv: multaUfv,
+        sancion_conducta: monto2(sancionConducta),
+        incentivo_sancion: monto2(incentivo),
+        pago_a_cuenta: monto2(pagoACuenta),
+        total_bruto: monto2(totalBruto),
         porcentaje_ingresado: alicuota.porcentaje,
         alicuota_parentesco: alicuota.parentesco,
-        recargos_pendientes: vencido,
-        advertencia: vencido ? 'El plazo venció; intereses y multa no están incluidos.' : 'Simulación del tributo base; no se aplican recargos de mora.',
+        recargos_pendientes: false,
+        advertencia:
+          'Simulación referencial basada en las fórmulas del Excel. No registra liquidación ni pago.',
       },
       base_imponible: monto2(baseActualizada),
+      base_actualizada: monto2(baseActualizada),
+      mantenimiento_valor: monto2(mantenimientoValor),
+      tributo_actualizado: monto2(tributoActualizado),
       alicuota_aplicada: porcentaje.toFixed(4),
-      tributo_omitido: monto2(tributo),
-      interes_aplicado: '0.0000',
-      intereses: '0.00',
-      multa: '0.00',
-      exencion: '0.00',
-      pago_a_cuenta: '0.00',
-      deuda_tributaria: monto2(tributo),
-      total_pagar: monto2(tributo),
-      dias_mora: vencido ? diferenciaDias(fechaLimite, hoy) : 0,
+      tributo_omitido: monto2(tributoOmitido),
+      interes_aplicado: vencido ? '4.0000 / 6.0000 / 10.0000' : '0.0000',
+      intereses_4: monto2(interes4),
+      intereses_6: monto2(interes6),
+      intereses_10: monto2(interes10),
+      intereses: monto2(intereses),
+      multa: monto2(multa),
+      multa_ufv: monto2(multaUfv),
+      sancion_conducta: monto2(sancionNeta),
+      exencion: monto2(incentivo),
+      pago_a_cuenta: monto2(pagoACuenta),
+      total_bruto: monto2(totalBruto),
+      deuda_tributaria: monto2(deudaTributaria),
+      total_pagar: monto2(totalPagar),
+      dias_mora: vencido
+        ? diferenciaDias(fechaLimite, dto.fecha_liquidacion)
+        : 0,
       fecha_limite_pago: fechaLimite,
       vigente: !vencido,
       puede_pagar: false,
-      recargos_pendientes: vencido,
+      recargos_pendientes: false,
     };
   }
 
@@ -340,27 +613,43 @@ export class CalculoTributarioService {
         mueble: true,
       },
     });
-    if (!transmision) throw new NotFoundException('No se encontró la liquidación tributaria.');
+    if (!transmision)
+      throw new NotFoundException('No se encontró la liquidación tributaria.');
 
     const calculo = await this.calculoRepository.findOne({
-      where: { transmision_id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
       relations: { usuario: true },
       order: { fecha_calculo: 'DESC' },
     });
-    if (!calculo) throw new BadRequestException('Calcule la liquidación antes de generar la proforma.');
+    if (!calculo)
+      throw new BadRequestException(
+        'Calcule la liquidación antes de generar la proforma.',
+      );
 
     const personaNatural = transmision.tramite.persona_natural;
     const personaJuridica = transmision.tramite.persona_juridica;
     const nombre = personaNatural
-      ? [personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno].filter(Boolean).join(' ')
-      : personaJuridica?.razon_social ?? '—';
+      ? [
+          personaNatural.nombres,
+          personaNatural.apellido_paterno,
+          personaNatural.apellido_materno,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : (personaJuridica?.razon_social ?? '—');
     const documento = personaNatural
       ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''} ${personaNatural.expedido ?? ''}`.trim()
       : `NIT ${personaJuridica?.nit ?? '—'}`;
-    const domicilio = personaNatural?.domicilio ?? personaJuridica?.domicilio ?? '—';
+    const domicilio =
+      personaNatural?.domicilio ?? personaJuridica?.domicilio ?? '—';
     const bien = transmision.inmueble
       ? {
-          area: transmision.inmueble.zona ?? transmision.inmueble.localidad ?? '—',
+          area:
+            transmision.inmueble.zona ?? transmision.inmueble.localidad ?? '—',
           tipo: transmision.inmueble.tipo_inmueble ?? 'Inmueble',
           direccion: transmision.inmueble.direccion,
         }
@@ -368,19 +657,38 @@ export class CalculoTributarioService {
         ? {
             area: '—',
             tipo: transmision.mueble.tipo_bien,
-            direccion: [transmision.mueble.marca, transmision.mueble.modelo, transmision.mueble.placa].filter(Boolean).join(' · ') || transmision.mueble.descripcion,
+            direccion:
+              [
+                transmision.mueble.marca,
+                transmision.mueble.modelo,
+                transmision.mueble.placa,
+              ]
+                .filter(Boolean)
+                .join(' · ') || transmision.mueble.descripcion,
           }
         : { area: '—', tipo: '—', direccion: '—' };
     const total = Number(calculo.total_pagar) || 0;
-    const centavos = (Math.round(total * 100) % 100).toString().padStart(2, '0');
-    const valorUfv = String(calculo.parametros_aplicados.ufv_valor_liquidacion ?? '—');
-    const titulo = /SUCES|HERENCIA|LEG[IÍ]TIMA/i.test(transmision.subtipo_tramite.nombre)
+    const centavos = (Math.round(total * 100) % 100)
+      .toString()
+      .padStart(2, '0');
+    const valorUfv = String(
+      calculo.parametros_aplicados.ufv_valor_liquidacion ?? '—',
+    );
+    const titulo = /SUCES|HERENCIA|LEG[IÍ]TIMA/i.test(
+      transmision.subtipo_tramite.nombre,
+    )
       ? 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS SUCESIONES GRATUITAS DE BIENES'
       : 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS TRANSFERENCIAS';
-    const escapar = (valor: string | number | null | undefined) => String(valor ?? '—')
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    const fechaLiquidacion = fechaFormatoBoliviano(transmision.fecha_liquidacion ?? calculo.fecha_calculo);
+    const escapar = (valor: string | number | null | undefined) =>
+      String(valor ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const fechaLiquidacion = fechaFormatoBoliviano(
+      transmision.fecha_liquidacion ?? calculo.fecha_calculo,
+    );
     const fechaHecho = fechaFormatoBoliviano(transmision.fecha_hecho_generador);
     const nro = escapar(transmision.tramite.nro_tramite);
     const detalleBien = `<p><b>Área:</b> ${escapar(bien.area)}</p><p><b>Tipo de bien:</b> ${escapar(bien.tipo)}</p><p><b>Dirección del bien:</b> ${escapar(bien.direccion)}</p>`;
@@ -410,9 +718,15 @@ export class CalculoTributarioService {
     let habiles = 0;
     const finConsulta = sumarDias(fechaHecho, 20);
     const excepciones = await this.calendarioRepository.find({
-      where: { fecha: Between(fechaHecho, finConsulta), estado: 'ACTIVO', deletedAt: IsNull() },
+      where: {
+        fecha: Between(fechaHecho, finConsulta),
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
     });
-    const porFecha = new Map(excepciones.map((dia) => [dia.fecha, dia.dia_habil]));
+    const porFecha = new Map(
+      excepciones.map((dia) => [dia.fecha, dia.dia_habil]),
+    );
     let intentos = 0;
     while (habiles < 5 && intentos < 365) {
       intentos += 1;
@@ -422,7 +736,9 @@ export class CalculoTributarioService {
       if (habil) habiles += 1;
     }
     if (habiles < 5) {
-      throw new BadRequestException('No se pudo determinar el plazo hábil en el calendario institucional.');
+      throw new BadRequestException(
+        'No se pudo determinar el plazo hábil en el calendario institucional.',
+      );
     }
     return fecha;
   }
@@ -473,10 +789,7 @@ export class CalculoTributarioService {
     await this.validarReferencias(dto);
 
     // Versionado: marcar cálculos anteriores como no vigentes
-    await this.calculoRepository.update(
-      { transmision_id: dto.transmision_id, vigente: true },
-      { vigente: false },
-    );
+    await this.desactivarCalculosVigentes(dto.transmision_id);
 
     const entidad = this.calculoRepository.create({
       ...dto,
@@ -546,7 +859,11 @@ export class CalculoTributarioService {
         where: filtros,
         relations: {
           transmision: {
-            tramite: { tipo_tramite: true, persona_natural: true, persona_juridica: true },
+            tramite: {
+              tipo_tramite: true,
+              persona_natural: true,
+              persona_juridica: true,
+            },
             subtipo_tramite: true,
           },
           alicuota: true,
@@ -587,7 +904,11 @@ export class CalculoTributarioService {
       where: { id },
       relations: {
         transmision: {
-          tramite: { tipo_tramite: true, persona_natural: true, persona_juridica: true },
+          tramite: {
+            tipo_tramite: true,
+            persona_natural: true,
+            persona_juridica: true,
+          },
           subtipo_tramite: true,
         },
         alicuota: true,
@@ -628,10 +949,7 @@ export class CalculoTributarioService {
 
     if (dto.vigente !== undefined) {
       if (dto.vigente === true && !entidad.vigente) {
-        await this.calculoRepository.update(
-          { transmision_id: entidad.transmision_id, vigente: true },
-          { vigente: false },
-        );
+        await this.desactivarCalculosVigentes(entidad.transmision_id);
       }
       entidad.vigente = dto.vigente;
     }
@@ -643,6 +961,18 @@ export class CalculoTributarioService {
     return {
       message: 'Cálculo tributario actualizado correctamente.',
     };
+  }
+
+  private async desactivarCalculosVigentes(
+    transmisionId: string,
+  ): Promise<void> {
+    const calculosVigentes = await this.calculoRepository.find({
+      where: { transmision_id: transmisionId, vigente: true },
+    });
+    if (calculosVigentes.length === 0) return;
+
+    for (const calculo of calculosVigentes) calculo.vigente = false;
+    await this.calculoRepository.save(calculosVigentes);
   }
 
   async cambiarEstado(

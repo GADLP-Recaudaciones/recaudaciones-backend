@@ -34,4 +34,20 @@ export class SimularCalculoTributarioDto {
   @ApiProperty({ enum: ['SUCESION', 'ENTRE_VIVOS'] })
   @IsIn(['SUCESION', 'ENTRE_VIVOS'])
   tipo_transmision!: 'SUCESION' | 'ENTRE_VIVOS';
+
+  @ApiProperty({ enum: ['NATURAL', 'JURIDICA'], default: 'NATURAL' })
+  @IsIn(['NATURAL', 'JURIDICA'])
+  tipo_contribuyente!: 'NATURAL' | 'JURIDICA';
+
+  @ApiProperty({ example: 0, description: 'Pagos a cuenta previos, en Bs.' })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  pago_a_cuenta!: number;
+
+  @ApiProperty({ example: 0, description: 'Sanción por conducta ingresada en Bs., si corresponde.' })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  sancion_conducta!: number;
 }

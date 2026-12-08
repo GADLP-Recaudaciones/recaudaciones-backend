@@ -21,6 +21,7 @@ import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-m
 import { construirDatosAutorizacion } from './authorization-data.util';
 import type { DatosAutorizacionLogin } from './authorization-data.util';
 import { SesionService } from '../seguridad/sesion/sesion.service';
+import { establecerUsuarioAuditoria } from '../../common/auditoria/contexto-auditoria';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -32,7 +33,7 @@ export class AuthService implements OnModuleInit {
   private readonly MAX_RECONNECT_ATTEMPTS = 5;
   private reconnectAttempts = 0;
 
-    constructor(
+  constructor(
     private jwtService: JwtService,
     private configService: ConfigService,
     @InjectRepository(Usuario)
@@ -627,9 +628,12 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-    async login(
+  async login(
     user: any,
-    contextoConexion: { ipAddress?: string | null; userAgent?: string | null } = {},
+    contextoConexion: {
+      ipAddress?: string | null;
+      userAgent?: string | null;
+    } = {},
   ) {
     this.logger.log(`🔐 Generando token para: ${user.username}`);
 
@@ -655,7 +659,7 @@ export class AuthService implements OnModuleInit {
       permissions: autorizacion.permisos,
     };
 
-        const token = this.jwtService.sign(payload);
+    const token = this.jwtService.sign(payload);
     await this.actualizarUltimoAcceso(user.username);
 
     // Registro de la sesión. Es best-effort: un fallo de escritura no debe
@@ -773,10 +777,13 @@ export class AuthService implements OnModuleInit {
    */
   private async actualizarUltimoAcceso(username: string): Promise<void> {
     try {
-      await this.usuarioRepository.update(
-        { username },
-        { ultimoAcceso: new Date() },
-      );
+      const usuario = await this.usuarioRepository.findOne({
+        where: { username },
+      });
+      if (!usuario) return;
+      establecerUsuarioAuditoria(usuario.id);
+      usuario.ultimoAcceso = new Date();
+      await this.usuarioRepository.save(usuario);
     } catch {
       this.logger.warn(`No se pudo actualizar ultimo_acceso para ${username}`);
     }

@@ -12,6 +12,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Patch,
   Param,
@@ -36,6 +37,7 @@ import { UpdateUsuarioRolDto } from './dto/update-usuario-rol.dto';
 import { QueryUsuarioRolDto } from './dto/query-usuario-rol.dto';
 import { AsignarVariosUsuarioRolDto } from './dto/crear-varios-usuario-rol.dto';
 import { DesactivarVariosUsuarioRolDto } from './dto/desactivar-varios-usuario-rol.dto';
+import { ReemplazarRolesUsuarioDto } from './dto/reemplazar-roles-usuario.dto';
 import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
@@ -133,6 +135,30 @@ export class UsuarioRolController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.usuarioRolService.asignarVarios(usuario_id, dto, userId);
+  }
+
+  @Put('usuario/:usuario_id/roles')
+  @ApiOperation({
+    summary: 'Reemplazar roles de un usuario',
+    description:
+      'Actualiza en una transacción todos los roles asignados. Una lista vacía retira todas las asignaciones.',
+  })
+  @ApiParam({
+    name: 'usuario_id',
+    description: 'Identificador UUID del usuario.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Roles actualizados correctamente.',
+  })
+  @ApiResponse({ status: 404, description: 'Usuario o rol no encontrado.' })
+  @ApiResponse({ status: 409, description: 'El usuario está inactivo.' })
+  reemplazarRoles(
+    @Param('usuario_id') usuario_id: string,
+    @Body() dto: ReemplazarRolesUsuarioDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.usuarioRolService.reemplazarRoles(usuario_id, dto, userId);
   }
 
   /*
