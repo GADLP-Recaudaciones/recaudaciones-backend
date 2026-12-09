@@ -113,6 +113,7 @@ export class MunicipioService {
     return provincias.map((provincia) => ({
       id: provincia.id,
       codigo_provincia: provincia.codigo_provincia,
+      codigo_departamento: provincia.departamento?.codigo_departamento ?? '',
       nombre: provincia.nombre,
       departamento_id: provincia.departamento_id,
       departamento_nombre: provincia.departamento?.nombre ?? '',
@@ -137,13 +138,15 @@ export class MunicipioService {
   }
 
   async crear(dto: CreateMunicipioDto, usuarioId: string): Promise<MunicipioMessageResponse> {
-    await this.validarProvinciaActiva(dto.provincia_id);
-    if (await this.municipioRepository.exists({ where: { codigo_municipio: dto.codigo_municipio } })) {
+    const provincia = await this.validarProvinciaActiva(dto.provincia_id);
+    const codigo_municipio = this.generarCodigoMunicipio(provincia);
+    if (await this.municipioRepository.exists({ where: { codigo_municipio } })) {
       throw new ConflictException('Ya existe un municipio con ese código.');
     }
 
     const municipio = this.municipioRepository.create({
       ...dto,
+      codigo_municipio,
       estado: 'ACTIVO',
       createdAt: new Date(),
       deletedAt: null,
@@ -173,15 +176,21 @@ export class MunicipioService {
     if (municipio.estado !== 'ACTIVO') {
       throw new BadRequestException('No se puede editar un municipio inactivo.');
     }
-    if (dto.provincia_id) await this.validarProvinciaActiva(dto.provincia_id);
-    if (dto.codigo_municipio && dto.codigo_municipio !== municipio.codigo_municipio) {
+
+    let codigo_municipio = municipio.codigo_municipio;
+    if (dto.provincia_id) {
+      const provincia = await this.validarProvinciaActiva(dto.provincia_id);
+      codigo_municipio = this.generarCodigoMunicipio(provincia);
+    }
+    if (codigo_municipio !== municipio.codigo_municipio) {
       const duplicado = await this.municipioRepository.exists({
-        where: { codigo_municipio: dto.codigo_municipio },
+        where: { codigo_municipio },
       });
       if (duplicado) throw new ConflictException('Ya existe un municipio con ese código.');
     }
 
     Object.assign(municipio, dto);
+    municipio.codigo_municipio = codigo_municipio;
     if (dto.provincia_id) municipio.provincia = { id: dto.provincia_id } as ProvinciaMunicipio;
     municipio.updatedAt = new Date();
     municipio._user_update = usuarioId;
@@ -215,7 +224,7 @@ export class MunicipioService {
     return { message: `Municipio ${activar ? 'activado' : 'inactivado'} correctamente.` };
   }
 
-  private async validarProvinciaActiva(id: string): Promise<void> {
+  private async validarProvinciaActiva(id: string): Promise<ProvinciaMunicipio> {
     const provincia = await this.provinciaRepository.findOne({
       where: {
         id,
@@ -226,6 +235,21 @@ export class MunicipioService {
       relations: { departamento: true },
     });
     if (!provincia) throw new NotFoundException('La provincia seleccionada no está activa o no existe.');
+    return provincia;
+  }
+
+  // El código municipal se compone de 2 dígitos del departamento + 4 de la
+  // provincia según la definición de la tabla catalogo.municipio (VARCHAR(6)).
+  private generarCodigoMunicipio(provincia: ProvinciaMunicipio): string {
+    const codigoDepartamento = provincia.departamento?.codigo_departamento ?? '';
+    const codigoProvincia = provincia.codigo_provincia ?? '';
+    const codigo = `${codigoDepartamento}${codigoProvincia}`;
+    if (!/^\d{6}$/.test(codigo)) {
+      throw new BadRequestException(
+        'No se pudo generar el código municipal: la provincia no tiene códigos válidos de departamento y provincia.',
+      );
+    }
+    return codigo;
   }
 
   private coordenadasDesdeTexto(

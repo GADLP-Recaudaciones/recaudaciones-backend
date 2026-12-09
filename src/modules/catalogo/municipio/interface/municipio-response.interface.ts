@@ -3,6 +3,7 @@ import type { CoordenadasMunicipio } from '../entities/municipio.entity';
 export interface ProvinciaMunicipioOpcion {
   id: string;
   codigo_provincia: string;
+  codigo_departamento: string;
   nombre: string;
   departamento_id: string;
   departamento_nombre: string;

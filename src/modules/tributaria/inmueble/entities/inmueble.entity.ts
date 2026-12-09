@@ -25,10 +25,6 @@ export class Inmueble {
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
 
-  /** Número único utilizado para identificar y buscar el inmueble. */
-  @Column({ type: 'varchar', length: 50, name: 'numero_inmueble' })
-  numero_inmueble!: string;
-
   /** Municipio seleccionado como referencia geográfica. */
   @Column({ type: 'uuid', name: 'municipio_id', nullable: true })
   municipio_id!: string | null;
@@ -36,6 +32,10 @@ export class Inmueble {
   @ManyToOne(() => Municipio, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'municipio_id', referencedColumnName: 'id' })
   municipio!: Municipio | null;
+
+  /** Número único utilizado para identificar y buscar el inmueble. */
+  @Column({ type: 'varchar', length: 50, name: 'numero_inmueble' })
+  numero_inmueble!: string;
 
   /** Código catastral del inmueble. */
   @Column({
