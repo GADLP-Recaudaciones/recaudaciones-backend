@@ -56,6 +56,7 @@ import { ArancelCalculoModule } from './modules/arancel/arancel-calculo/arancel-
 import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-detalles/arancel-calculo-detalles.module';
 import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
 import { MunicipioModule } from './modules/catalogo/municipio/municipio.module';
+import { ReportesModule } from './modules/reportes/reportes.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -120,6 +121,7 @@ import { MunicipioModule } from './modules/catalogo/municipio/municipio.module';
     TributarioAdjuntoModule,
     ArancelCalculoModule,
     ArancelCalculoDetallesModule,
+    ReportesModule,
   ],
   controllers: [AppController],
   providers: [
