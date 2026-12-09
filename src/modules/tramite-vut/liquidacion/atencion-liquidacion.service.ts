@@ -314,6 +314,11 @@ export class AtencionLiquidacionService {
         deleted_at: IsNull(),
       },
     });
+    if (requisitos.length === 0) {
+      throw new BadRequestException(
+        'El servicio no tiene requisitos configurados. Configure al menos uno antes de generar la liquidación.',
+      );
+    }
     if (
       requisitos.some((requisito) => requisito.estado_revision !== 'VERIFICADO')
     ) {
