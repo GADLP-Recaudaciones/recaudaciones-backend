@@ -649,6 +649,8 @@ export class AuthService implements OnModuleInit {
       .filter(Boolean)
       .join(' ');
     const nombre = nombreRegistrado || user.name;
+    // Mantener compacto el JWT: el frontend resuelve los permisos efectivos
+    // por separado y los guarda en el contexto de sesión comprimido.
     const payload = {
       username: user.username,
       sub: user.username,
@@ -656,7 +658,6 @@ export class AuthService implements OnModuleInit {
       name: nombre,
       email: autorizacion.usuario?.email ?? user.email,
       roles,
-      permissions: autorizacion.permisos,
     };
 
     const token = this.jwtService.sign(payload);
