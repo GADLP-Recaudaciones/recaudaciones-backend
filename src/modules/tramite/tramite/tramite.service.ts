@@ -79,6 +79,19 @@ export class TramiteService {
       const ingresoRepo = manager.getRepository(IngresoTramite);
       const requisitoRepo = manager.getRepository(RequisitoEntregado);
       const reglasRepo = manager.getRepository(ArancelRequisito);
+      const reglasRequisito = await reglasRepo.find({
+        where: {
+          arancel_detalle_id: dto.arancel_detalle_id,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+        order: { orden: 'ASC' },
+      });
+      if (reglasRequisito.length === 0) {
+        throw new BadRequestException(
+          'El arancel detalle seleccionado no tiene requisitos configurados. Configure al menos un requisito antes de iniciar la atención.',
+        );
+      }
       const total = await repo.count({ where: { gestion } });
       const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
       const nuevo = repo.create({
@@ -104,28 +117,18 @@ export class TramiteService {
         user_created: usuarioId,
       });
       const ingresoGuardado = await ingresoRepo.save(ingreso);
-      const reglasRequisito = await reglasRepo.find({
-        where: {
-          arancel_detalle_id: dto.arancel_detalle_id,
-          estado: 'ACTIVO',
-          _deleted_at: IsNull(),
-        },
-        order: { orden: 'ASC' },
-      });
-      if (reglasRequisito.length) {
-        await requisitoRepo.save(
-          reglasRequisito.map((regla) =>
-            requisitoRepo.create({
-              ingreso_tramite_id: ingresoGuardado.id,
-              arancel_requisito_id: regla.id,
-              estado_revision: 'PENDIENTE',
-              observacion: null,
-              estado: 'ACTIVO',
-              user_created: usuarioId,
-            }),
-          ),
-        );
-      }
+      await requisitoRepo.save(
+        reglasRequisito.map((regla) =>
+          requisitoRepo.create({
+            ingreso_tramite_id: ingresoGuardado.id,
+            arancel_requisito_id: regla.id,
+            estado_revision: 'PENDIENTE',
+            observacion: null,
+            estado: 'ACTIVO',
+            user_created: usuarioId,
+          }),
+        ),
+      );
       return { tramiteId: tramite.id, ingresoId: ingresoGuardado.id };
     });
     return {
@@ -818,6 +821,20 @@ export class TramiteService {
         );
       }
 
+      const reglas = await reglasRepo.find({
+        where: {
+          arancel_detalle_id: arancelDetalleId,
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+        order: { orden: 'ASC' },
+      });
+      if (reglas.length === 0) {
+        throw new BadRequestException(
+          'El arancel secundario u opcional seleccionado no tiene requisitos configurados. Configure al menos uno antes de iniciar la nueva liquidación.',
+        );
+      }
+
       const nuevoIngreso = await ingresoRepo.save(
         ingresoRepo.create({
           tramite_id: tramiteId,
@@ -833,30 +850,19 @@ export class TramiteService {
           user_created: usuarioId,
         }),
       );
-      const reglas = await reglasRepo.find({
-        where: {
-          arancel_detalle_id: arancelDetalleId,
-          estado: 'ACTIVO',
-          _deleted_at: IsNull(),
-        },
-        order: { orden: 'ASC' },
-      });
-      if (reglas.length) {
-        await requisitoRepo.save(
-          reglas.map((regla) =>
-            requisitoRepo.create({
-              ingreso_tramite_id: nuevoIngreso.id,
-              arancel_requisito_id: regla.id,
-              estado_revision: 'PENDIENTE',
-              observacion: null,
-              estado: 'ACTIVO',
-              user_created: usuarioId,
-            }),
-          ),
-        );
-      }
-      // Cada ingreso adicional vuelve a recorrer el wizard desde Documentos,
-      // incluso cuando el arancel todavía no tiene requisitos configurados.
+      await requisitoRepo.save(
+        reglas.map((regla) =>
+          requisitoRepo.create({
+            ingreso_tramite_id: nuevoIngreso.id,
+            arancel_requisito_id: regla.id,
+            estado_revision: 'PENDIENTE',
+            observacion: null,
+            estado: 'ACTIVO',
+            user_created: usuarioId,
+          }),
+        ),
+      );
+      // Cada ingreso adicional vuelve a recorrer el wizard desde Documentos.
       tramite.estado_tramite = 'DOCUMENTOS';
       tramite.user_update = usuarioId;
       tramite.updated_at = new Date();
@@ -953,6 +959,11 @@ export class TramiteService {
           deleted_at: IsNull(),
         },
       });
+      if (requisitos.length === 0) {
+        throw new BadRequestException(
+          'El arancel detalle no tiene requisitos configurados. Configure al menos uno antes de avanzar a la liquidación.',
+        );
+      }
       if (requisitos.some((item) => item.estado_revision !== 'VERIFICADO')) {
         throw new BadRequestException(
           'Verifique todos los requisitos antes de avanzar a la liquidación.',

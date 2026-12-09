@@ -116,6 +116,20 @@ export class TransmisionService {
         );
       }
 
+      const requisitosConfigurados = await requisitoRepository.find({
+        where: {
+          tipo_tramite_id: tipo.id,
+          estado: 'ACTIVO',
+          deletedAt: IsNull(),
+        },
+        order: { orden: 'ASC' },
+      });
+      if (requisitosConfigurados.length === 0) {
+        throw new BadRequestException(
+          'El tipo de trámite tributario seleccionado no tiene requisitos configurados. Configure al menos uno antes de iniciar la atención.',
+        );
+      }
+
       if (dto.persona_natural_id) {
         const persona = await naturalRepository.findOne({
           where: { id: dto.persona_natural_id, estado: 'ACTIVO' },
@@ -175,26 +189,20 @@ export class TransmisionService {
         }),
       );
 
-      const requisitos = await requisitoRepository.find({
-        where: { tipo_tramite_id: tipo.id, estado: 'ACTIVO' },
-        order: { orden: 'ASC' },
-      });
-      if (requisitos.length > 0) {
-        await requisitoEntregadoRepository.save(
-          requisitos.map((requisito) =>
-            requisitoEntregadoRepository.create({
-              transmision_id: transmision.id,
-              requisito_trib_id: requisito.id,
-              estado_revision: 'PENDIENTE',
-              entregado: false,
-              observaciones: null,
-              estado: 'ACTIVO',
-              _user_created: idUsuario,
-              usuario_creador: { id: idUsuario } as Usuario,
-            }),
-          ),
-        );
-      }
+      await requisitoEntregadoRepository.save(
+        requisitosConfigurados.map((requisito) =>
+          requisitoEntregadoRepository.create({
+            transmision_id: transmision.id,
+            requisito_trib_id: requisito.id,
+            estado_revision: 'PENDIENTE',
+            entregado: false,
+            observaciones: null,
+            estado: 'ACTIVO',
+            _user_created: idUsuario,
+            usuario_creador: { id: idUsuario } as Usuario,
+          }),
+        ),
+      );
 
       return {
         message: 'La atención tributaria se inició correctamente.',
@@ -608,6 +616,35 @@ export class TransmisionService {
         throw new BadRequestException(
           'Navegue los pasos de la atención en orden, uno por uno.',
         );
+      }
+
+      if (
+        tramite.estado_tramite === 'DOCUMENTOS' &&
+        estadoTramite === 'PARTICIPANTES'
+      ) {
+        const requisitos = await manager
+          .getRepository(RequisitoTransmision)
+          .find({
+            where: {
+              transmision_id: entidad.id,
+              estado: 'ACTIVO',
+              deletedAt: IsNull(),
+            },
+          });
+        if (requisitos.length === 0) {
+          throw new BadRequestException(
+            'El tipo de trámite tributario no tiene requisitos configurados. Configure al menos uno antes de continuar.',
+          );
+        }
+        if (
+          requisitos.some(
+            (requisito) => requisito.estado_revision !== 'VERIFICADO',
+          )
+        ) {
+          throw new BadRequestException(
+            'Verifique todos los requisitos antes de avanzar al siguiente paso.',
+          );
+        }
       }
 
       entidad._user_update = idUsuario;
