@@ -9,6 +9,10 @@
 export interface InmuebleResponse {
   id: string;
   numero_inmueble: string;
+  municipio_id: string | null;
+  municipio_nombre: string | null;
+  provincia_id: string | null;
+  provincia_nombre: string | null;
   codigo_catastral: string | null;
   folio_real: string | null;
   direccion: string;

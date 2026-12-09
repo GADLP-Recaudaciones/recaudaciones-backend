@@ -55,6 +55,7 @@ import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adju
 import { ArancelCalculoModule } from './modules/arancel/arancel-calculo/arancel-calculo.module';
 import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-detalles/arancel-calculo-detalles.module';
 import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
+import { MunicipioModule } from './modules/catalogo/municipio/municipio.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -90,6 +91,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     HttpModule,
     BancoModule,
     SucursalModule,
+    MunicipioModule,
     ArancelTarifaModule,
     ArancelRequisitoModule,
     TipoArancelModule,

@@ -446,7 +446,7 @@ export class TransmisionService {
       where: { id },
       relations: {
         subtipo_tramite: true,
-        inmueble: true,
+        inmueble: { municipio: { provincia: true } },
         mueble: true,
         tramite: {
           persona_natural: true,

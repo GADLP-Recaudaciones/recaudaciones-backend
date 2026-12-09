@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   Matches,
   MaxLength,
@@ -12,6 +13,11 @@ import {
 
 /** Datos compatibles con tributaria.inmueble. */
 export class CreateInmuebleDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Municipio de referencia geográfica.' })
+  @IsOptional()
+  @IsUUID('4')
+  municipio_id?: string | null;
+
   @ApiProperty({ example: 'INM-000001', maxLength: 50 })
   @IsString()
   @Matches(/\S/)

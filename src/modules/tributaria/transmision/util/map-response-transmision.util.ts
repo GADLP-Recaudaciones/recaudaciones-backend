@@ -60,6 +60,10 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     inmueble_datos: entidad.inmueble
       ? {
           numero_inmueble: entidad.inmueble.numero_inmueble,
+          municipio_id: entidad.inmueble.municipio_id ?? null,
+          municipio_nombre: entidad.inmueble.municipio?.nombre ?? null,
+          provincia_id: entidad.inmueble.municipio?.provincia_id ?? null,
+          provincia_nombre: entidad.inmueble.municipio?.provincia?.nombre ?? null,
           codigo_catastral: entidad.inmueble.codigo_catastral,
           folio_real: entidad.inmueble.folio_real,
           direccion: entidad.inmueble.direccion,

@@ -13,6 +13,10 @@ export function mapearRespuesta(entidad: Inmueble): InmuebleResponse {
   return {
     id: entidad.id,
     numero_inmueble: entidad.numero_inmueble,
+    municipio_id: entidad.municipio_id ?? null,
+    municipio_nombre: entidad.municipio?.nombre ?? null,
+    provincia_id: entidad.municipio?.provincia_id ?? null,
+    provincia_nombre: entidad.municipio?.provincia?.nombre ?? null,
     codigo_catastral: entidad.codigo_catastral,
     folio_real: entidad.folio_real,
     direccion: entidad.direccion,

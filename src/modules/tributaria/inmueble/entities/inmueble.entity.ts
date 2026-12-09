@@ -1,4 +1,5 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Municipio } from 'src/modules/catalogo/municipio/entities/municipio.entity';
 import {
   Column,
   Entity,
@@ -27,6 +28,14 @@ export class Inmueble {
   /** Número único utilizado para identificar y buscar el inmueble. */
   @Column({ type: 'varchar', length: 50, name: 'numero_inmueble' })
   numero_inmueble!: string;
+
+  /** Municipio seleccionado como referencia geográfica. */
+  @Column({ type: 'uuid', name: 'municipio_id', nullable: true })
+  municipio_id!: string | null;
+
+  @ManyToOne(() => Municipio, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'municipio_id', referencedColumnName: 'id' })
+  municipio!: Municipio | null;
 
   /** Código catastral del inmueble. */
   @Column({

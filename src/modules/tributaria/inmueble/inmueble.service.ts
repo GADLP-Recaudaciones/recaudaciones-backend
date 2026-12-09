@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { Inmueble } from './entities/inmueble.entity';
 import { CreateInmuebleDto } from './dto/create-inmueble.dto';
@@ -21,6 +21,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { mapearRespuesta } from './util/map-response-inmueble.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Municipio } from 'src/modules/catalogo/municipio/entities/municipio.entity';
 
 /**
  * Módulo: Tributaria - Inmueble
@@ -37,12 +38,15 @@ export class InmuebleService {
   constructor(
     @InjectRepository(Inmueble)
     private readonly inmuebleRepository: Repository<Inmueble>,
+    @InjectRepository(Municipio)
+    private readonly municipioRepository: Repository<Municipio>,
   ) {}
 
   async crear(
     dto: CreateInmuebleDto,
     idUsuario: string,
   ): Promise<InmuebleCreateResponse> {
+    if (dto.municipio_id) await this.validarMunicipioActivo(dto.municipio_id);
     const numero = dto.numero_inmueble.trim().toUpperCase();
     const existente = await this.inmuebleRepository.findOne({ where: { numero_inmueble: numero } });
     if (existente) {
@@ -50,6 +54,7 @@ export class InmuebleService {
     }
     const entidad = this.inmuebleRepository.create({
       ...dto,
+      municipio: dto.municipio_id ? ({ id: dto.municipio_id } as Municipio) : null,
       numero_inmueble: numero,
       latitud: dto.latitud == null ? dto.latitud : String(dto.latitud),
       longitud: dto.longitud == null ? dto.longitud : String(dto.longitud),
@@ -139,6 +144,7 @@ export class InmuebleService {
         relations: {
           usuario_creador: true,
           usuario_actualizador: true,
+          municipio: { provincia: true },
         },
         order: { [campoOrdenamiento]: sortOrder ?? 'DESC' },
         skip: (page - 1) * limit,
@@ -173,6 +179,7 @@ export class InmuebleService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        municipio: { provincia: true },
       },
     });
 
@@ -210,6 +217,8 @@ export class InmuebleService {
       dto.numero_inmueble = dto.numero_inmueble.trim().toUpperCase();
     }
 
+    if (dto.municipio_id) await this.validarMunicipioActivo(dto.municipio_id);
+
     Object.assign(entidad, {
       ...dto,
       ...(dto.latitud !== undefined
@@ -219,6 +228,8 @@ export class InmuebleService {
         ? { longitud: dto.longitud === null ? null : String(dto.longitud) }
         : {}),
     });
+    if (dto.municipio_id) entidad.municipio = { id: dto.municipio_id } as Municipio;
+    else if (dto.municipio_id === null) entidad.municipio = null;
     entidad._user_update = idUsuario;
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
 
@@ -272,5 +283,14 @@ export class InmuebleService {
         nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
       } correctamente.`,
     };
+  }
+
+  private async validarMunicipioActivo(id: string): Promise<void> {
+    const municipio = await this.municipioRepository.findOne({
+      where: { id, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!municipio) {
+      throw new NotFoundException('El municipio seleccionado no está activo o no existe.');
+    }
   }
 }
