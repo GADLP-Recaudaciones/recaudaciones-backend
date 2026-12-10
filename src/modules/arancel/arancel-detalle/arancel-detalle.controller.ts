@@ -272,7 +272,7 @@ export class ArancelDetalleController {
   @ApiOperation({
     summary: 'Obtener hijos de un arancel',
     description:
-      'Obtiene todos los aranceles hijos activos asociados a un arancel padre. Permite filtrar por tipo de relación.',
+      'Obtiene todos los aranceles hijos activos asociados a un arancel padre. Permite filtrar por tipo de relación y verificar su disponibilidad en un trámite.',
   })
   @ApiParam({
     name: 'padreId',
@@ -295,17 +295,24 @@ export class ArancelDetalleController {
     name: 'tipoRelacion',
     required: false,
     description:
-      'Filtra por tipo de relación. Acepta uno o varios separados por coma ' +
-      'o repetidos en la query. Ej: VALORES,OPCIONAL,SECUNDARIO',
+      'Filtra por tipo de relación. Acepta uno o varios separados por coma o repetidos en la query.',
     example: 'OPCIONAL,SECUNDARIO',
+  })
+  @ApiQuery({
+    name: 'tramiteId',
+    required: false,
+    description:
+      'Identificador del trámite para verificar si los aranceles hijos ya fueron utilizados.',
   })
   obtenerHijosPorPadre(
     @Param('padreId') padreId: string,
     @Query('tipoRelacion') tipoRelacion?: string | string[],
+    @Query('tramiteId') tramiteId?: string,
   ) {
     return this.arancelDetalleService.obtenerHijosPorPadre(
       padreId,
       tipoRelacion,
+      tramiteId,
     );
   }
 

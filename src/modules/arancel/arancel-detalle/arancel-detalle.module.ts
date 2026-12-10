@@ -8,6 +8,7 @@ import { UnidadEjecutora } from '../unidad-ejecutora/entities/unidad-ejecutora.e
 import { ArancelRequisito } from '../arancel-requisito/entities/arancel-requisito.entity';
 import { Requisito } from 'src/modules/catalogo/requisito/entities/requisito.entity';
 import { ArancelDetalleRelacion } from './entities/arancel-detalle-relacion.entity';
+import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities/ingreso-tramite.entity';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ArancelDetalleRelacion } from './entities/arancel-detalle-relacion.enti
       ArancelRequisito,
       Requisito,
       ArancelDetalleRelacion,
+      IngresoTramite,
     ]),
   ],
   controllers: [ArancelDetalleController],

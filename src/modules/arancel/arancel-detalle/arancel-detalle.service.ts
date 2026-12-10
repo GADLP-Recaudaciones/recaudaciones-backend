@@ -27,6 +27,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { ArancelDetalleRelacion } from './entities/arancel-detalle-relacion.entity';
 import { CreateArancelDetalleRelacionDto } from './dto/create-arancel-detalle-relacion-dto';
 import { ArancelDetalleRelacionesResponse } from './interface/arancel-detalle-relaciones.interface';
+import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities/ingreso-tramite.entity';
 
 @Injectable()
 export class ArancelDetalleService {
@@ -37,6 +38,9 @@ export class ArancelDetalleService {
     private readonly arancelDetalleRepository: Repository<ArancelDetalle>,
     @InjectRepository(ArancelDetalleRelacion)
     private readonly relacionRepository: Repository<ArancelDetalleRelacion>,
+
+    @InjectRepository(IngresoTramite)
+    private readonly ingresoRepository: Repository<IngresoTramite>,
   ) {}
 
   /** Compatibilidad para los procesos de trámites que consultan el detalle vigente. */
@@ -619,7 +623,13 @@ export class ArancelDetalleService {
   async obtenerHijosPorPadre(
     padreId: string,
     tipoRelacion?: string | string[],
-  ): Promise<(ArancelDetalleRelacionItem & { relacion_id: string })[]> {
+    tramiteId?: string,
+  ): Promise<
+    (ArancelDetalleRelacionItem & {
+      relacion_id: string;
+      disponible: boolean;
+    })[]
+  > {
     const padre = await this.arancelDetalleRepository.findOne({
       where: { id: padreId, estado: 'ACTIVO' },
     });
@@ -635,7 +645,6 @@ export class ArancelDetalleService {
 
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
       padre_id: padreId,
-      // Si hay tipos → IN (...); si no → sin filtro (todos)
       ...(tipos.length > 0 ? { tipo_relacion: In(tipos) } : {}),
       hijo: {},
     };
@@ -645,6 +654,26 @@ export class ArancelDetalleService {
       relations: { hijo: { tarifas: true } },
       order: { hijo: { nro_arancel: 'ASC' } },
     });
+
+    // Si no se proporciona trámite, todos están disponibles.
+    let arancelesUtilizados = new Set<string>();
+
+    if (tramiteId) {
+      const ingresos = await this.ingresoRepository.find({
+        where: {
+          tramite_id: tramiteId,
+        },
+        select: {
+          arancel_detalle_id: true,
+        },
+      });
+
+      arancelesUtilizados = new Set(
+        ingresos
+          .map((ingreso) => ingreso.arancel_detalle_id)
+          .filter((id): id is string => Boolean(id)),
+      );
+    }
 
     return relaciones.map((relacion) => {
       const hijo = relacion.hijo;
@@ -657,6 +686,8 @@ export class ArancelDetalleService {
         descripcion: hijo.descripcion,
         tipo_relacion: relacion.tipo_relacion,
         estado: hijo.estado,
+
+        disponible: !arancelesUtilizados.has(hijo.id),
 
         tarifas: hijo.tarifas
           .filter((t) => t.estado === 'ACTIVO')
