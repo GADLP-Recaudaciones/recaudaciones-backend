@@ -41,6 +41,15 @@ export class MunicipioController {
     return this.municipioService.listarProvinciasActivas();
   }
 
+  @Get('siguiente-codigo')
+  @ApiOperation({ summary: 'Obtener el próximo código municipal para una provincia.' })
+  @ApiParam({ name: 'provincia_id', description: 'UUID de la provincia.' })
+  siguienteCodigo(
+    @Query('provincia_id') provinciaId: string,
+  ): Promise<{ codigo_municipio: string }> {
+    return this.municipioService.obtenerSiguienteCodigo(provinciaId);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Listar municipios con filtros y paginación.' })
   listar(@Query() query: QueryMunicipioDto): Promise<PaginatedResponse<MunicipioResponse>> {
