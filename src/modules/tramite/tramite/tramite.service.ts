@@ -303,6 +303,7 @@ export class TramiteService {
       ...(query.startDate
         ? { fecha_ingreso: MoreThanOrEqual(query.startDate) }
         : {}),
+      ...(query.grupo ? { tipo_tramite: { grupo: query.grupo } } : {}),
     };
 
     const where: FindOptionsWhere<Tramite>[] = [];

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
 
 export class QueryTramiteDto extends QueryPaginatedDto {
@@ -20,4 +20,12 @@ export class QueryTramiteDto extends QueryPaginatedDto {
   @IsOptional()
   @IsUUID('4')
   usuario_id?: string;
+
+  @ApiPropertyOptional({
+    enum: ['ARANCEL', 'TRIBUTARIO'],
+    description: 'Filtra trámites por grupo del tipo de trámite.',
+  })
+  @IsOptional()
+  @IsIn(['ARANCEL', 'TRIBUTARIO'])
+  grupo?: 'ARANCEL' | 'TRIBUTARIO';
 }
