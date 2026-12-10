@@ -730,7 +730,13 @@ export class CalculoTributarioService {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: {
-        tramite: { persona_natural: true, persona_juridica: true },
+        // ✅ CAMBIO: el titular ahora cuelga de tramite.personas (tramite_persona)
+        tramite: {
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
         subtipo_tramite: true,
         inmueble: { municipio: { provincia: true } },
         mueble: true,
@@ -784,8 +790,16 @@ export class CalculoTributarioService {
       relations: { persona_natural: true, persona_juridica: true },
       order: { createdAt: 'ASC' },
     });
-    const personaNatural = transmision.tramite.persona_natural;
-    const personaJuridica = transmision.tramite.persona_juridica;
+
+    // ✅ CAMBIO: el titular se resuelve desde tramite.personas
+    const titular =
+      transmision.tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+
+    const personaNatural = titular?.persona_natural ?? null;
+    const personaJuridica = titular?.persona_juridica ?? null;
+
     const nombrePersona = (
       persona: typeof personaNatural,
       juridica: typeof personaJuridica,
