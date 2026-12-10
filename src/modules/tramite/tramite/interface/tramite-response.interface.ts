@@ -9,10 +9,6 @@ export interface TramiteResponse {
   fecha_ingreso: string;
   nro_tramite: string;
 
-  persona_natural_id: string | null;
-  persona_juridica_id: string | null;
-  persona: string | null;
-
   titular: {
     tramite_persona_id: string;
     persona_natural_id: string | null;

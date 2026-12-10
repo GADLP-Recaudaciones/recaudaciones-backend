@@ -44,10 +44,6 @@ export function mapearRespuesta(tramite: Tramite): TramiteResponse {
     fecha_ingreso: tramite.fecha_ingreso,
     nro_tramite: tramite.nro_tramite,
 
-    persona_natural_id: titular?.persona_natural_id ?? null,
-    persona_juridica_id: titular?.persona_juridica_id ?? null,
-    persona: nombre,
-
     titular: titular
       ? {
           tramite_persona_id: titular.id,

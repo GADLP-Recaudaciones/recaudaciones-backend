@@ -1,0 +1,2001 @@
+{
+  "schemas": [
+    [
+      {
+        "type": "text",
+        "position": {
+          "x": 99.53,
+          "y": 42.82
+        },
+        "content": "",
+        "width": 22.75,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "fecha_liquidacion_dia"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 139.06,
+          "y": 43.06
+        },
+        "content": "",
+        "width": 31.75,
+        "height": 7.67,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "fecha_liquidacion_mes"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 186.79,
+          "y": 43.07
+        },
+        "content": "",
+        "width": 34.13,
+        "height": 8.47,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "fecha_liquidacion_anio"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 452.99,
+          "y": 42.54
+        },
+        "content": "",
+        "width": 71.97,
+        "height": 9.26,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "numero_tramite"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 152.24,
+          "y": 52.99
+        },
+        "content": "",
+        "width": 370.95,
+        "height": 8.2,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "beneficiario_nombre"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 106.47,
+          "y": 61.05
+        },
+        "content": "",
+        "width": 418.04,
+        "height": 8.2,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "beneficiario_domicilio"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 30,
+          "y": 70.43
+        },
+        "content": "",
+        "width": 94.99,
+        "height": 6.88,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "beneficiario_ci_nit"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 180.85,
+          "y": 69.11
+        },
+        "content": "",
+        "width": 80.96,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "beneficiario_telefono"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 370.13,
+          "y": 44.1
+        },
+        "content": "",
+        "width": 13.76,
+        "height": 6.61,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_sucesion"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 407.43,
+          "y": 69.76
+        },
+        "content": "",
+        "width": 12.17,
+        "height": 7.94,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_persona_natural"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 502.62,
+          "y": 71.88
+        },
+        "content": "",
+        "width": 13.76,
+        "height": 5.82,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_persona_juridica"
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 10.18,
+          "y": 102.7
+        },
+        "width": 131.76,
+        "height": 9.79,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_1",
+        "readOnly": false
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 37.67,
+          "y": 168.47
+        },
+        "content": "",
+        "width": 12.44,
+        "height": 6.61,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_urbano"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 76.41,
+          "y": 167.94
+        },
+        "content": "",
+        "width": 11.64,
+        "height": 6.61,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_rural"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 139.95,
+          "y": 167.15
+        },
+        "content": "",
+        "width": 95.25,
+        "height": 9.79,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_ciudad_localidad"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 36.61,
+          "y": 177.27
+        },
+        "content": "",
+        "width": 13.23,
+        "height": 7.41,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_terreno"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 75.61,
+          "y": 178.06
+        },
+        "content": "",
+        "width": 12.96,
+        "height": 6.88,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_casa"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 142.39,
+          "y": 177.8
+        },
+        "content": "",
+        "width": 12.17,
+        "height": 7.14,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_departamento"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 216.67,
+          "y": 178.06
+        },
+        "content": "",
+        "width": 12.96,
+        "height": 7.14,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_otros"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 12.01,
+          "y": 194
+        },
+        "content": "",
+        "width": 223.31,
+        "height": 7.41,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_direccion"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 86.61,
+          "y": 201.98
+        },
+        "content": "",
+        "width": 147.37,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_folio_real"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 127.9,
+          "y": 211.03
+        },
+        "content": "",
+        "width": 24.34,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_fecha_dia"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 167.37,
+          "y": 211.56
+        },
+        "content": "",
+        "width": 24.61,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_fecha_mes"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 205.78,
+          "y": 211.06
+        },
+        "content": "",
+        "width": 29.1,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_fecha_anio"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 49.46,
+          "y": 220.57
+        },
+        "content": "",
+        "width": 64.82,
+        "height": 9,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_superficie_total"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 169.25,
+          "y": 220.31
+        },
+        "content": "",
+        "width": 65.35,
+        "height": 9,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "inmueble_superficie_transferida"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 57.19,
+          "y": 260.92
+        },
+        "content": "",
+        "width": 12.44,
+        "height": 8.73,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_alicuota_1"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 441.51,
+          "y": 160.58
+        },
+        "content": "",
+        "width": 40,
+        "height": 5,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "numero_rectificacion"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 358.7,
+          "y": 181.76
+        },
+        "content": "",
+        "width": 77.52,
+        "height": 7.41,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "base_imponible_declarada"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.43,
+          "y": 189.14
+        },
+        "content": "",
+        "width": 77.52,
+        "height": 9,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "base_imponible_actualizada"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.48,
+          "y": 198.64
+        },
+        "content": "",
+        "width": 76.73,
+        "height": 9.26,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "impuesto_determinado"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 358.96,
+          "y": 207.61
+        },
+        "content": "",
+        "width": 77.52,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "exencion"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.43,
+          "y": 225.8
+        },
+        "content": "",
+        "width": 76.99,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "pago_a_cuenta"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.7,
+          "y": 244.33
+        },
+        "content": "",
+        "width": 77.26,
+        "height": 8.47,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "tributo_omitido"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.43,
+          "y": 253.83
+        },
+        "content": "",
+        "width": 76.73,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "otros_accesorios"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 358.96,
+          "y": 262.27
+        },
+        "content": "",
+        "width": 77.52,
+        "height": 8.73,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "intereses"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.22,
+          "y": 271.23
+        },
+        "content": "",
+        "width": 77.26,
+        "height": 9,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "multa"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 360.22,
+          "y": 289.73
+        },
+        "content": "",
+        "width": 76.2,
+        "height": 8.47,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "total_deuda_tributaria"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 359.68,
+          "y": 297.87
+        },
+        "content": "",
+        "width": 76.73,
+        "height": 8.47,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "total_pagar_bolivianos"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 313.73,
+          "y": 44.68
+        },
+        "content": "",
+        "width": 12.44,
+        "height": 5.82,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "transmisin_vivos",
+        "readOnly": false,
+        "fontName": "Roboto",
+        "overflow": "visible"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 272.99,
+          "y": 320.68
+        },
+        "content": "",
+        "width": 250.56,
+        "height": 6.35,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "left",
+        "verticalAlignment": "middle",
+        "name": "observaciones"
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 9.33,
+          "y": 112.4
+        },
+        "width": 131.76,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 10.07,
+          "y": 119.75
+        },
+        "width": 131.76,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 9.22,
+          "y": 128.17
+        },
+        "width": 131.76,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 8.64,
+          "y": 136.05
+        },
+        "width": 131.76,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 9.38,
+          "y": 144.16
+        },
+        "width": 131.76,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Enajente_cedente_6",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 486.11,
+          "y": 103.67
+        },
+        "width": 37.57,
+        "height": 9.79,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_1",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 485.57,
+          "y": 145.73
+        },
+        "width": 38.36,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_6",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 485.52,
+          "y": 112.87
+        },
+        "width": 38.1,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 485.47,
+          "y": 120.75
+        },
+        "width": 38.1,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 485.67,
+          "y": 129.43
+        },
+        "width": 37.57,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 485.88,
+          "y": 137.84
+        },
+        "width": 37.31,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionB_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 142.58,
+          "y": 103.09
+        },
+        "width": 89.69,
+        "height": 8.2,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_1",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 141.78,
+          "y": 145.15
+        },
+        "width": 89.57,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_6",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 141.99,
+          "y": 112.29
+        },
+        "width": 89.57,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 141.29,
+          "y": 120.17
+        },
+        "width": 90.22,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 140.7,
+          "y": 128.85
+        },
+        "width": 91.28,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 141.44,
+          "y": 137.26
+        },
+        "width": 90.75,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioA_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.75,
+          "y": 101.71
+        },
+        "width": 30.16,
+        "height": 10.05,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_1",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.08,
+          "y": 144.8
+        },
+        "width": 30.16,
+        "height": 9,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_6",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.16,
+          "y": 112.5
+        },
+        "width": 30.16,
+        "height": 7.67,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.24,
+          "y": 120.09
+        },
+        "width": 30.16,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.71,
+          "y": 129.03
+        },
+        "width": 30.16,
+        "height": 8.2,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 232.92,
+          "y": 137.44
+        },
+        "width": 30.16,
+        "height": 7.67,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "ParticipacionA_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 396.75,
+          "y": 103.72
+        },
+        "width": 88.9,
+        "height": 9,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_1",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 397.27,
+          "y": 145.78
+        },
+        "width": 88.11,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_6",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 397.48,
+          "y": 112.92
+        },
+        "width": 88.11,
+        "height": 7.41,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 397.17,
+          "y": 120.8
+        },
+        "width": 88.37,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 397.11,
+          "y": 129.48
+        },
+        "width": 88.37,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 397.32,
+          "y": 137.89
+        },
+        "width": 87.84,
+        "height": 8.47,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "DonicilioB_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 263.33,
+          "y": 103.44
+        },
+        "width": 133.88,
+        "height": 8.73,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_1",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 263.01,
+          "y": 112.38
+        },
+        "width": 133.88,
+        "height": 8.73,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_2",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 263.22,
+          "y": 120.79
+        },
+        "width": 133.88,
+        "height": 8.73,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_3",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 262.9,
+          "y": 129.21
+        },
+        "width": 134.41,
+        "height": 8.73,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_4",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 263.37,
+          "y": 137.36
+        },
+        "width": 133.88,
+        "height": 8.2,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_5",
+        "readOnly": false
+      },
+      {
+        "type": "table",
+        "position": {
+          "x": 262.79,
+          "y": 146.03
+        },
+        "width": 133.88,
+        "height": 7.41,
+        "content": "[[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"],[\"\",\"\",\"\",\"\",\"\",\"\"]]",
+        "showHead": false,
+        "head": [],
+        "headWidthPercentages": [],
+        "tableStyles": {
+          "borderWidth": 0,
+          "borderColor": "#000000"
+        },
+        "bodyStyles": {
+          "fontName": "Roboto",
+          "fontSize": 8,
+          "alignment": "center",
+          "verticalAlignment": "middle",
+          "borderWidth": {
+            "top": 0,
+            "right": 0,
+            "bottom": 0,
+            "left": 0
+          },
+          "padding": {
+            "top": 1,
+            "right": 1,
+            "bottom": 1,
+            "left": 1
+          }
+        },
+        "name": "Adquirientes_cesionario_6",
+        "readOnly": false
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 218.8,
+          "y": 260.87
+        },
+        "content": "",
+        "width": 12.44,
+        "height": 8.73,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_alicuota_20",
+        "readOnly": false,
+        "fontName": "Roboto",
+        "overflow": "visible"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 138.84,
+          "y": 260.02
+        },
+        "content": "",
+        "width": 12.44,
+        "height": 8.73,
+        "fontSize": 10,
+        "fontColor": "#000000",
+        "alignment": "center",
+        "verticalAlignment": "middle",
+        "name": "check_alicuota_10",
+        "readOnly": false,
+        "fontName": "Roboto",
+        "overflow": "visible"
+      },
+      {
+        "type": "text",
+        "position": {
+          "x": 451.69,
+          "y": 174.52
+        },
+        "content": "",
+        "width": 55.3,
+        "height": 53.18,
+        "fontSize": 8,
+        "fontColor": "#000000",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "name": "Qr",
+        "readOnly": false,
+        "fontName": "Roboto",
+        "overflow": "visible"
+      }
+    ]
+  ],
+  "basePdf": {
+    "width": 564.4,
+    "height": 342.5,
+    "padding": [0, 0, 0, 0]
+  },
+  "pdfmeVersion": "6.2.8"
+}

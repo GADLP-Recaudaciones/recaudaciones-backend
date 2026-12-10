@@ -159,7 +159,14 @@ export class AtencionLiquidacionService {
     const ingreso = await this.ingresoRepository.findOne({
       where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
       relations: {
-        tramite: { persona_natural: true, persona_juridica: true },
+        // ✅ CAMBIO: el titular y representantes ahora cuelgan de
+        // tramite.personas (tramite_persona), no de columnas en tramite.
+        tramite: {
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
       },
     });
     if (!ingreso) {
@@ -179,8 +186,15 @@ export class AtencionLiquidacionService {
       order: { created_at: 'ASC' },
     });
 
-    const personaNatural = ingreso.tramite.persona_natural;
-    const personaJuridica = ingreso.tramite.persona_juridica;
+    // ✅ CAMBIO: el solicitante se resuelve desde el titular registrado
+    // en tramite_persona (titular = true, activo).
+    const titular =
+      ingreso.tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+
+    const personaNatural = titular?.persona_natural ?? null;
+    const personaJuridica = titular?.persona_juridica ?? null;
     const solicitante = personaNatural
       ? [
           personaNatural.nombres,

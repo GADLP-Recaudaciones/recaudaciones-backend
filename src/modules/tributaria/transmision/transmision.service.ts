@@ -33,6 +33,8 @@ import { RequisitoTributario } from '../requisito-tributario/entities/requisito-
 import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.dto';
 import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
+// ✅ CAMBIO: se importa TramitePersona para registrar el titular
+import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -89,6 +91,8 @@ export class TransmisionService {
       const requisitoRepository = manager.getRepository(RequisitoTributario);
       const requisitoEntregadoRepository =
         manager.getRepository(RequisitoTransmision);
+      // ✅ CAMBIO: repositorio de TramitePersona para registrar al titular
+      const tramitePersonaRepository = manager.getRepository(TramitePersona);
 
       const tipo = await tipoRepository.findOne({
         where: {
@@ -158,16 +162,31 @@ export class TransmisionService {
       const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
       const fechaIngreso =
         dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10);
+
+      // ✅ CAMBIO: se crea el Tramite SIN persona_natural_id/persona_juridica_id,
+      // porque esas columnas ya no existen en la entidad Tramite.
       const tramite = await tramiteRepository.save(
         tramiteRepository.create({
           tipo_tramite_id: tipo.id,
           nro_tramite: nroTramite,
           fecha_ingreso: fechaIngreso,
-          persona_natural_id: dto.persona_natural_id ?? null,
-          persona_juridica_id: dto.persona_juridica_id ?? null,
           gestion,
           observaciones: dto.observaciones?.trim() || null,
           estado_tramite: 'SOLICITUD',
+          estado: 'ACTIVO',
+          user_created: idUsuario,
+        }),
+      );
+
+      // ✅ CAMBIO: el titular se registra vía TramitePersona
+      // dentro de la misma transacción atómica.
+      await tramitePersonaRepository.save(
+        tramitePersonaRepository.create({
+          tramite_id: tramite.id,
+          persona_natural_id: dto.persona_natural_id ?? null,
+          persona_juridica_id: dto.persona_juridica_id ?? null,
+          titular: true,
+          observacion: null,
           estado: 'ACTIVO',
           user_created: idUsuario,
         }),
@@ -360,9 +379,17 @@ export class TransmisionService {
         .leftJoinAndSelect('transmision.inmueble', 'inmueble')
         .leftJoinAndSelect('transmision.mueble', 'mueble')
         .leftJoinAndSelect('transmision.tramite', 'tramite')
-        .leftJoinAndSelect('tramite.persona_natural', 'personaNatural')
-        .leftJoinAndSelect('tramite.persona_juridica', 'personaJuridica')
         .leftJoinAndSelect('tramite.tipo_tramite', 'tipoTramite')
+        // ✅ CAMBIO: se une el titular desde tramite.personas (tramite_persona),
+        // ya que Tramite ya no tiene persona_natural/persona_juridica.
+        .leftJoinAndSelect(
+          'tramite.personas',
+          'tp',
+          'tp.titular = true AND tp.estado = :estadoTp AND tp._deleted_at IS NULL',
+          { estadoTp: 'ACTIVO' },
+        )
+        .leftJoinAndSelect('tp.persona_natural', 'personaNatural')
+        .leftJoinAndSelect('tp.persona_juridica', 'personaJuridica')
         .leftJoinAndSelect('transmision.usuario_creador', 'creador')
         .leftJoinAndSelect('transmision.usuario_actualizador', 'actualizador');
 
@@ -382,7 +409,9 @@ export class TransmisionService {
         });
       }
       if (tipo_tramite_id) {
-        builder.andWhere('tipoTramite.id = :tipoTramiteId', { tipoTramiteId: tipo_tramite_id });
+        builder.andWhere('tipoTramite.id = :tipoTramiteId', {
+          tipoTramiteId: tipo_tramite_id,
+        });
       }
       // Filtro por tipo de bien (inmueble / mueble).
       if (tipo_bien === 'INMUEBLE') {
@@ -456,9 +485,12 @@ export class TransmisionService {
         subtipo_tramite: true,
         inmueble: { municipio: { provincia: true } },
         mueble: true,
+        // ✅ CAMBIO: el titular ahora cuelga de tramite.personas
         tramite: {
-          persona_natural: true,
-          persona_juridica: true,
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
           tipo_tramite: true,
         },
         usuario_creador: true,

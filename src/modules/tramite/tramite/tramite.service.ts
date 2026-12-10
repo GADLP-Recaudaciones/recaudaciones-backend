@@ -35,6 +35,7 @@ import {
   AtencionVutResumen,
   AtencionesVutResponse,
 } from './interface/tramite-response.interface';
+import { TramitePersona } from '../tramite-persona/entities/tramite-persona.entity';
 
 @Injectable()
 export class TramiteService {
@@ -51,17 +52,14 @@ export class TramiteService {
     private readonly dataSource: DataSource,
     @InjectRepository(UsuarioRol)
     private readonly usuarioRolRepository: Repository<UsuarioRol>,
+    @InjectRepository(TramitePersona)
+    private readonly tramitePersonaRepository: Repository<TramitePersona>,
   ) {}
 
   async crear(
     dto: CreateTramiteDto,
     usuarioId: string,
   ): Promise<TramiteResponse> {
-    if (Boolean(dto.persona_natural_id) === Boolean(dto.persona_juridica_id)) {
-      throw new BadRequestException(
-        'Seleccione una persona natural o jurídica.',
-      );
-    }
     const arancel = await this.arancelDetalleRepository.findOne({
       where: { id: dto.arancel_detalle_id, estado: 'ACTIVO' },
     });
@@ -69,6 +67,12 @@ export class TramiteService {
       throw new BadRequestException(
         'El servicio seleccionado no existe o está inactivo.',
       );
+
+    // ✅ Se excluyen del payload los campos del DTO que NO son columnas
+    // de Tramite. El titular y los representantes se persisten vía
+    // TramitePersona (crearPersonaTramite) en la capa de acción.
+    const { ...datosTramite } = dto;
+
     const gestion = new Date().getFullYear();
     const registro = await this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [
@@ -95,7 +99,8 @@ export class TramiteService {
       const total = await repo.count({ where: { gestion } });
       const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
       const nuevo = repo.create({
-        ...dto,
+        // ✅ Solo columnas reales de Tramite
+        ...datosTramite,
         gestion,
         nro_tramite: nroTramite,
         fecha_ingreso:
@@ -103,8 +108,6 @@ export class TramiteService {
         estado_tramite: dto.estado_tramite ?? 'REGISTRADO',
         estado: 'ACTIVO',
         observaciones: dto.observaciones ?? null,
-        persona_natural_id: dto.persona_natural_id ?? null,
-        persona_juridica_id: dto.persona_juridica_id ?? null,
         user_created: usuarioId,
       });
       const tramite = await repo.save(nuevo);
@@ -407,10 +410,15 @@ export class TramiteService {
   async buscarPorId(id: string): Promise<TramiteResponse> {
     const tramite = await this.repository.findOne({
       where: { id },
+      // ✅ Tramite ya no tiene persona_natural/persona_juridica.
+      // El titular se resuelve desde la relación `personas`
+      // (tramite_persona), que es de donde mapearRespuesta lo lee.
       relations: {
         tipo_tramite: true,
-        persona_natural: true,
-        persona_juridica: true,
+        personas: {
+          persona_natural: true,
+          persona_juridica: true,
+        },
       },
     });
     if (!tramite || tramite.deleted_at)
@@ -466,11 +474,44 @@ export class TramiteService {
       relations: { arancel_requisito: { requisito: true }, adjuntos: true },
       order: { created_at: 'ASC' },
     });
+    const personas = await this.tramitePersonaRepository.find({
+      where: { tramite_id: id, estado: 'ACTIVO', deleted_at: IsNull() },
+      relations: { persona_natural: true, persona_juridica: true },
+      order: { created_at: 'ASC' },
+    });
+
+    const titular = personas.find((p) => p.titular);
+    const representantes = personas.filter((p) => !p.titular);
     return {
       tramite,
       ingreso_tramite_id: ingreso.id,
       servicio_origen_id:
         ingresoInicial?.arancel_detalle_id ?? ingreso.arancel_detalle_id,
+      titular: titular
+        ? {
+            tramite_persona_id: titular.id,
+            persona_natural_id: titular.persona_natural_id,
+            persona_juridica_id: titular.persona_juridica_id,
+            nombre: titular.persona_natural
+              ? [
+                  titular.persona_natural.nombres,
+                  titular.persona_natural.apellido_paterno,
+                  titular.persona_natural.apellido_materno,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              : (titular.persona_juridica?.razon_social ?? ''),
+            documento: titular.persona_natural
+              ? `${titular.persona_natural.tipo_documento} ${titular.persona_natural.numero_documento}`
+              : `NIT ${titular.persona_juridica?.nit}`,
+          }
+        : null,
+      representantes: representantes.map((p) => ({
+        tramite_persona_id: p.id,
+        persona_natural_id: p.persona_natural_id,
+        nombre: p.persona_natural?.nombres,
+        documento: p.persona_natural?.numero_documento,
+      })),
       servicio: {
         id: ingreso.arancel_detalle.id,
         nro_arancel: ingreso.arancel_detalle.nro_arancel,

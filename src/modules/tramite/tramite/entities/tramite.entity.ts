@@ -8,8 +8,6 @@ import {
   OneToMany,
 } from 'typeorm';
 
-import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
-import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { TipoTramite } from '../../tipo-tramite/entities/tipo-tramite.entity';
 import { TramitePersona } from '../../tramite-persona/entities/tramite-persona.entity';
@@ -35,20 +33,6 @@ export class Tramite {
   @ManyToOne(() => TipoTramite, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'tipo_tramite_id', referencedColumnName: 'id' })
   tipo_tramite!: TipoTramite;
-
-  @Column({ type: 'uuid', name: 'persona_natural_id', nullable: true })
-  persona_natural_id!: string | null;
-
-  @ManyToOne(() => PersonaNatural, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'persona_natural_id', referencedColumnName: 'id' })
-  persona_natural!: PersonaNatural | null;
-
-  @Column({ type: 'uuid', name: 'persona_juridica_id', nullable: true })
-  persona_juridica_id!: string | null;
-
-  @ManyToOne(() => PersonaJuridica, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'persona_juridica_id', referencedColumnName: 'id' })
-  persona_juridica!: PersonaJuridica | null;
 
   // ==========================================
   // 3. ATRIBUTOS

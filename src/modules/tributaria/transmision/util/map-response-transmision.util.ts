@@ -11,13 +11,27 @@ import { TransmisionResponse } from '../interface/transmision-response.interface
  */
 export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
   const tramite = entidad.tramite;
-  const personaNatural = tramite?.persona_natural;
-  const personaJuridica = tramite?.persona_juridica;
+
+  // ✅ CAMBIO: el titular ahora vive en tramite.personas (tramite_persona),
+  // no en tramite.persona_natural / tramite.persona_juridica.
+  const titular =
+    tramite?.personas?.find(
+      (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+    ) ?? null;
+
+  const personaNatural = titular?.persona_natural ?? null;
+  const personaJuridica = titular?.persona_juridica ?? null;
+
   const nombreNatural = personaNatural
-    ? [personaNatural.nombres, personaNatural.apellido_paterno, personaNatural.apellido_materno]
+    ? [
+        personaNatural.nombres,
+        personaNatural.apellido_paterno,
+        personaNatural.apellido_materno,
+      ]
         .filter(Boolean)
         .join(' ')
     : null;
+
   return {
     id: entidad.id,
     tramite_id: entidad.tramite_id,
@@ -40,20 +54,37 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     tipo_tramite_id: tramite?.tipo_tramite_id ?? null,
     nro_tramite: tramite?.nro_tramite ?? null,
     fecha_ingreso: tramite?.fecha_ingreso ?? null,
-    persona_natural_id: tramite?.persona_natural_id ?? null,
-    persona_juridica_id: tramite?.persona_juridica_id ?? null,
+
+    // ✅ CAMBIO: estos campos ahora se resuelven desde el titular
+    // registrado en tramite_persona (titular = true).
+    persona_natural_id: titular?.persona_natural_id ?? null,
+    persona_juridica_id: titular?.persona_juridica_id ?? null,
     persona_nombre: nombreNatural || personaJuridica?.razon_social || null,
     persona_documento: personaNatural
       ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''}`
-      : personaJuridica?.nit ? `NIT ${personaJuridica.nit}` : null,
+      : personaJuridica?.nit
+        ? `NIT ${personaJuridica.nit}`
+        : null,
+
     tipo_tramite_nombre: tramite?.tipo_tramite?.nombre ?? null,
     estado_tramite: tramite?.estado_tramite ?? 'SOLICITUD',
     bien_descripcion: entidad.inmueble
-      ? [`Inmueble ${entidad.inmueble.numero_inmueble}`, entidad.inmueble.direccion, entidad.inmueble.codigo_catastral ? `Catastro ${entidad.inmueble.codigo_catastral}` : null]
+      ? [
+          `Inmueble ${entidad.inmueble.numero_inmueble}`,
+          entidad.inmueble.direccion,
+          entidad.inmueble.codigo_catastral
+            ? `Catastro ${entidad.inmueble.codigo_catastral}`
+            : null,
+        ]
           .filter(Boolean)
           .join(' · ')
       : entidad.mueble
-        ? [`Mueble ${entidad.mueble.numero_mueble}`, entidad.mueble.descripcion, entidad.mueble.placa, entidad.mueble.matricula]
+        ? [
+            `Mueble ${entidad.mueble.numero_mueble}`,
+            entidad.mueble.descripcion,
+            entidad.mueble.placa,
+            entidad.mueble.matricula,
+          ]
             .filter(Boolean)
             .join(' · ')
         : null,
@@ -63,7 +94,8 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
           municipio_id: entidad.inmueble.municipio_id ?? null,
           municipio_nombre: entidad.inmueble.municipio?.nombre ?? null,
           provincia_id: entidad.inmueble.municipio?.provincia_id ?? null,
-          provincia_nombre: entidad.inmueble.municipio?.provincia?.nombre ?? null,
+          provincia_nombre:
+            entidad.inmueble.municipio?.provincia?.nombre ?? null,
           codigo_catastral: entidad.inmueble.codigo_catastral,
           folio_real: entidad.inmueble.folio_real,
           direccion: entidad.inmueble.direccion,

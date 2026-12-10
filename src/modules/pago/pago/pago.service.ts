@@ -154,10 +154,17 @@ export class PagoService {
         );
       }
       liquidacionVut = await this.liquidacionVutRepository.findOne({
-        where: { ingreso_tramite_id: ingreso.id, estado: 'ACTIVO', deleted_at: IsNull() },
+        where: {
+          ingreso_tramite_id: ingreso.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
         order: { created_at: 'DESC' },
       });
-      if (!liquidacionVut) throw new BadRequestException('Primero genere la liquidación del ingreso VUT.');
+      if (!liquidacionVut)
+        throw new BadRequestException(
+          'Primero genere la liquidación del ingreso VUT.',
+        );
       if (Number(dto.monto) > Number(liquidacionVut.monto_total) + 0.001) {
         throw new BadRequestException(
           'El monto del pago no puede superar el total de esta liquidación VUT.',
@@ -266,25 +273,35 @@ export class PagoService {
     }
 
     if (query.ingreso_tramite_id) {
-      const ingreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
-        where: { id: query.ingreso_tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
-      });
+      const ingreso = await this.repository.manager
+        .getRepository(IngresoTramite)
+        .findOne({
+          where: {
+            id: query.ingreso_tramite_id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
       if (!ingreso) throw new NotFoundException('Ingreso VUT no encontrado.');
       if (query.tramite_id && ingreso.tramite_id !== query.tramite_id) {
-        throw new BadRequestException('El ingreso VUT no pertenece al trámite solicitado.');
+        throw new BadRequestException(
+          'El ingreso VUT no pertenece al trámite solicitado.',
+        );
       }
       builder.andWhere('pago._created_at >= :desdeIngresoVut', {
         desdeIngresoVut: ingreso.created_at,
       });
-      const siguienteIngreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
-        where: {
-          tramite_id: ingreso.tramite_id,
-          estado: 'ACTIVO',
-          deleted_at: IsNull(),
-          created_at: MoreThan(ingreso.created_at),
-        },
-        order: { created_at: 'ASC' },
-      });
+      const siguienteIngreso = await this.repository.manager
+        .getRepository(IngresoTramite)
+        .findOne({
+          where: {
+            tramite_id: ingreso.tramite_id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+            created_at: MoreThan(ingreso.created_at),
+          },
+          order: { created_at: 'ASC' },
+        });
       if (siguienteIngreso) {
         builder.andWhere('pago._created_at < :hastaSiguienteIngresoVut', {
           hastaSiguienteIngresoVut: siguienteIngreso.created_at,
@@ -358,10 +375,14 @@ export class PagoService {
         deleted_at: IsNull(),
       },
       relations: {
-        tramite: { 
+        tramite: {
           tipo_tramite: true,
-          persona_natural: true,
-          persona_juridica: true,
+          // ✅ CAMBIO: Tramite ya no tiene persona_natural/persona_juridica.
+          // El titular se resuelve desde la relación personas (tramite_persona).
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
         },
         cuenta_bancaria: true,
         verificado_por: true,

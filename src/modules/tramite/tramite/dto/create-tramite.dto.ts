@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateTramiteDto {
   @ApiProperty({ format: 'uuid' })
@@ -7,20 +14,31 @@ export class CreateTramiteDto {
   @IsNotEmpty()
   tipo_tramite_id!: string;
 
-  @ApiProperty({ format: 'uuid', description: 'Servicio/arancel detallado elegido para abrir el ingreso VUT.' })
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Servicio/arancel detallado elegido para abrir el ingreso VUT.',
+  })
   @IsUUID('4')
   @IsNotEmpty()
   arancel_detalle_id!: string;
 
+  // ✅ Titular (uno de los dos, validado en el servicio)
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID('4')
-  persona_natural_id?: string | null;
+  titular_persona_natural_id?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID('4')
-  persona_juridica_id?: string | null;
+  titular_persona_juridica_id?: string | null;
+
+  // ✅ Representantes / solicitantes adicionales
+  @ApiPropertyOptional({ type: [String], format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4', { each: true })
+  representantes_naturales_ids?: string[];
 
   @ApiPropertyOptional({ example: '2026-11-23' })
   @IsOptional()

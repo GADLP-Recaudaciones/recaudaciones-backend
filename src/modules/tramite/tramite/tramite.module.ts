@@ -17,6 +17,7 @@ import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/enti
 import { Liquidacion } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 import { LiquidacionDetalle } from 'src/modules/tramite-vut/liquidicacion-detalle/entities/liquidicacion-detalle.entity';
 import { UsuarioRol } from 'src/modules/seguridad/usuario-rol/entities/usuario-rol.entity';
+import { TramitePersona } from '../tramite-persona/entities/tramite-persona.entity';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { UsuarioRol } from 'src/modules/seguridad/usuario-rol/entities/usuario-r
       Liquidacion,
       UsuarioRol,
       LiquidacionDetalle,
+      TramitePersona,
     ]),
   ],
   controllers: [TramiteController, IngresoTramiteController],
