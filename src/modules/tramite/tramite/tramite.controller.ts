@@ -17,6 +17,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -36,6 +37,7 @@ import { UpdateTramiteDto } from './dto/update-tramite.dto';
 import { QueryTramiteDto } from './dto/query-tramite.dto';
 import { ActualizarProgresoTramiteDto } from './dto/actualizar-progreso-tramite.dto';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { ActualizarTramiteCompletoDto } from './dto/actualizar-tramite-completo.dto';
 
 @ApiTags('Tramite / Trámites')
 @ApiBearerAuth('JWT')
@@ -154,7 +156,7 @@ export class TramiteController {
     return this.tramiteService.obtenerAtencionVut(id, ingresoId);
   }
 
-    /**
+  /**
    * GET /tramites/:id/atenciones
    * Lista todas las atenciones del trámite con su liquidación, detalles y pagos.
    * Se usa para el acordeón del resumen del expediente.
@@ -172,6 +174,11 @@ export class TramiteController {
   @ApiResponse({ status: 404, description: 'Trámite no encontrado.' })
   obtenerAtencionesVut(@Param('id') id: string) {
     return this.tramiteService.obtenerAtencionesVut(id);
+  }
+
+  @Get(':id/edicion')
+  obtenerParaEdicionSolicitud(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tramiteService.obtenerParaEdicion(id);
   }
 
   /**
@@ -299,5 +306,14 @@ export class TramiteController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.tramiteService.cambiarEstado(id, userId);
+  }
+
+  @Patch(':id/solicitud')
+  actualizarSolicitud(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarTramiteCompletoDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.tramiteService.actualizarCompleto(id, dto, userId);
   }
 }

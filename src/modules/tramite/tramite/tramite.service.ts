@@ -36,6 +36,10 @@ import {
   AtencionesVutResponse,
 } from './interface/tramite-response.interface';
 import { TramitePersona } from '../tramite-persona/entities/tramite-persona.entity';
+import { ActualizarTramiteCompletoDto } from './dto/actualizar-tramite-completo.dto';
+import { TipoTramite } from '../tipo-tramite/entities/tipo-tramite.entity';
+import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
+import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 
 @Injectable()
 export class TramiteService {
@@ -978,11 +982,6 @@ export class TramiteService {
     }
 
     if (estadoTramite === 'LIQUIDACION') {
-      if (!['REGISTRADO', 'DOCUMENTOS'].includes(tramite.estado_tramite)) {
-        throw new BadRequestException(
-          'El trámite no se encuentra en el paso de documentos.',
-        );
-      }
       const ingreso = await this.ingresoRepository.findOne({
         where: {
           tramite_id: tramite.id,
@@ -1084,5 +1083,399 @@ export class TramiteService {
       .getOne();
 
     return !!asignacion;
+  }
+  async actualizarCompleto(
+    tramiteId: string,
+    dto: ActualizarTramiteCompletoDto,
+    usuarioId: string,
+  ): Promise<TramiteResponse> {
+    // 1. Validaciones de cabecera
+    const tramite = await this.repository.findOne({
+      where: { id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },
+    });
+    if (!tramite) throw new NotFoundException('Trámite activo no encontrado.');
+    if (tramite.estado_tramite === 'FINALIZADO') {
+      throw new BadRequestException(
+        'El trámite está finalizado y ya no admite cambios.',
+      );
+    }
+
+    const tipo = await this.dataSource.getRepository(TipoTramite).findOne({
+      where: { id: dto.tipo_tramite_id, estado: 'ACTIVO' },
+    });
+    if (!tipo) {
+      throw new BadRequestException(
+        'El tipo de trámite no existe o está inactivo.',
+      );
+    }
+
+    // 2. Validaciones de arancel
+    const arancel = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: dto.arancel_detalle_id,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+    if (!arancel) {
+      throw new BadRequestException(
+        'El arancel detalle no existe o está inactivo.',
+      );
+    }
+
+    // ✅ El arancel general del detalle es una FK directa:
+    // arancel_detalle.arancel_general_id. No hace falta buscar
+    // en ArancelDetalleRelacion (esa tabla es para relaciones
+    // entre detalles, no para la pertenencia al general).
+    if (arancel.arancel_general_id !== dto.arancel_general_id) {
+      throw new BadRequestException(
+        `El arancel detalle "${arancel.nro_arancel}" no pertenece al arancel general indicado.`,
+      );
+    }
+
+    // 3. Validaciones de titular
+    const tieneNatural = Boolean(dto.titular?.persona_natural_id);
+    const tieneJuridica = Boolean(dto.titular?.persona_juridica_id);
+    if (tieneNatural === tieneJuridica) {
+      throw new BadRequestException(
+        'Debe indicar exactamente una persona titular: natural o jurídica.',
+      );
+    }
+    if (dto.titular.persona_natural_id) {
+      const persona = await this.dataSource
+        .getRepository(PersonaNatural)
+        .findOne({
+          where: {
+            id: dto.titular.persona_natural_id,
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+        });
+      if (!persona) {
+        throw new NotFoundException(
+          'La persona natural titular no existe o no está activa.',
+        );
+      }
+    }
+    if (dto.titular.persona_juridica_id) {
+      const persona = await this.dataSource
+        .getRepository(PersonaJuridica)
+        .findOne({
+          where: {
+            id: dto.titular.persona_juridica_id,
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+        });
+      if (!persona) {
+        throw new NotFoundException(
+          'La persona jurídica titular no existe o no está activa.',
+        );
+      }
+    }
+
+    // 4. Validaciones de representantes
+    const representantesSolicitados = [...new Set(dto.representantes ?? [])];
+    if (
+      dto.titular.persona_natural_id &&
+      representantesSolicitados.includes(dto.titular.persona_natural_id)
+    ) {
+      throw new BadRequestException(
+        'El titular no puede repetirse como representante.',
+      );
+    }
+    if (representantesSolicitados.length) {
+      const personas = await this.dataSource
+        .getRepository(PersonaNatural)
+        .find({
+          where: {
+            id: In(representantesSolicitados),
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+        });
+      if (personas.length !== representantesSolicitados.length) {
+        throw new NotFoundException(
+          'Una o más personas representantes no existen o no están activas.',
+        );
+      }
+    }
+
+    // 5. Transacción única
+    await this.dataSource.transaction(async (manager) => {
+      const tramiteRepo = manager.getRepository(Tramite);
+      const ingresoRepo = manager.getRepository(IngresoTramite);
+      const personaRepo = manager.getRepository(TramitePersona);
+      const ahora = new Date();
+
+      // 5.1 Cabecera del trámite
+      tramite.tipo_tramite_id = dto.tipo_tramite_id;
+      if (dto.fecha_ingreso) tramite.fecha_ingreso = dto.fecha_ingreso;
+      tramite.observaciones = dto.observaciones?.trim() || null;
+      tramite.user_update = usuarioId;
+      tramite.updated_at = ahora;
+      await tramiteRepo.save(tramite);
+
+      // 5.2 Ingreso original: cambiar arancel detalle si aún no hay liquidación
+      const ingresoOriginal = await ingresoRepo.findOne({
+        where: {
+          tramite_id: tramiteId,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+        order: { created_at: 'ASC' },
+      });
+      if (!ingresoOriginal) {
+        throw new NotFoundException(
+          'No se encontró el ingreso original del trámite.',
+        );
+      }
+
+      const cambioArancel =
+        ingresoOriginal.arancel_detalle_id !== dto.arancel_detalle_id;
+
+      if (cambioArancel) {
+        // ¿Hay liquidación sobre el ingreso original? Si sí, no se puede cambiar.
+        const liquidacion = await manager.getRepository(Liquidacion).findOne({
+          where: {
+            ingreso_tramite_id: ingresoOriginal.id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
+        if (liquidacion) {
+          throw new BadRequestException(
+            'No se puede cambiar el arancel del trámite porque ya tiene una liquidación generada.',
+          );
+        }
+        // ¿Hay pagos sobre el trámite? Si sí, tampoco.
+        const pago = await manager.getRepository(Pago).findOne({
+          where: {
+            tramite_id: tramiteId,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
+        if (pago) {
+          throw new BadRequestException(
+            'No se puede cambiar el arancel del trámite porque ya tiene pagos registrados.',
+          );
+        }
+
+        // Reemplazar reglas de requisitos del ingreso
+        const reglasRepo = manager.getRepository(ArancelRequisito);
+        const reglas = await reglasRepo.find({
+          where: {
+            arancel_detalle_id: dto.arancel_detalle_id,
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+          },
+          order: { orden: 'ASC' },
+        });
+        if (reglas.length === 0) {
+          throw new BadRequestException(
+            'El arancel detalle seleccionado no tiene requisitos configurados.',
+          );
+        }
+
+        // Inactivar requisitos entregados actuales
+        const requisitoRepo = manager.getRepository(RequisitoEntregado);
+        const requisitosActuales = await requisitoRepo.find({
+          where: {
+            ingreso_tramite_id: ingresoOriginal.id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
+        for (const r of requisitosActuales) {
+          r.estado = 'INACTIVO';
+          r.deleted_at = ahora;
+          r.user_delete = usuarioId;
+          await requisitoRepo.save(r);
+        }
+
+        // Crear nuevos requisitos
+        await requisitoRepo.save(
+          reglas.map((regla) =>
+            requisitoRepo.create({
+              ingreso_tramite_id: ingresoOriginal.id,
+              arancel_requisito_id: regla.id,
+              estado_revision: 'PENDIENTE',
+              observacion: null,
+              estado: 'ACTIVO',
+              user_created: usuarioId,
+            }),
+          ),
+        );
+
+        // Actualizar ingreso
+        ingresoOriginal.arancel_detalle_id = dto.arancel_detalle_id;
+        if (dto.fecha_ingreso) ingresoOriginal.fecha = dto.fecha_ingreso;
+        ingresoOriginal.observacion = dto.observaciones?.trim() || null;
+        ingresoOriginal.user_update = usuarioId;
+        ingresoOriginal.updated_at = ahora;
+        await ingresoRepo.save(ingresoOriginal);
+
+        // Volver al paso de documentos
+        tramite.estado_tramite = 'DOCUMENTOS';
+        await tramiteRepo.save(tramite);
+      } else if (dto.fecha_ingreso) {
+        // Aunque no cambie el arancel, sincronizamos la fecha del ingreso
+        ingresoOriginal.fecha = dto.fecha_ingreso;
+        ingresoOriginal.user_update = usuarioId;
+        ingresoOriginal.updated_at = ahora;
+        await ingresoRepo.save(ingresoOriginal);
+      }
+
+      // 5.3 Titular: inactivar actual y crear nuevo
+      const titularesActuales = await personaRepo.find({
+        where: {
+          tramite_id: tramiteId,
+          titular: true,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+      });
+      for (const t of titularesActuales) {
+        t.titular = false;
+        t.estado = 'INACTIVO';
+        t.deleted_at = ahora;
+        t.user_delete = usuarioId;
+        t.user_update = null;
+        await personaRepo.save(t);
+      }
+      await personaRepo.save(
+        personaRepo.create({
+          tramite_id: tramiteId,
+          persona_natural_id: dto.titular.persona_natural_id ?? null,
+          persona_juridica_id: dto.titular.persona_juridica_id ?? null,
+          titular: true,
+          observacion: null,
+          estado: 'ACTIVO',
+          user_created: usuarioId,
+        }),
+      );
+
+      // 5.4 Representantes: inactivar los que sobran, crear los nuevos
+      const representantesActuales = await personaRepo.find({
+        where: {
+          tramite_id: tramiteId,
+          titular: false,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
+      });
+      const idsActuales = new Set(
+        representantesActuales
+          .map((r) => r.persona_natural_id)
+          .filter(Boolean) as string[],
+      );
+      for (const r of representantesActuales) {
+        if (
+          !r.persona_natural_id ||
+          !representantesSolicitados.includes(r.persona_natural_id)
+        ) {
+          r.estado = 'INACTIVO';
+          r.deleted_at = ahora;
+          r.user_delete = usuarioId;
+          r.user_update = null;
+          await personaRepo.save(r);
+        }
+      }
+      for (const personaId of representantesSolicitados) {
+        if (idsActuales.has(personaId)) continue;
+        await personaRepo.save(
+          personaRepo.create({
+            tramite_id: tramiteId,
+            persona_natural_id: personaId,
+            persona_juridica_id: null,
+            titular: false,
+            observacion: null,
+            estado: 'ACTIVO',
+            user_created: usuarioId,
+          }),
+        );
+      }
+    });
+
+    return this.buscarPorId(tramiteId);
+  }
+  async obtenerParaEdicion(id: string) {
+    const tramite = await this.repository.findOne({
+      where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
+      relations: {
+        tipo_tramite: true,
+        personas: {
+          persona_natural: true,
+          persona_juridica: true,
+        },
+      },
+    });
+    if (!tramite) throw new NotFoundException('Trámite no encontrado.');
+
+    // Ingreso original con su arancel detalle
+    const ingreso = await this.ingresoRepository.findOne({
+      where: { tramite_id: id, estado: 'ACTIVO', deleted_at: IsNull() },
+      order: { created_at: 'ASC' },
+      relations: { arancel_detalle: true },
+    });
+
+    // ✅ arancel_general_id vive directo en ArancelDetalle
+    const arancelGeneralId =
+      ingreso?.arancel_detalle?.arancel_general_id ?? null;
+    const arancelDetalleId = ingreso?.arancel_detalle_id ?? null;
+
+    const titular =
+      tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+    const representantes =
+      tramite.personas?.filter(
+        (p) => !p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? [];
+
+    const nombreDe = (p: TramitePersona) =>
+      p.persona_natural
+        ? [
+            p.persona_natural.nombres,
+            p.persona_natural.apellido_paterno,
+            p.persona_natural.apellido_materno,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : (p.persona_juridica?.razon_social ?? '—');
+
+    const documentoDe = (p: TramitePersona) =>
+      p.persona_natural
+        ? `${p.persona_natural.tipo_documento} ${p.persona_natural.numero_documento}`
+        : p.persona_juridica?.nit
+          ? `NIT ${p.persona_juridica.nit}`
+          : null;
+
+    return {
+      id: tramite.id,
+      nro_tramite: tramite.nro_tramite,
+      tipo_tramite_id: tramite.tipo_tramite_id,
+      arancel_general_id: arancelGeneralId,
+      arancel_detalle_id: arancelDetalleId,
+      fecha_ingreso: tramite.fecha_ingreso,
+      observaciones: tramite.observaciones,
+      titular: titular
+        ? {
+            persona_natural_id: titular.persona_natural_id,
+            persona_juridica_id: titular.persona_juridica_id,
+            nombre: nombreDe(titular),
+            documento: documentoDe(titular),
+            tipo: titular.persona_natural_id ? 'NATURAL' : 'JURIDICA',
+          }
+        : null,
+      representantes: representantes.map((p) => ({
+        persona_natural_id: p.persona_natural_id,
+        persona_juridica_id: p.persona_juridica_id,
+        nombre: nombreDe(p),
+        documento: documentoDe(p),
+        tipo: p.persona_natural_id ? 'NATURAL' : 'JURIDICA',
+      })),
+    };
   }
 }
