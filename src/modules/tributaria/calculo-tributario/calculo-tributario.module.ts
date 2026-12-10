@@ -10,6 +10,8 @@ import { CalculoTributarioService } from './calculo-tributario.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -29,6 +31,8 @@ import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.
       Usuario,
       Ufv,
       Calendario,
+      Pago,
+      SujetoTransmision,
     ]),
   ],
   controllers: [CalculoTributarioController],

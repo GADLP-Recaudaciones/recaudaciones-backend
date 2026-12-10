@@ -34,6 +34,8 @@ import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
 import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
 import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
 
 function fechaLaPaz(): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
@@ -198,6 +200,10 @@ export class CalculoTributarioService {
     private readonly ufvRepository: Repository<Ufv>,
     @InjectRepository(Calendario)
     private readonly calendarioRepository: Repository<Calendario>,
+    @InjectRepository(Pago)
+    private readonly pagoRepository: Repository<Pago>,
+    @InjectRepository(SujetoTransmision)
+    private readonly sujetoRepository: Repository<SujetoTransmision>,
   ) {}
 
   /**
@@ -718,6 +724,188 @@ export class CalculoTributarioService {
     return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proforma ${nro}</title><style>
       *{box-sizing:border-box}body{margin:0;padding:22px;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}.hoja{display:grid;grid-template-columns:1fr 1fr;gap:34px;max-width:1100px;margin:0 auto}.copia{padding:8px 18px 18px;min-height:650px;font-size:14px;page-break-inside:avoid}.copia+ .copia{border-left:1px dashed #999;padding-left:28px}header{text-align:center;border-bottom:1px solid #999;padding-bottom:12px;margin-bottom:16px}header h1{font-size:16px;text-transform:uppercase;margin:3px}header h2{font-size:17px;margin:5px}header p{margin:5px}header small{display:block;text-align:right;font-size:10px}section{border-bottom:1px solid #999;padding:8px 0;margin-bottom:10px}section p{margin:7px 0}h3{text-align:center;font-size:14px;margin:16px 0 12px}.total{display:flex;justify-content:space-between;gap:12px}.nota{font-weight:700;margin-top:14px;line-height:1.25}footer{text-align:right;font-size:10px;margin-top:18px}.acciones{max-width:1100px;margin:0 auto 16px;text-align:right}.acciones button{padding:10px 20px;background:#174f68;color:white;border:0;border-radius:5px;font-weight:700;cursor:pointer}@media print{@page{size:A4 landscape;margin:10mm}body{padding:0}.hoja{max-width:none;gap:0}.copia{min-height:0;height:185mm;padding:4mm 8mm}.copia+.copia{padding-left:10mm}.acciones{display:none}}@media(max-width:700px){.hoja{grid-template-columns:1fr}.copia+.copia{border-left:0;border-top:1px dashed #999;padding:20px 18px}.copia{min-height:0}}
     </style></head><body><div class="acciones"><button onclick="window.print()" type="button">Imprimir proforma</button></div><main class="hoja">${copia('ORIGINAL')}${copia('COPIA')}</main></body></html>`;
+  }
+
+  async generarFormularioDeclaracion(transmisionId: string): Promise<string> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        tramite: { persona_natural: true, persona_juridica: true },
+        subtipo_tramite: true,
+        inmueble: { municipio: { provincia: true } },
+        mueble: true,
+      },
+    });
+    if (!transmision)
+      throw new NotFoundException('No se encontró la transmisión tributaria.');
+
+    const pago = await this.pagoRepository.findOne({
+      where: {
+        tramite_id: transmision.tramite_id,
+        estado_pago: 'PAGADO',
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: { cuenta_bancaria: true },
+      order: { fecha_confirmacion: 'DESC' },
+    });
+    if (!pago)
+      throw new BadRequestException(
+        'El formulario estará disponible cuando el pago figure como PAGADO.',
+      );
+
+    const calculo = await this.calculoRepository.findOne({
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: { alicuota: true },
+      order: { fecha_calculo: 'DESC' },
+    });
+    if (!calculo)
+      throw new BadRequestException(
+        'No se encontró la liquidación tributaria asociada al trámite pagado.',
+      );
+
+    const inmueble = transmision.inmueble;
+    const mueble = transmision.mueble;
+    if (!inmueble && !mueble)
+      throw new BadRequestException(
+        'Registre el bien transmitido antes de imprimir la declaración jurada.',
+      );
+
+    const sujetos = await this.sujetoRepository.find({
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: { persona_natural: true, persona_juridica: true },
+      order: { createdAt: 'ASC' },
+    });
+    const personaNatural = transmision.tramite.persona_natural;
+    const personaJuridica = transmision.tramite.persona_juridica;
+    const nombrePersona = (
+      persona: typeof personaNatural,
+      juridica: typeof personaJuridica,
+    ) =>
+      persona
+        ? [
+            persona.nombres,
+            persona.apellido_paterno,
+            persona.apellido_materno,
+            persona.apellido_casada,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : (juridica?.razon_social ?? '');
+    const documentoPersona = (
+      persona: typeof personaNatural,
+      juridica: typeof personaJuridica,
+    ) =>
+      persona
+        ? `${persona.tipo_documento ?? 'CI'} ${persona.numero_documento ?? ''}${persona.complemento ? `-${persona.complemento}` : ''} ${persona.expedido ?? ''}`.trim()
+        : juridica?.nit
+          ? `NIT ${juridica.nit}`
+          : '';
+    const nombreTitular = nombrePersona(personaNatural, personaJuridica);
+    const documentoTitular = documentoPersona(personaNatural, personaJuridica);
+    const beneficiarios = sujetos.filter((sujeto) =>
+      /ADQUI|CESIONARIO|RECEPTOR|BENEFICIARIO|COMPRADOR/i.test(sujeto.rol),
+    );
+    const nombreBeneficiarios = beneficiarios.length
+      ? beneficiarios
+          .map((sujeto) =>
+            nombrePersona(sujeto.persona_natural, sujeto.persona_juridica),
+          )
+          .filter(Boolean)
+          .join(' / ')
+      : nombreTitular;
+    const documentoBeneficiarios = beneficiarios.length
+      ? beneficiarios
+          .map((sujeto) =>
+            documentoPersona(sujeto.persona_natural, sujeto.persona_juridica),
+          )
+          .filter(Boolean)
+          .join(' / ')
+      : documentoTitular;
+    const beneficiarioNatural = beneficiarios.find(
+      (sujeto) => sujeto.persona_natural,
+    )?.persona_natural;
+    const beneficiarioJuridico = beneficiarios.find(
+      (sujeto) => sujeto.persona_juridica,
+    )?.persona_juridica;
+    const escapar = (valor: unknown) =>
+      String(valor ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const fecha = (valor: string | Date | null | undefined) =>
+      fechaFormatoBoliviano(valor).replace(/-/g, '/');
+    const dinero = (valor: unknown) => {
+      const numero = Number(valor ?? 0);
+      return `Bs ${new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number.isFinite(numero) ? numero : 0)}`;
+    };
+    const parametro = (nombre: string, alternativo: unknown = 0) =>
+      calculo.parametros_aplicados[nombre] ?? alternativo;
+    const casilla = (seleccionada: boolean) =>
+      `<span class="check ${seleccionada ? 'checked' : ''}">${seleccionada ? '✓' : ''}</span>`;
+    const actores = (rol: string) => {
+      const grupo = sujetos.filter((sujeto) =>
+        rol === 'ENAJENANTE'
+          ? /ENAJEN|CEDENTE|TRANSMITENTE|VENDEDOR/i.test(sujeto.rol)
+          : /ADQUI|CESIONARIO|RECEPTOR|BENEFICIARIO|COMPRADOR/i.test(
+              sujeto.rol,
+            ),
+      );
+      return grupo.length
+        ? grupo
+            .map((sujeto) => {
+              const persona = sujeto.persona_natural;
+              const juridica = sujeto.persona_juridica;
+              return `<div class="actor"><b>${escapar(nombrePersona(persona, juridica))}</b><span>${escapar(documentoPersona(persona, juridica))} · Participación: ${escapar(sujeto.participacion)}%</span><span>Domicilio: ${escapar(persona?.domicilio ?? juridica?.domicilio ?? '—')}</span></div>`;
+            })
+            .join('')
+        : '<div class="actor vacio">No registrado</div>';
+    };
+    const esInmueble = Boolean(inmueble);
+    const formulario = esInmueble ? '01' : '02';
+    const titulo = esInmueble
+      ? 'Impuesto departamental a las sucesiones hereditarias y transmisiones gratuitas de bienes inmuebles'
+      : 'Impuesto departamental a las sucesiones hereditarias y transmisiones gratuitas de bienes muebles, cuotas de capital y derechos';
+    const tipoTransmision = String(
+      calculo.parametros_aplicados.tipo_transmision ?? '',
+    );
+    const camposBien = esInmueble
+      ? `<section><h3>III · Datos del inmueble que se transmite</h3><div class="grid two"><div class="field"><label>Número de inmueble</label><b>${escapar(inmueble?.numero_inmueble)}</b></div><div class="field"><label>Código catastral</label><b>${escapar(inmueble?.codigo_catastral)}</b></div><div class="field"><label>Folio real / matrícula</label><b>${escapar(inmueble?.folio_real)}</b></div><div class="field"><label>Tipo</label><b>${escapar(inmueble?.tipo_inmueble)}</b></div><div class="field"><label>Área</label><b>${casilla(/URBANO/i.test(inmueble?.zona ?? ''))} Urbano &nbsp; ${casilla(/RURAL/i.test(inmueble?.zona ?? ''))} Rural</b></div><div class="field"><label>Terreno / edificación</label><b>${escapar(inmueble?.tipo_inmueble)}</b></div><div class="field"><label>Departamento / provincia / municipio</label><b>${escapar([inmueble?.municipio?.provincia?.nombre, inmueble?.municipio?.nombre].filter(Boolean).join(' · '))}</b></div><div class="field"><label>Localidad / zona</label><b>${escapar([inmueble?.localidad, inmueble?.zona].filter(Boolean).join(' · '))}</b></div><div class="field wide"><label>Dirección del inmueble</label><b>${escapar(inmueble?.direccion)}</b></div><div class="field"><label>Fecha de transmisión o enajenación</label><b>${escapar(fecha(transmision.fecha_hecho_generador))}</b></div><div class="field"><label>Superficie total</label><b>${escapar(inmueble?.superficie_total)} ${escapar(inmueble?.unidad_medida ?? 'm²')}</b></div><div class="field"><label>Superficie transmitida</label><b>${escapar(transmision.superficie_trans ?? inmueble?.superficie_transferida)} ${escapar(inmueble?.unidad_medida ?? 'm²')}</b></div></div></section>`
+      : `<section><h3>III · Datos del mueble registrable que se transmite</h3><div class="grid two"><div class="field"><label>Tipo de bien</label><b>${escapar(mueble?.tipo_bien)}</b></div><div class="field"><label>Número de registro</label><b>${escapar(mueble?.numero_mueble)}</b></div><div class="field"><label>Marca</label><b>${escapar(mueble?.marca)}</b></div><div class="field"><label>Modelo / año</label><b>${escapar([mueble?.modelo, mueble?.anio].filter(Boolean).join(' / '))}</b></div><div class="field"><label>Matrícula</label><b>${escapar(mueble?.matricula)}</b></div><div class="field"><label>N.º de placa</label><b>${escapar(mueble?.placa)}</b></div><div class="field"><label>Motor / potencia / cilindrada</label><b>${escapar([mueble?.potencia_motor, mueble?.cilindrada].filter(Boolean).join(' / '))}</b></div><div class="field"><label>Chasis / material</label><b>${escapar(mueble?.material_construccion)}</b></div><div class="field"><label>Aeronave / eslora</label><b>${escapar(mueble?.eslora)}</b></div><div class="field"><label>Fecha de transmisión o enajenación</label><b>${escapar(fecha(transmision.fecha_hecho_generador))}</b></div><div class="field"><label>Procedencia</label><b>${escapar(mueble?.procedencia)}</b></div><div class="field wide"><label>Descripción</label><b>${escapar(mueble?.descripcion)}</b></div></div></section>`;
+    const alicuota = Number(
+      calculo.alicuota_aplicada ?? calculo.alicuota?.porcentaje ?? 0,
+    );
+    const calculoHtml = `<section><h3>V · Liquidación del impuesto a pagar</h3><table class="tax"><tbody><tr><td>Base imponible declarada</td><td>${dinero(transmision.base_imponible_dec)}</td></tr><tr><td>Base imponible documental</td><td>${dinero(transmision.base_imponible_doc)}</td></tr><tr><td>Base imponible actualizada</td><td>${dinero(parametro('base_actualizada', calculo.base_imponible))}</td></tr><tr><td>Impuesto determinado / tributo omitido</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Alícuota aplicada (${escapar(calculo.alicuota?.parentesco ?? '')} · ${escapar(alicuota)}%)</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Intereses</td><td>${dinero(calculo.intereses)}</td></tr><tr><td>Multa / sanción</td><td>${dinero(calculo.multa)}</td></tr><tr><td>Otros accesorios</td><td>${dinero(calculo.exencion)}</td></tr><tr><td>Pagos a cuenta</td><td>${dinero(calculo.pago_a_cuenta)}</td></tr><tr><td>Deuda tributaria</td><td>${escapar(calculo.deuda_tributaria)}</td></tr><tr class="sum"><td>TOTAL A PAGAR (Bs.)</td><td>${dinero(calculo.total_pagar)}</td></tr></tbody></table><div class="grid two compact"><div class="field"><label>Fecha de liquidación</label><b>${escapar(fecha(transmision.fecha_liquidacion ?? calculo.fecha_calculo))}</b></div><div class="field"><label>Fecha límite de pago</label><b>${escapar(fecha(calculo.fecha_limite_pago))}</b></div><div class="field"><label>Pago registrado</label><b>${dinero(pago.monto)} · PAGADO</b></div><div class="field"><label>Comprobante</label><b>${escapar(pago.nro_comprobante)}</b></div></div></section>`;
+    const tipoContribuyente =
+      (beneficiarioNatural ?? (!beneficiarios.length && personaNatural))
+        ? 'PERSONA NATURAL / EMPRESA UNIPERSONAL'
+        : 'PERSONA JURÍDICA';
+    const domicilioBeneficiario =
+      beneficiarioNatural?.domicilio ??
+      beneficiarioJuridico?.domicilio ??
+      personaNatural?.domicilio ??
+      personaJuridica?.domicilio;
+    const telefonoBeneficiario =
+      beneficiarioNatural?.telefono ??
+      beneficiarioJuridico?.telefono ??
+      personaNatural?.telefono ??
+      personaJuridica?.telefono;
+    const nombreArchivoTitulo = escapar(titulo.toLocaleUpperCase('es-BO'));
+    const cuentaBancaria =
+      `${pago.cuenta_bancaria?.nro_cuenta ?? ''} · ${pago.cuenta_bancaria?.nombre_cuenta ?? ''}`.trim();
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Formulario ${formulario} · ${escapar(transmision.tramite.nro_tramite)}</title><style>
+      *{box-sizing:border-box}html,body{margin:0;color:#172b38;font-family:Arial,Helvetica,sans-serif}.toolbar{max-width:297mm;margin:0 auto;padding:8px 0;text-align:right}.toolbar button{border:0;border-radius:5px;background:#17536c;color:white;padding:9px 16px;font-weight:700;cursor:pointer}.sheet{width:281mm;min-height:194mm;margin:0 auto 12px;border:1px solid #aeb8bf;padding:5mm 6mm;display:flex;flex-direction:column;gap:3mm}.head{display:grid;grid-template-columns:19mm 1fr 20mm;align-items:center;border-bottom:2px solid #a77c22;padding-bottom:2.5mm;text-align:center}.badge{border:2px solid #b48b34;color:#a77c22;font-size:8px;font-weight:700;padding:3px}.badge strong{display:block;font-size:25px;line-height:1.05}.seal{font-size:8px;color:#a77c22}.head h1{font-size:13px;margin:0 0 1mm;text-transform:uppercase;color:#a77c22}.head h2{font-size:9px;margin:0 auto;max-width:190mm;text-transform:uppercase}.columns{display:grid;grid-template-columns:1.12fr .88fr;gap:4mm;flex:1;min-height:0}.left,.right{display:flex;flex-direction:column;gap:2.2mm;min-width:0}.section{border:1px solid #b7c0c5;padding:2mm}.section h3{font-size:8px;text-transform:uppercase;background:#b48932;color:#fff;margin:-2mm -2mm 2mm;padding:1.4mm 2mm;letter-spacing:.15px}.grid{display:grid;gap:1.5mm}.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}.field{min-height:9mm;border-bottom:1px solid #aab2b7;padding:1mm .8mm;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.field label{font-size:6.4px;text-transform:uppercase;color:#5b6870}.field b{font-size:7.3px;line-height:1.2;overflow-wrap:anywhere}.field.wide{grid-column:1/-1}.compact .field{min-height:7mm}.actor{border:1px solid #c5ccd0;padding:1.5mm;margin-bottom:1mm;display:grid;gap:.7mm}.actor b{font-size:7px}.actor span{font-size:6.3px}.vacio{color:#6b7479;font-size:7px}.check{display:inline-grid;place-items:center;width:3mm;height:3mm;border:1px solid #50616b;border-radius:1px;font-size:7px;line-height:1}.check.checked{background:#a77c22;color:#fff;border-color:#a77c22}.tax{width:100%;border-collapse:collapse;font-size:6.5px}.tax td{border:1px solid #bdc4c8;padding:1mm 1.3mm}.tax td:last-child{text-align:right;white-space:nowrap;font-weight:700}.tax .sum td{font-size:7.5px;font-weight:800;background:#f4eedf;color:#172b38}.foot{display:grid;grid-template-columns:1fr 1fr;gap:5mm;padding-top:1mm}.signature{border-top:1px solid #69747a;padding-top:1mm;text-align:center;font-size:6.5px;margin-top:3mm}.footnote{font-size:5.8px;color:#58656c;text-align:center}.small{font-size:6px}.@page{size:A4 landscape;margin:5mm}@media print{.toolbar{display:none}.sheet{width:100%;height:200mm;min-height:0;margin:0;border:0;padding:0;page-break-after:always}.sheet:last-child{page-break-after:auto}}@media screen and (max-width:900px){.sheet{width:100%;overflow:auto}.columns{min-width:850px}}
+    </style></head><body><div class="toolbar"><button onclick="window.print()" type="button">Imprimir formulario ${formulario}</button></div><main class="sheet"><header class="head"><div class="badge">FORMULARIO Nº<strong>${formulario}</strong></div><div><div class="seal">GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ</div><h1>${nombreArchivoTitulo}</h1><h2>Declaración jurada · Formulario ${formulario}</h2></div><div class="seal">GADLP<br>FINANZAS</div></header><div class="columns"><div class="left"><section class="section"><h3>I · Datos del beneficiario</h3><div class="grid three"><div class="field"><label>Fecha de liquidación · día / mes / año</label><b>${escapar(fecha(transmision.fecha_liquidacion ?? calculo.fecha_calculo))}</b></div><div class="field"><label>Número de trámite</label><b>${escapar(transmision.tramite.nro_tramite)}</b></div><div class="field"><label>Transmisión</label><b>${casilla(/ENTRE_VIVOS/i.test(tipoTransmision))} Entre vivos &nbsp; ${casilla(/SUCESION/i.test(tipoTransmision))} Sucesión</b></div><div class="field"><label>Fecha del documento de cesión / hecho generador</label><b>${escapar(fecha(transmision.fecha_hecho_generador))}</b></div><div class="field wide"><label>Nombre y apellido o razón social del beneficiario</label><b>${escapar(nombreBeneficiarios)}</b></div><div class="field"><label>CI / NIT</label><b>${escapar(documentoBeneficiarios)}</b></div><div class="field"><label>Tipo de contribuyente</label><b>${escapar(tipoContribuyente)}</b></div><div class="field"><label>Teléfono / celular</label><b>${escapar(telefonoBeneficiario)}</b></div><div class="field wide"><label>Domicilio legal del beneficiario</label><b>${escapar(domicilioBeneficiario)}</b></div></div></section><section class="section"><h3>II · Datos de los actuantes en la operación</h3><div class="grid two"><div><div class="small"><b>Enajenante o cedente</b></div>${actores('ENAJENANTE')}</div><div><div class="small"><b>Adquirente o cesionario</b></div>${actores('ADQUIRIENTE')}</div></div></section>${camposBien}<section class="section"><h3>IV · Alícuotas del impuesto</h3><div class="grid three"><div class="small">${casilla(alicuota <= 1)} Ascendientes, descendientes y cónyuge (1%)</div><div class="small">${casilla(alicuota > 1 && alicuota <= 10)} Hermanos y sus descendientes (10%)</div><div class="small">${casilla(alicuota > 10)} Otros colaterales y transmisiones gratuitas (20%)</div></div><div class="field"><label>Observaciones</label><b>${escapar(transmision.observaciones)}</b></div></section></div><div class="right"><section class="section"><h3>Número de orden y/o trámite en caso de rectificación</h3><div class="field"><label>Número de trámite</label><b>${escapar(transmision.tramite.nro_tramite)}</b></div></section>${calculoHtml}<section class="section"><h3>VI · Pagos a cuenta</h3><div class="grid two"><div class="field"><label>Cuenta / entidad receptora</label><b>${escapar(cuentaBancaria)}</b></div><div class="field"><label>N.º comprobante</label><b>${escapar(pago.nro_comprobante)}</b></div><div class="field"><label>Fecha de pago</label><b>${escapar(fecha(pago.fecha))}</b></div><div class="field"><label>Importe pagado</label><b>${dinero(pago.monto)}</b></div></div></section><div class="foot"><div class="signature">Firma del sujeto pasivo o tercer responsable</div><div class="signature">Sello del Gobierno Autónomo Departamental de La Paz</div></div><div class="footnote">Declaro que los datos consignados son correctos. Formulario generado para el trámite tributario ${escapar(transmision.tramite.nro_tramite)}.</div></div></div></main></body></html>`;
   }
 
   private async calcularFechaLimite(

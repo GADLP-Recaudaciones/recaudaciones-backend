@@ -107,6 +107,32 @@ export class CalculoTributarioController {
     };
   }
 
+  @Get(':transmisionId/formulario')
+  @ApiOperation({
+    summary: 'Generar formulario tributario A4 después de confirmar el pago',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la transmisión tributaria',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Formulario A4 listo para imprimir.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'El pago todavía no está confirmado como PAGADO.',
+  })
+  async imprimirFormulario(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+  ): Promise<{ html: string }> {
+    return {
+      html: await this.calculoTributarioService.generarFormularioDeclaracion(
+        transmisionId,
+      ),
+    };
+  }
+
   /*
   Nombre de la ruta: tributaria/calculo-tributario
   Método HTTP: POST
