@@ -44,9 +44,17 @@ export class CalculoTributarioController {
   ) {}
 
   @Post('previsualizar')
-  @ApiOperation({ summary: 'Previsualizar una liquidación tributaria sin guardarla' })
-  @ApiResponse({ status: 201, description: 'Vista previa calculada sin modificar registros.' })
-  @ApiResponse({ status: 400, description: 'Faltan datos o UFV para calcular.' })
+  @ApiOperation({
+    summary: 'Previsualizar una liquidación tributaria sin guardarla',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Vista previa calculada sin modificar registros.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Faltan datos o UFV para calcular.',
+  })
   async previsualizar(
     @Body() dto: CalcularCalculoTributarioDto,
   ): Promise<CalculoTributarioPreviewResponse> {
@@ -54,16 +62,26 @@ export class CalculoTributarioController {
   }
 
   @Get('simular')
-  @ApiOperation({ summary: 'Simular el impuesto sin registrar transmisión ni liquidación' })
-  @ApiResponse({ status: 200, description: 'Simulación calculada sin modificar registros.' })
-  async simular(@Query() dto: SimularCalculoTributarioDto): Promise<SimulacionCalculoTributarioResponse> {
+  @ApiOperation({
+    summary: 'Simular el impuesto sin registrar transmisión ni liquidación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Simulación calculada sin modificar registros.',
+  })
+  async simular(
+    @Query() dto: SimularCalculoTributarioDto,
+  ): Promise<SimulacionCalculoTributarioResponse> {
     return this.calculoTributarioService.simular(dto);
   }
 
   @Post('calcular')
   @ApiOperation({ summary: 'Calcular y guardar la liquidación tributaria' })
   @ApiResponse({ status: 201, description: 'Cálculo generado.' })
-  @ApiResponse({ status: 400, description: 'Faltan datos o UFV para calcular.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Faltan datos o UFV para calcular.',
+  })
   async calcular(
     @Body() dto: CalcularCalculoTributarioDto,
     @IdUsuarioAutenticado() idUsuario: string,
@@ -72,12 +90,47 @@ export class CalculoTributarioController {
   }
 
   @Get(':transmisionId/impresion')
-  @ApiOperation({ summary: 'Generar la proforma imprimible de una liquidación tributaria' })
-  @ApiParam({ name: 'transmisionId', description: 'UUID de la liquidación tributaria' })
+  @ApiOperation({
+    summary: 'Generar la proforma imprimible de una liquidación tributaria',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la liquidación tributaria',
+  })
   async imprimirLiquidacion(
     @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
   ): Promise<{ html: string }> {
-    return { html: await this.calculoTributarioService.generarDocumentoImpresion(transmisionId) };
+    return {
+      html: await this.calculoTributarioService.generarDocumentoImpresion(
+        transmisionId,
+      ),
+    };
+  }
+
+  @Get(':transmisionId/formulario')
+  @ApiOperation({
+    summary: 'Generar formulario tributario A4 después de confirmar el pago',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la transmisión tributaria',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Formulario A4 listo para imprimir.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'El pago todavía no está confirmado como PAGADO.',
+  })
+  async imprimirFormulario(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+  ): Promise<{ html: string }> {
+    return {
+      html: await this.calculoTributarioService.generarFormularioDeclaracion(
+        transmisionId,
+      ),
+    };
   }
 
   /*
