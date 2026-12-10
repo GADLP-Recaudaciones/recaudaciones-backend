@@ -120,6 +120,12 @@ export class MunicipioService {
     }));
   }
 
+  async obtenerSiguienteCodigo(provinciaId: string): Promise<{ codigo_municipio: string }> {
+    const provincia = await this.validarProvinciaActiva(provinciaId);
+    const codigo_municipio = await this.generarCodigoMunicipio(provincia);
+    return { codigo_municipio };
+  }
+
   async buscarPorId(id: string): Promise<MunicipioResponse> {
     const { entities, raw } = await this.municipioRepository
       .createQueryBuilder('municipio')
@@ -139,7 +145,7 @@ export class MunicipioService {
 
   async crear(dto: CreateMunicipioDto, usuarioId: string): Promise<MunicipioMessageResponse> {
     const provincia = await this.validarProvinciaActiva(dto.provincia_id);
-    const codigo_municipio = this.generarCodigoMunicipio(provincia);
+    const codigo_municipio = await this.generarCodigoMunicipio(provincia);
     if (await this.municipioRepository.exists({ where: { codigo_municipio } })) {
       throw new ConflictException('Ya existe un municipio con ese código.');
     }
@@ -178,9 +184,9 @@ export class MunicipioService {
     }
 
     let codigo_municipio = municipio.codigo_municipio;
-    if (dto.provincia_id) {
+    if (dto.provincia_id && dto.provincia_id !== municipio.provincia_id) {
       const provincia = await this.validarProvinciaActiva(dto.provincia_id);
-      codigo_municipio = this.generarCodigoMunicipio(provincia);
+      codigo_municipio = await this.generarCodigoMunicipio(provincia);
     }
     if (codigo_municipio !== municipio.codigo_municipio) {
       const duplicado = await this.municipioRepository.exists({
@@ -238,15 +244,57 @@ export class MunicipioService {
     return provincia;
   }
 
-  // El código municipal se compone de 2 dígitos del departamento + 4 de la
-  // provincia según la definición de la tabla catalogo.municipio (VARCHAR(6)).
-  private generarCodigoMunicipio(provincia: ProvinciaMunicipio): string {
-    const codigoDepartamento = provincia.departamento?.codigo_departamento ?? '';
-    const codigoProvincia = provincia.codigo_provincia ?? '';
-    const codigo = `${codigoDepartamento}${codigoProvincia}`;
+  /**
+   * Genera el código municipal con el formato:
+   *   codigo_provincia (4 dígitos) + correlativo (2 dígitos)
+   * El correlativo se calcula por provincia tomando el mayor código
+   * existente que empiece con el código de la provincia y sumando 1.
+   * El código es inmutable una vez creado.
+   */
+  private async generarCodigoMunicipio(
+    provincia: ProvinciaMunicipio,
+  ): Promise<string> {
+    const codigoProvincia = (provincia.codigo_provincia ?? '').trim();
+    if (!/^\d{4}$/.test(codigoProvincia)) {
+      throw new BadRequestException(
+        'No se pudo generar el código municipal: la provincia no tiene un código válido de 4 dígitos.',
+      );
+    }
+
+    const ultimo = await this.municipioRepository
+      .createQueryBuilder('municipio')
+      .select('municipio.codigo_municipio', 'codigo')
+      .where('municipio.provincia_id = :provinciaId', {
+        provinciaId: provincia.id,
+      })
+      .andWhere('municipio.codigo_municipio LIKE :prefijo', {
+        prefijo: `${codigoProvincia}%`,
+      })
+      .orderBy('municipio.codigo_municipio', 'DESC')
+      .limit(1)
+      .getRawOne<{ codigo: string }>();
+
+    const correlativoActual = ultimo?.codigo
+      ? Number(ultimo.codigo.slice(codigoProvincia.length))
+      : 0;
+
+    if (!Number.isFinite(correlativoActual)) {
+      throw new BadRequestException(
+        'No se pudo generar el código municipal: correlativo inválido.',
+      );
+    }
+
+    const siguiente = correlativoActual + 1;
+    if (siguiente > 99) {
+      throw new BadRequestException(
+        'No se pudo generar el código municipal: la provincia alcanzó el máximo de 99 municipios.',
+      );
+    }
+
+    const codigo = `${codigoProvincia}${String(siguiente).padStart(2, '0')}`;
     if (!/^\d{6}$/.test(codigo)) {
       throw new BadRequestException(
-        'No se pudo generar el código municipal: la provincia no tiene códigos válidos de departamento y provincia.',
+        'No se pudo generar el código municipal con el formato esperado.',
       );
     }
     return codigo;
