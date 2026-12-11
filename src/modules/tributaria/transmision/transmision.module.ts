@@ -14,6 +14,7 @@ import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/pe
 import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
 import { RequisitoTributario } from '../requisito-tributario/entities/requisito-tributario.entity';
 import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
+import { CalculoTributarioModule } from '../calculo-tributario/calculo-tributario.module';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -38,6 +39,7 @@ import { RequisitoTransmision } from '../requisito-transmision/entities/requisit
       RequisitoTributario,
       RequisitoTransmision,
     ]),
+    CalculoTributarioModule,
   ],
   controllers: [TransmisionController],
   providers: [TransmisionService],
