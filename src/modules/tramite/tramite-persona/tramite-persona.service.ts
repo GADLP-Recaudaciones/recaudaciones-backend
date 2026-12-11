@@ -121,10 +121,7 @@ export class TramitePersonaService {
       }
     }
 
-    const esTitular = dto.titular === true;
-    if (esTitular) {
-      await this.verificarTitularUnico(tramiteId);
-    }
+const esTitular = dto.titular === true;
 
     const nuevo = this.repository.create({
       tramite_id: tramiteId,
