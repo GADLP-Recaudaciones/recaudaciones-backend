@@ -8,7 +8,7 @@
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
 
-import { PartialType } from '@nestjs/swagger';
+import { PartialType } from '@nestjs/mapped-types';
 import { CreateCuentaBancariaDto } from './create-cuenta-bancaria.dto';
 
 /**

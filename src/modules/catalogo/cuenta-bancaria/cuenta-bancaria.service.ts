@@ -19,8 +19,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   And,
+  DataSource,
   FindOptionsWhere,
   ILike,
+  IsNull,
   LessThan,
   MoreThanOrEqual,
   Not,
@@ -68,6 +70,7 @@ export class CuentaBancariaService {
     private readonly cuentaBancariaRepository: Repository<CuentaBancaria>,
     private readonly bancoService: BancoService,
     private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
+    private readonly dataSource: DataSource, // <-- Agregamos el DataSource para hacer consultas directas
   ) {}
 
   /*
@@ -205,23 +208,38 @@ export class CuentaBancariaService {
 
     // Construir filtros comunes
     const filtros: FindOptionsWhere<CuentaBancaria> = {};
-
     // Filtro por estado
     if (status && status !== 'TODOS') {
       filtros.estado = status;
-    } else if (!status) {
-      filtros.estado = 'ACTIVO';
     }
+    // Si status es 'TODOS' o no viene, no aplicamos filtro de estado (trae todo)
 
     // Filtro por banco
     if (banco_id) {
       filtros.banco_id = banco_id;
     }
 
-    // Filtro por unidad organizacional.
-    if (unidad_organizacional_id) {
-      filtros.unidad_organizacional_id = unidad_organizacional_id;
+    // Filtro por unidad organizacional (automático si viene tramite_id)
+    let unidadIdFinal = unidad_organizacional_id;
+    
+    if (query.tramite_id) {
+      // Hacemos un query directo en lugar de JOIN para evitar problemas de esquemas
+      const tramite = await this.dataSource.query(
+        `SELECT t.id, tt.unidad_organizacional_id 
+         FROM tramite.tramite t
+         LEFT JOIN tramite.tipo_tramite tt ON t.tipo_tramite_id = tt.id
+         WHERE t.id = $1`,
+        [query.tramite_id]
+      );
+      
+      if (tramite && tramite.length > 0) {
+        unidadIdFinal = tramite[0].unidad_organizacional_id;
+      }
     }
+    if (unidadIdFinal) {
+      filtros.unidad_organizacional_id = unidadIdFinal;
+    }
+
 
     // Filtro por tipo
     if (tipo) {

@@ -43,8 +43,8 @@ export class CreateCuentaBancariaDto {
     description: 'Número de cuenta bancaria.',
   })
   @IsString({ message: 'El número de cuenta debe ser un texto' })
-  @Matches(/^\d+$/, {
-    message: 'El número de cuenta solo debe contener dígitos',
+  @Matches(/^[0-9-]+$/, {
+    message: 'El número de cuenta solo debe contener números y guiones',
   })
   @MaxLength(50, {
     message: 'El número de cuenta no debe superar los 50 caracteres',
