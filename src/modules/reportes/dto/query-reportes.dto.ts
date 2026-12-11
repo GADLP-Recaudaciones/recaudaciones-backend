@@ -1,4 +1,11 @@
-import { IsDateString, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class QueryReportesDto {
   @IsOptional()
@@ -20,7 +27,9 @@ export class QueryReportesDto {
   @IsOptional()
   @IsString()
   @MaxLength(4000)
-  @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})*$/i)
+  @Matches(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})*$/i,
+  )
   arancel_detalle_ids?: string;
 
   @IsOptional()
@@ -54,4 +63,12 @@ export class QueryReportesDto {
   @MaxLength(40)
   estado_tramite?: string;
 
+  /**
+   * Código del rol con el que el usuario está operando en el frontend.
+   * El backend lo valida contra los roles reales del token: si no está
+   * entre ellos, se ignora y se cae al comportamiento por defecto.
+   */
+  @IsOptional()
+  @IsString()
+  rol_activo?: string;
 }
