@@ -1357,6 +1357,22 @@ export class TramiteService {
         }),
       );
 
+      // 5.3.1 Titulares adicionales
+      const titularesAdicionalesSolicitados = [...new Set(dto.titulares_adicionales ?? [])];
+      for (const personaId of titularesAdicionalesSolicitados) {
+        await personaRepo.save(
+          personaRepo.create({
+            tramite_id: tramiteId,
+            persona_natural_id: personaId,
+            persona_juridica_id: null,
+            titular: true,
+            observacion: null,
+            estado: 'ACTIVO',
+            user_created: usuarioId,
+          }),
+        );
+      }
+
       // 5.4 Representantes: inactivar los que sobran, crear los nuevos
       const representantesActuales = await personaRepo.find({
         where: {
@@ -1426,14 +1442,14 @@ export class TramiteService {
       ingreso?.arancel_detalle?.arancel_general_id ?? null;
     const arancelDetalleId = ingreso?.arancel_detalle_id ?? null;
 
-    const titular =
-      tramite.personas?.find(
-        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
-      ) ?? null;
-    const representantes =
-      tramite.personas?.filter(
-        (p) => !p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
-      ) ?? [];
+    const personasActivas = tramite.personas?.filter(
+      (p) => p.estado === 'ACTIVO' && !p.deleted_at,
+    ) ?? [];
+    
+    const titulares = personasActivas.filter((p) => p.titular);
+    const titular = titulares.length > 0 ? titulares[0] : null;
+    const titulares_adicionales = titulares.length > 1 ? titulares.slice(1) : [];
+    const representantes = personasActivas.filter((p) => !p.titular);
 
     const nombreDe = (p: TramitePersona) =>
       p.persona_natural
@@ -1470,6 +1486,13 @@ export class TramiteService {
             tipo: titular.persona_natural_id ? 'NATURAL' : 'JURIDICA',
           }
         : null,
+      titulares_adicionales: titulares_adicionales.map((p) => ({
+        persona_natural_id: p.persona_natural_id,
+        persona_juridica_id: p.persona_juridica_id,
+        nombre: nombreDe(p),
+        documento: documentoDe(p),
+        tipo: p.persona_natural_id ? 'NATURAL' : 'JURIDICA',
+      })),
       representantes: representantes.map((p) => ({
         persona_natural_id: p.persona_natural_id,
         persona_juridica_id: p.persona_juridica_id,

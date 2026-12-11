@@ -97,4 +97,13 @@ export class ActualizarTramiteCompletoDto {
     message: 'Cada representante debe contener un identificador UUID válido.',
   })
   representantes!: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'IDs de las personas naturales que serán titulares adicionales.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  titulares_adicionales?: string[];
 }
