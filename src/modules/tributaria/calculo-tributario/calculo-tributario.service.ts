@@ -53,6 +53,7 @@ const PAGE_WIDTH = 936;
 const PAGE_HEIGHT = 572;
 
 const TAMANIO_FUENTE = 8;
+const MAX_DIAS_ANTIGUEDAD_UFV = 7;
 
 const COORDENADAS_FORMULARIO: Record<string, CoordenadaFormulario> = {
   // I. Datos generales
@@ -643,14 +644,6 @@ export class CalculoTributarioService {
       );
     }
     const fechaHecho = transmision.fecha_hecho_generador;
-    if (
-      alicuota.vigente_desde > fechaHecho ||
-      (alicuota.vigente_hasta && alicuota.vigente_hasta < fechaHecho)
-    ) {
-      throw new BadRequestException(
-        'La alícuota seleccionada no estaba vigente en la fecha del hecho generador.',
-      );
-    }
 
     const baseDeclarada = Number(transmision.base_imponible_dec ?? 0);
     const baseDocumental = Number(transmision.base_imponible_doc ?? 0);
@@ -820,15 +813,6 @@ export class CalculoTributarioService {
         'Seleccione una alícuota activa para el tipo de trámite elegido.',
       );
     }
-    if (
-      alicuota.vigente_desde > dto.fecha_hecho_generador ||
-      (alicuota.vigente_hasta &&
-        alicuota.vigente_hasta < dto.fecha_hecho_generador)
-    ) {
-      throw new BadRequestException(
-        'La alícuota seleccionada no estaba vigente en la fecha del hecho generador.',
-      );
-    }
 
     const baseDeclarada = Number(dto.base_imponible_declarada ?? 0);
     const baseDocumental = Number(dto.base_imponible_documental ?? 0);
@@ -840,10 +824,13 @@ export class CalculoTributarioService {
     }
 
     const fechaHecho = dto.fecha_hecho_generador;
-    const fechaLimite = await this.calcularFechaLimite(
-      fechaHecho,
-      dto.tipo_transmision,
-    );
+    if (!Number.isInteger(dto.plazo_dias) || dto.plazo_dias < 0) {
+      throw new BadRequestException(
+        'El plazo debe ser un número entero de días mayor o igual a cero.',
+      );
+    }
+    const fechaLimite = sumarDias(fechaHecho, dto.plazo_dias);
+    const vencido = dto.fecha_liquidacion > fechaLimite;
     const [ufvVencimiento, ufvLiquidacion] = await Promise.all([
       this.ufvRepository.findOne({
         where: {
@@ -880,17 +867,40 @@ export class CalculoTributarioService {
         'No se pudieron recuperar los valores UFV requeridos.',
       );
 
+    const ufvPagoAtrasada =
+      diferenciaDias(ufvLiquidacion.fecha, dto.fecha_liquidacion) >
+      MAX_DIAS_ANTIGUEDAD_UFV;
+    const ufvVencimientoAtrasada =
+      vencido &&
+      diferenciaDias(ufvVencimiento.fecha, fechaLimite) >
+        MAX_DIAS_ANTIGUEDAD_UFV;
+    if (ufvPagoAtrasada || ufvVencimientoAtrasada) {
+      const detalles = [
+        ufvPagoAtrasada
+          ? `pago ${dto.fecha_liquidacion}: último valor ${ufvLiquidacion.valor} del ${ufvLiquidacion.fecha}`
+          : null,
+        ufvVencimientoAtrasada
+          ? `vencimiento ${fechaLimite}: último valor ${ufvVencimiento.valor} del ${ufvVencimiento.fecha}`
+          : null,
+      ].filter((detalle): detalle is string => Boolean(detalle));
+      throw new BadRequestException(
+        `No hay UFV suficientemente actualizada para ${detalles.join(' y ')}. Registre o sincronice los valores UFV faltantes antes de calcular.`,
+      );
+    }
+
     const porcentaje = Number(alicuota.porcentaje);
     if (!Number.isFinite(porcentaje) || porcentaje <= 0)
       throw new BadRequestException(
         'La alícuota debe tener un porcentaje mayor que cero.',
       );
-    const vencido = dto.fecha_liquidacion > fechaLimite;
     const ufvVencimientoValor = Number(ufvVencimiento.valor);
     const ufvLiquidacionValor = Number(ufvLiquidacion.valor);
-    const baseActualizada =
-      (baseReferencia * ufvLiquidacionValor) / ufvVencimientoValor;
-    const tributoOmitido = enteroExcel((baseReferencia * porcentaje) / 100);
+    // En la hoja Excel, la base imponible actualizada es el dato de entrada.
+    // La variación UFV se aplica al tributo omitido mediante mantenimiento de valor.
+    const baseActualizada = baseReferencia;
+    // En la planilla tributaria, el tributo omitido toma el valor numérico
+    // configurado en la alícuota (1, 10 o 20), sin multiplicarlo por la base.
+    const tributoOmitido = porcentaje;
     const mantenimientoValor = enteroExcel(
       tributoOmitido * (ufvLiquidacionValor / ufvVencimientoValor - 1),
     );
@@ -928,36 +938,25 @@ export class CalculoTributarioService {
         : 150
       : 0;
     const multa = multaUfv * ufvLiquidacionValor;
-    const pagoACuenta = Number(dto.pago_a_cuenta ?? 0);
-    if (!Number.isFinite(pagoACuenta) || pagoACuenta < 0)
-      throw new BadRequestException(
-        'El pago a cuenta debe ser un importe válido mayor o igual a cero.',
-      );
-    const sancionConducta = Number(dto.sancion_conducta ?? 0);
-    if (!Number.isFinite(sancionConducta) || sancionConducta < 0)
-      throw new BadRequestException(
-        'La sanción por conducta debe ser un importe válido mayor o igual a cero.',
-      );
-    const incentivo =
-      dto.fecha_liquidacion <= '2016-08-31' ? sancionConducta * 0.1 : 0;
-    const sancionNeta = sancionConducta - incentivo;
-    const deudaTributaria = enteroExcel(
-      tributoActualizado + intereses + sancionNeta,
-    );
+    const deudaTributaria = enteroExcel(tributoActualizado + intereses);
     const totalBruto = deudaTributaria + multa;
-    const totalPagar = Math.max(0, totalBruto - pagoACuenta);
+    const totalPagar = Math.max(0, enteroExcel(totalBruto));
 
     return {
       tipo_tramite_id: dto.tipo_tramite_id,
       alicuota_id: alicuota.id,
-      version_formula: 'UFV_LEY_812_INTERESES_ESCALONADOS_V2',
+      version_formula: 'UFV_LEY_812_INTERESES_ESCALONADOS_V3',
       parametros_aplicados: {
         simulacion: true,
         fecha_hecho_generador: fechaHecho,
         fecha_liquidacion: dto.fecha_liquidacion,
         tipo_transmision: dto.tipo_transmision,
         tipo_contribuyente: dto.tipo_contribuyente,
+        plazo_dias: dto.plazo_dias,
         fecha_vencimiento: fechaLimite,
+        fecha_corte_4: corteCuatroAnios,
+        fecha_corte_7: corteSieteAnios,
+        fecha_corte_10: dto.fecha_liquidacion,
         ufv_fecha_vencimiento: ufvVencimiento.fecha,
         ufv_valor_vencimiento: String(ufvVencimiento.valor),
         ufv_fecha_liquidacion: ufvLiquidacion.fecha,
@@ -976,9 +975,6 @@ export class CalculoTributarioService {
         intereses_6: monto2(interes6),
         intereses_10: monto2(interes10),
         multa_ufv: multaUfv,
-        sancion_conducta: monto2(sancionConducta),
-        incentivo_sancion: monto2(incentivo),
-        pago_a_cuenta: monto2(pagoACuenta),
         total_bruto: monto2(totalBruto),
         porcentaje_ingresado: alicuota.porcentaje,
         alicuota_parentesco: alicuota.parentesco,
@@ -999,9 +995,9 @@ export class CalculoTributarioService {
       intereses: monto2(intereses),
       multa: monto2(multa),
       multa_ufv: monto2(multaUfv),
-      sancion_conducta: monto2(sancionNeta),
-      exencion: monto2(incentivo),
-      pago_a_cuenta: monto2(pagoACuenta),
+      sancion_conducta: '0.00',
+      exencion: '0.00',
+      pago_a_cuenta: '0.00',
       total_bruto: monto2(totalBruto),
       deuda_tributaria: monto2(deudaTributaria),
       total_pagar: monto2(totalPagar),
