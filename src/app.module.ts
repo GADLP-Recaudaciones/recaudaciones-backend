@@ -35,6 +35,7 @@ import { UnidadEjecutoraModule } from './modules/arancel/unidad-ejecutora/unidad
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
 import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
 import { PagoModule } from './modules/pago/pago/pago.module';
+import { PagoQrModule } from './modules/pago/pago-qr/pago-qr.module';
 import { TramiteVutSchemaModule } from './modules/tramite-vut/tramite-vut-schema.module';
 import { TipoTramiteModule } from './modules/tramite/tipo-tramite/tipo-tramite.module';
 import { TramiteModule } from './modules/tramite/tramite/tramite.module';
@@ -108,6 +109,7 @@ import { ReportesModule } from './modules/reportes/reportes.module';
     TramiteVutAdjuntosModule,
     SesionModule,
     PagoModule,
+    PagoQrModule,
     UnidadOrganizacionalModule,
     SubtipoTramiteModule,
     RequisitoTributarioModule,
