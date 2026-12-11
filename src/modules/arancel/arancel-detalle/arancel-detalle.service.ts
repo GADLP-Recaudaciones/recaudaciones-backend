@@ -1114,4 +1114,99 @@ export class ArancelDetalleService {
     // Normaliza a MAYÚSCULAS (asumiendo que en BD se guarda en UPPER)
     return partes.map((p) => p.toUpperCase());
   }
+
+  private fechaLocal(): string {
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/La_Paz',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const parte = (tipo: string) =>
+      partes.find((item) => item.type === tipo)?.value ?? '';
+    return `${parte('year')}-${parte('month')}-${parte('day')}`;
+  }
+
+  async listarConceptosValoresVigentes(busqueda?: string) {
+    const hoy = this.fechaLocal();
+
+    const filtro = busqueda?.trim();
+
+    const condiciones = filtro
+      ? [
+          {
+            grupo: 'VALORES',
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+            nro_arancel: ILike(`%${filtro}%`),
+          },
+          {
+            grupo: 'VALORES',
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+            descripcion: ILike(`%${filtro}%`),
+          },
+          {
+            grupo: 'VALORES',
+            estado: 'ACTIVO',
+            _deleted_at: IsNull(),
+            arancel_general: {
+              descripcion: ILike(`%${filtro}%`),
+            },
+          },
+        ]
+      : {
+          grupo: 'VALORES',
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        };
+
+    const detalles = await this.arancelDetalleRepository.find({
+      where: condiciones,
+      relations: {
+        arancel_general: true,
+        tarifas: true,
+      },
+      order: {
+        nro_arancel: 'ASC',
+      },
+    });
+
+    return {
+      detalles: detalles
+        .map((detalle) => {
+          const tarifa = (detalle.tarifas ?? [])
+            .filter(
+              (item) =>
+                item.estado === 'ACTIVO' &&
+                item._deleted_at === null &&
+                item.vigente_desde <= hoy &&
+                (item.vigente_hasta === null || item.vigente_hasta >= hoy),
+            )
+            .sort(
+              (a, b) =>
+                new Date(b.vigente_desde).getTime() -
+                new Date(a.vigente_desde).getTime(),
+            )[0];
+
+          if (!tarifa) return null;
+
+          return {
+            arancel_detalle_id: detalle.id,
+            nro_arancel: detalle.nro_arancel,
+            descripcion: detalle.descripcion,
+            arancel_general: detalle.arancel_general?.descripcion ?? '',
+            monto: tarifa.monto,
+            tarifa: {
+              id: tarifa.id,
+              vigente_desde: tarifa.vigente_desde,
+              vigente_hasta: tarifa.vigente_hasta,
+              monto: tarifa.monto,
+              estado: tarifa.estado,
+            },
+          };
+        })
+        .filter((detalle) => detalle !== null),
+    };
+  }
 }
