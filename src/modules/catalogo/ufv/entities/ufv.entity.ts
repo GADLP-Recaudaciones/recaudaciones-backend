@@ -39,8 +39,8 @@ export class Ufv {
   @Column({ type: 'date' })
   fecha!: string;
 
-  // Valor UFV con precisión de 12 dígitos y 6 decimales.
-  @Column({ type: 'numeric', precision: 12, scale: 6 })
+  // Valor UFV con precisión de 7 dígitos y 5 decimales.
+  @Column({ type: 'numeric', precision: 7, scale: 5 })
   valor!: number;
 
   // Estado actual del registro.

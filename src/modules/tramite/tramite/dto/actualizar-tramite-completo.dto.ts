@@ -100,7 +100,8 @@ export class ActualizarTramiteCompletoDto {
 
   @ApiPropertyOptional({
     type: [String],
-    description: 'IDs de las personas naturales que serán titulares adicionales.',
+    description:
+      'IDs de las personas naturales que serán titulares adicionales.',
   })
   @IsOptional()
   @IsArray()

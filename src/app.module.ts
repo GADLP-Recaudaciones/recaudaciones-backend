@@ -24,6 +24,7 @@ import { BitacoraModule } from './modules/bitacora/bitacora.module';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
+import { join } from 'path';
 import { BancoModule } from './modules/catalogo/banco/banco.module';
 import { SucursalModule } from './modules/catalogo/sucursal/sucursal.module';
 import { ArancelTarifaModule } from './modules/arancel/arancel-tarifa/arancel-tarifa.module';
@@ -62,6 +63,8 @@ import { ReportesModule } from './modules/reportes/reportes.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // Resolver el .env del backend aunque Nest se inicie desde el root.
+      envFilePath: join(__dirname, '..', '.env'),
     }),
     TypeOrmModule.forRoot({
       type: 'postgres',

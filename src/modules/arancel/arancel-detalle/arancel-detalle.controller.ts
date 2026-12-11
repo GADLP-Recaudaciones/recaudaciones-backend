@@ -112,6 +112,30 @@ export class ArancelDetalleController {
     return this.arancelDetalleService.listar(query);
   }
 
+  @Get('valores')
+  @ApiOperation({
+    summary: 'Listar aranceles de grupo VALORES con tarifa vigente.',
+    description:
+      'Obtiene los conceptos pertenecientes al grupo VALORES que cuentan con una tarifa vigente. Permite filtrar por nombre o descripción.',
+  })
+  @ApiQuery({
+    name: 'busqueda',
+    required: false,
+    description: 'Texto para buscar conceptos de valores.',
+    example: 'certificado',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de conceptos de valores obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  listarValores(@Query('busqueda') busqueda?: string) {
+    return this.arancelDetalleService.listarConceptosValoresVigentes(busqueda);
+  }
+
   /**
    * Obtener detalle de arancel por ID.
    * GET /arancel-detalle/:id

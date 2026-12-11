@@ -7,37 +7,74 @@ import { QueryReportesDto } from './dto/query-reportes.dto';
 type FilaReporte = Record<string, string | number | null | Date>;
 type ReporteId = 'tributaria' | 'tramite-aranceles';
 type FormatoReporte = 'excel' | 'pdf';
-type ResumenArancel = { codigo: string; descripcion: string; cantidad: number; monto_total: number };
+type ResumenArancel = {
+  codigo: string;
+  descripcion: string;
+  cantidad: number;
+  monto_total: number;
+};
 
 const CAMPOS = {
   'tramite-aranceles': [
-    ['nro', 'N°'], ['nro_tramite', 'N° Trámite'], ['sucursal', 'Sucursal'],
-    ['ventanilla', 'Ventanilla'], ['gestion', 'Gestión'], ['fecha_ingreso', 'Fecha Ingreso'],
+    ['nro', 'N°'],
+    ['nro_tramite', 'N° Trámite'],
+    ['sucursal', 'Sucursal'],
+    ['ventanilla', 'Ventanilla'],
+    ['gestion', 'Gestión'],
+    ['fecha_ingreso', 'Fecha Ingreso'],
     ['tipo_tramite', 'Tipo de Trámite'],
-    ['arancel_general_codigo', 'Código Arancel General'], ['arancel_general', 'Arancel General'],
-    ['arancel_detalle_codigo', 'Código Arancel Detallado'], ['arancel_detalle', 'Arancel Detallado'],
+    ['arancel_general_codigo', 'Código Arancel General'],
+    ['arancel_general', 'Arancel General'],
+    ['arancel_detalle_codigo', 'Código Arancel Detallado'],
+    ['arancel_detalle', 'Arancel Detallado'],
     ['unidad_ejecutora', 'Unidad Ejecutora'],
-    ['titular', 'Titular'], ['documento', 'CI / NIT'], ['telefono', 'Teléfono'],
-    ['estado_tramite', 'Estado del Trámite'], ['nro_liquidacion', 'N° Liquidación'],
-    ['fecha_liquidacion', 'Fecha Liquidación'], ['monto_total', 'Monto Total'],
+    ['titular', 'Titular'],
+    ['documento', 'CI / NIT'],
+    ['telefono', 'Teléfono'],
+    ['estado_tramite', 'Estado del Trámite'],
+    ['nro_liquidacion', 'N° Liquidación'],
+    ['fecha_liquidacion', 'Fecha Liquidación'],
+    ['monto_total', 'Monto Total'],
     ['comprobante', 'N° Comprobante'],
-    ['fecha_pago', 'Fecha Pago'], ['monto_pagado', 'Monto Pagado'], ['banco', 'Banco'],
+    ['fecha_pago', 'Fecha Pago'],
+    ['monto_pagado', 'Monto Pagado'],
+    ['banco', 'Banco'],
     ['cuenta', 'Cuenta'],
   ],
   tributaria: [
-    ['nro', 'N°'], ['nro_tramite', 'N° Trámite'], ['sucursal', 'Sucursal'],
-    ['ventanilla', 'Ventanilla'], ['gestion', 'Gestión'], ['fecha_ingreso', 'Fecha Ingreso'],
-    ['unidad_ejecutora', 'Unidad Ejecutora'], ['tipo_tramite', 'Tipo de Trámite Tributario'],
-    ['subtipo', 'Subtipo de Trámite'], ['titular', 'Solicitante'], ['documento', 'CI / NIT'],
-    ['telefono', 'Teléfono'], ['estado_tramite', 'Estado del Trámite'], ['tipo_bien', 'Tipo de Bien'],
-    ['codigo_bien', 'Código Bien Transmitido'], ['descripcion_bien', 'Descripción del Bien'],
-    ['superficie', 'Superficie Transmitida'], ['valor_bien', 'Valor Catastral / Valor Bien'],
-    ['enajenantes', 'Enajenante(s)'], ['adquirientes', 'Adquiriente(s)'], ['parentesco', 'Parentesco'],
-    ['nro_liquidacion', 'N° Liquidación'], ['fecha_liquidacion', 'Fecha Liquidación'],
-    ['base_imponible', 'Base Imponible'], ['alicuota', 'Alícuota Aplicada'],
-    ['tributo_omitido', 'Tributo Omitido'], ['intereses', 'Intereses'], ['multa', 'Multa'],
-    ['exencion', 'Exención'], ['total_pagar', 'Total a Pagar'],
-    ['comprobante', 'N° Comprobante'], ['fecha_pago', 'Fecha Pago'], ['monto_pagado', 'Monto Pagado'],
+    ['nro', 'N°'],
+    ['nro_tramite', 'N° Trámite'],
+    ['sucursal', 'Sucursal'],
+    ['ventanilla', 'Ventanilla'],
+    ['gestion', 'Gestión'],
+    ['fecha_ingreso', 'Fecha Ingreso'],
+    ['unidad_ejecutora', 'Unidad Ejecutora'],
+    ['tipo_tramite', 'Tipo de Trámite Tributario'],
+    ['subtipo', 'Subtipo de Trámite'],
+    ['titular', 'Solicitante'],
+    ['documento', 'CI / NIT'],
+    ['telefono', 'Teléfono'],
+    ['estado_tramite', 'Estado del Trámite'],
+    ['tipo_bien', 'Tipo de Bien'],
+    ['codigo_bien', 'Código Bien Transmitido'],
+    ['descripcion_bien', 'Descripción del Bien'],
+    ['superficie', 'Superficie Transmitida'],
+    ['valor_bien', 'Valor Catastral / Valor Bien'],
+    ['enajenantes', 'Enajenante(s)'],
+    ['adquirientes', 'Adquiriente(s)'],
+    ['parentesco', 'Parentesco'],
+    ['nro_liquidacion', 'N° Liquidación'],
+    ['fecha_liquidacion', 'Fecha Liquidación'],
+    ['base_imponible', 'Base Imponible'],
+    ['alicuota', 'Alícuota Aplicada'],
+    ['tributo_omitido', 'Tributo Omitido'],
+    ['intereses', 'Intereses'],
+    ['multa', 'Multa'],
+    ['exencion', 'Exención'],
+    ['total_pagar', 'Total a Pagar'],
+    ['comprobante', 'N° Comprobante'],
+    ['fecha_pago', 'Fecha Pago'],
+    ['monto_pagado', 'Monto Pagado'],
     ['observaciones', 'Observaciones'],
   ],
 } as const;
@@ -48,12 +85,21 @@ const CAMPOS_EXCEL = {
 } as const;
 
 const CAMPOS_PDF_TRIBUTARIA = [
-  ['nro_tramite', 'N° Trámite'], ['sucursal', 'Sucursal'], ['ventanilla', 'Ventanilla'],
-  ['gestion', 'Gestión'], ['fecha_ingreso', 'Fecha Ingreso'], ['unidad_ejecutora', 'Unidad Ejecutora'],
-  ['tipo_tramite', 'Tipo de Trámite Tributario'], ['subtipo', 'Subtipo de Trámite'],
-  ['titular', 'Solicitante'], ['documento', 'CI / NIT'], ['estado_tramite', 'Estado del Trámite'],
-  ['tipo_bien', 'Tipo de Bien'], ['fecha_liquidacion', 'Fecha Liquidación'],
-  ['fecha_pago', 'Fecha Pago'], ['monto_pagado', 'Monto Pagado'],
+  ['nro_tramite', 'N° Trámite'],
+  ['sucursal', 'Sucursal'],
+  ['ventanilla', 'Ventanilla'],
+  ['gestion', 'Gestión'],
+  ['fecha_ingreso', 'Fecha Ingreso'],
+  ['unidad_ejecutora', 'Unidad Ejecutora'],
+  ['tipo_tramite', 'Tipo de Trámite Tributario'],
+  ['subtipo', 'Subtipo de Trámite'],
+  ['titular', 'Solicitante'],
+  ['documento', 'CI / NIT'],
+  ['estado_tramite', 'Estado del Trámite'],
+  ['tipo_bien', 'Tipo de Bien'],
+  ['fecha_liquidacion', 'Fecha Liquidación'],
+  ['fecha_pago', 'Fecha Pago'],
+  ['monto_pagado', 'Monto Pagado'],
 ] as const;
 
 @Injectable()
@@ -61,46 +107,71 @@ export class ReportesService {
   constructor(private readonly dataSource: DataSource) {}
 
   private validarFechas(filtros: QueryReportesDto) {
-    if (filtros.fecha_desde && filtros.fecha_hasta && filtros.fecha_desde > filtros.fecha_hasta) {
-      throw new BadRequestException('La fecha inicial de ingreso no puede ser posterior a la fecha final.');
+    if (
+      filtros.fecha_desde &&
+      filtros.fecha_hasta &&
+      filtros.fecha_desde > filtros.fecha_hasta
+    ) {
+      throw new BadRequestException(
+        'La fecha inicial de ingreso no puede ser posterior a la fecha final.',
+      );
     }
     if (
       filtros.fecha_liquidacion_desde &&
       filtros.fecha_liquidacion_hasta &&
       filtros.fecha_liquidacion_desde > filtros.fecha_liquidacion_hasta
-    ) throw new BadRequestException('La fecha inicial de liquidación no puede ser posterior a la fecha final.');
+    )
+      throw new BadRequestException(
+        'La fecha inicial de liquidación no puede ser posterior a la fecha final.',
+      );
   }
 
-  private construirFiltros(
-    filtros: QueryReportesDto,
-    modulo: ReporteId,
-  ) {
+  private construirFiltros(filtros: QueryReportesDto, modulo: ReporteId) {
     const condiciones: string[] = [];
     const parametros: unknown[] = [];
     const agregar = (sql: (n: number) => string, valor: unknown) => {
       parametros.push(valor);
       condiciones.push(sql(parametros.length));
     };
-    if (filtros.fecha_desde) agregar((n) => `fecha_ingreso >= $${n}::date`, filtros.fecha_desde);
-    if (filtros.fecha_hasta) agregar((n) => `fecha_ingreso <= $${n}::date`, filtros.fecha_hasta);
+    if (filtros.fecha_desde)
+      agregar((n) => `fecha_ingreso >= $${n}::date`, filtros.fecha_desde);
+    if (filtros.fecha_hasta)
+      agregar((n) => `fecha_ingreso <= $${n}::date`, filtros.fecha_hasta);
     if (filtros.fecha_liquidacion_desde) {
-      agregar((n) => `fecha_liquidacion >= $${n}::date`, filtros.fecha_liquidacion_desde);
+      agregar(
+        (n) => `fecha_liquidacion >= $${n}::date`,
+        filtros.fecha_liquidacion_desde,
+      );
     }
     if (filtros.fecha_liquidacion_hasta) {
-      agregar((n) => `fecha_liquidacion <= $${n}::date`, filtros.fecha_liquidacion_hasta);
+      agregar(
+        (n) => `fecha_liquidacion <= $${n}::date`,
+        filtros.fecha_liquidacion_hasta,
+      );
     }
     if (modulo === 'tributaria' && filtros.tipo_tramite_id) {
-      agregar((n) => `rep.tipo_tramite_id = $${n}::uuid`, filtros.tipo_tramite_id);
+      agregar(
+        (n) => `rep.tipo_tramite_id = $${n}::uuid`,
+        filtros.tipo_tramite_id,
+      );
     }
     if (modulo === 'tributaria' && filtros.subtipo_tramite_id) {
-      agregar((n) => `rep.subtipo_tramite_id = $${n}::uuid`, filtros.subtipo_tramite_id);
+      agregar(
+        (n) => `rep.subtipo_tramite_id = $${n}::uuid`,
+        filtros.subtipo_tramite_id,
+      );
     }
-    if (modulo === 'tributaria' && filtros.tipo_bien && filtros.tipo_bien !== 'TODOS') {
+    if (
+      modulo === 'tributaria' &&
+      filtros.tipo_bien &&
+      filtros.tipo_bien !== 'TODOS'
+    ) {
       agregar((n) => `upper(rep.tipo_bien) = upper($${n})`, filtros.tipo_bien);
     }
     if (modulo === 'tramite-aranceles' && filtros.arancel_detalle_ids) {
       agregar(
-        (n) => `rep.arancel_detalle_id = ANY(string_to_array($${n}, ',')::uuid[])`,
+        (n) =>
+          `rep.arancel_detalle_id = ANY(string_to_array($${n}, ',')::uuid[])`,
         filtros.arancel_detalle_ids,
       );
     }
@@ -117,15 +188,24 @@ export class ReportesService {
       );
     }
     if (filtros.estado_tramite && filtros.estado_tramite !== 'TODOS') {
-      agregar((n) => `upper(rep.estado_tramite) = upper($${n})`, filtros.estado_tramite);
+      agregar(
+        (n) => `upper(rep.estado_tramite) = upper($${n})`,
+        filtros.estado_tramite,
+      );
     }
     if (filtros.usuario_id) {
       agregar((n) => `rep.usuario_id = $${n}::uuid`, filtros.usuario_id);
     }
     if (filtros.buscar?.trim()) {
-      agregar((n) => `rep.texto_busqueda ILIKE $${n}`, `%${filtros.buscar.trim()}%`);
+      agregar(
+        (n) => `rep.texto_busqueda ILIKE $${n}`,
+        `%${filtros.buscar.trim()}%`,
+      );
     }
-    return { where: condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '', parametros };
+    return {
+      where: condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '',
+      parametros,
+    };
   }
 
   private consulta(id: ReporteId, filtros: QueryReportesDto) {
@@ -149,14 +229,31 @@ export class ReportesService {
             l.nro_liquidacion, l.fecha AS fecha_liquidacion, l.monto_total,
             pago.comprobante, pago.fecha_pago, pago.monto_pagado, pago.banco, pago.cuenta,
             coalesce(l.observacion, t.observaciones, '') AS observaciones,
-            coalesce(t.nro_tramite, '') || ' ' || coalesce(pn.nombres, '') || ' ' || coalesce(pn.apellido_paterno, '') || ' ' || coalesce(pj.razon_social, '') || ' ' || coalesce(ag.codigo, '') || ' ' || coalesce(ag.nombre, '') || ' ' || coalesce(ad.nro_arancel, '') || ' ' || coalesce(ad.descripcion, '') AS texto_busqueda
+            concat_ws(' ',
+              t.nro_tramite,
+              pn.nombres, pn.apellido_paterno, pn.apellido_materno,
+              pn.numero_documento, pn.telefono,
+              pj.razon_social, pj.nit, pj.telefono,
+              tt.nombre,
+              ag.codigo, ag.nombre, ad.nro_arancel, ad.descripcion
+            ) AS texto_busqueda
           FROM tramite_vut.ingreso_tramite i
           JOIN tramite.tramite t ON t.id = i.tramite_id
           LEFT JOIN tramite.tipo_tramite tt ON tt.id = t.tipo_tramite_id
           LEFT JOIN seguridad.usuario u ON u.id = t._user_created
           LEFT JOIN catalogo.sucursal s ON s.id = u.sucursal_id
-          LEFT JOIN catalogo.persona_natural pn ON pn.id = t.persona_natural_id
-          LEFT JOIN catalogo.persona_juridica pj ON pj.id = t.persona_juridica_id
+          LEFT JOIN LATERAL (
+            SELECT tp.persona_natural_id, tp.persona_juridica_id
+            FROM tramite.tramite_persona tp
+            WHERE tp.tramite_id = t.id
+              AND tp.titular = true
+              AND tp.estado = 'ACTIVO'
+              AND tp._deleted_at IS NULL
+            ORDER BY tp._created_at ASC
+            LIMIT 1
+          ) tp ON true
+          LEFT JOIN catalogo.persona_natural pn ON pn.id = tp.persona_natural_id
+          LEFT JOIN catalogo.persona_juridica pj ON pj.id = tp.persona_juridica_id
           LEFT JOIN arancel.arancel_detalle ad ON ad.id = i.arancel_detalle_id
           LEFT JOIN arancel.arancel_general ag ON ag.id = ad.arancel_general_id
           LEFT JOIN arancel.unidad_ejecutora ue ON ue.id = ag.organizacion_id
@@ -182,7 +279,7 @@ export class ReportesService {
           unidad_ejecutora,
           titular, documento, telefono, estado_tramite, nro_liquidacion, fecha_liquidacion,
           monto_total, comprobante, fecha_pago, monto_pagado, banco, cuenta,
-          observaciones, usuario FROM rep ${comunes.where}
+          observaciones, usuario, usuario_id FROM rep ${comunes.where}
           ORDER BY fecha_ingreso DESC, nro_tramite DESC`,
       };
     }
@@ -211,15 +308,33 @@ export class ReportesService {
           c.intereses, c.multa, c.exencion, c.total_pagar,
           pago.comprobante, pago.fecha_pago, pago.monto_pagado,
           coalesce(liq.observaciones, '') AS observaciones,
-          coalesce(t.nro_tramite, '') || ' ' || coalesce(pn.nombres, '') || ' ' || coalesce(pn.apellido_paterno, '') || ' ' || coalesce(pj.razon_social, '') || ' ' || coalesce(st.nombre, '') || ' ' || coalesce(i.numero_inmueble, m.numero_mueble, '') AS texto_busqueda
+          concat_ws(' ',
+            t.nro_tramite,
+            pn.nombres, pn.apellido_paterno, pn.apellido_materno,
+            pn.numero_documento, pn.telefono,
+            pj.razon_social, pj.nit, pj.telefono,
+            tt.nombre, st.nombre,
+            i.numero_inmueble, m.numero_mueble,
+            i.direccion, m.descripcion
+          ) AS texto_busqueda
         FROM tributaria.liquidacion liq
         JOIN tramite.tramite t ON t.id = liq.tramite_id
         LEFT JOIN tramite.tipo_tramite tt ON tt.id = t.tipo_tramite_id
         LEFT JOIN tributaria.subtipo st ON st.id = liq.subtipo_tramite_id
         LEFT JOIN seguridad.usuario u ON u.id = t._user_created
         LEFT JOIN catalogo.sucursal s ON s.id = u.sucursal_id
-        LEFT JOIN catalogo.persona_natural pn ON pn.id = t.persona_natural_id
-        LEFT JOIN catalogo.persona_juridica pj ON pj.id = t.persona_juridica_id
+        LEFT JOIN LATERAL (
+          SELECT tp.persona_natural_id, tp.persona_juridica_id
+          FROM tramite.tramite_persona tp
+          WHERE tp.tramite_id = t.id
+            AND tp.titular = true
+            AND tp.estado = 'ACTIVO'
+            AND tp._deleted_at IS NULL
+          ORDER BY tp._created_at ASC
+          LIMIT 1
+        ) tp ON true
+        LEFT JOIN catalogo.persona_natural pn ON pn.id = tp.persona_natural_id
+        LEFT JOIN catalogo.persona_juridica pj ON pj.id = tp.persona_juridica_id
         LEFT JOIN tributaria.inmueble i ON i.id = liq.inmueble_id
         LEFT JOIN tributaria.mueble m ON m.id = liq.mueble_id
         LEFT JOIN LATERAL (
@@ -252,7 +367,7 @@ export class ReportesService {
         descripcion_bien, superficie, valor_bien, enajenantes, adquirientes, parentesco,
         nro_liquidacion, fecha_liquidacion, base_imponible, alicuota, tributo_omitido,
         intereses, multa, exencion, total_pagar, comprobante, fecha_pago,
-        monto_pagado, observaciones, usuario FROM rep ${comunes.where}
+        monto_pagado, observaciones, usuario, usuario_id FROM rep ${comunes.where}
         ORDER BY fecha_ingreso DESC, nro_tramite DESC`,
     };
   }
@@ -270,8 +385,7 @@ export class ReportesService {
           coalesce(ad.descripcion, '—') AS descripcion_arancel,
           ld.cantidad, ld.sub_total AS monto,
           t.estado_tramite,
-          coalesce(t.nro_tramite, '') || ' ' || coalesce(ad.nro_arancel, '') || ' ' ||
-            coalesce(ad.descripcion, '') AS texto_busqueda
+          concat_ws(' ', t.nro_tramite, ad.nro_arancel, ad.descripcion) AS texto_busqueda
         FROM tramite_vut.ingreso_tramite i
         JOIN tramite.tramite t ON t.id = i.tramite_id
         JOIN tramite_vut.liquidacion l ON l.ingreso_tramite_id = i.id
@@ -284,7 +398,7 @@ export class ReportesService {
           AND ld.estado = 'ACTIVO' AND ld._deleted_at IS NULL
           AND ad.estado = 'ACTIVO' AND ad._deleted_at IS NULL
       ) SELECT fecha_liquidacion, nro_tramite, nro_liquidacion, dependencia,
-          nro_arancel, descripcion_arancel, cantidad, monto
+          nro_arancel, descripcion_arancel, cantidad, monto, usuario_id
         FROM rep ${comunes.where}
         ORDER BY fecha_liquidacion DESC, nro_tramite DESC, nro_liquidacion DESC, nro_arancel ASC`,
     };
@@ -325,25 +439,41 @@ export class ReportesService {
   async listar(id: ReporteId, filtros: QueryReportesDto) {
     this.validarFechas(filtros);
     const consulta = this.consulta(id, filtros);
-    const [conteo] = (await this.dataSource.query(
+    const [conteo] = await this.dataSource.query<{ total: number }[]>(
       `SELECT count(*)::integer AS total FROM (${consulta.sql}) AS reporte_filtrado`,
       consulta.parametros,
-    )) as { total: number }[];
-    const filas = (await this.dataSource.query(
+    );
+
+    const filas = await this.dataSource.query<FilaReporte[]>(
       `${consulta.sql} LIMIT 100`,
       consulta.parametros,
-    )) as FilaReporte[];
-    return { total: Number(conteo?.total ?? 0), items: filas, limite_vista: 100 };
+    );
+    return {
+      total: Number(conteo?.total ?? 0),
+      items: filas,
+      limite_vista: 100,
+    };
   }
 
-  async generar(id: ReporteId, formato: FormatoReporte, filtros: QueryReportesDto) {
+  async generar(
+    id: ReporteId,
+    formato: FormatoReporte,
+    filtros: QueryReportesDto,
+  ) {
     this.validarFechas(filtros);
     const fechaGeneracion = new Date();
     if (id === 'tramite-aranceles' && formato === 'pdf') {
       const consultaPdf = this.consultaPdfTramitesAranceles(filtros);
-      const filasPdf = (await this.dataSource.query(consultaPdf.sql, consultaPdf.parametros)) as FilaReporte[];
+      const filasPdf = await this.dataSource.query<FilaReporte[]>(
+        consultaPdf.sql,
+        consultaPdf.parametros,
+      );
       const resumenPdf = this.resumirAranceles(filasPdf);
-      const bufferPdf = await this.generarPdfTramitesAranceles(filasPdf, resumenPdf, fechaGeneracion);
+      const bufferPdf = await this.generarPdfTramitesAranceles(
+        filasPdf,
+        resumenPdf,
+        fechaGeneracion,
+      );
       return {
         buffer: bufferPdf,
         filename: `tramite-aranceles-${fechaGeneracion.toISOString().slice(0, 10)}.pdf`,
@@ -351,16 +481,28 @@ export class ReportesService {
     }
     if (id === 'tributaria' && formato === 'pdf') {
       const consultaPdf = this.consulta(id, filtros);
-      const filasPdf = (await this.dataSource.query(consultaPdf.sql, consultaPdf.parametros)) as FilaReporte[];
-      const bufferPdf = await this.generarPdfTributaria(filasPdf, fechaGeneracion);
+      const filasPdf = await this.dataSource.query<FilaReporte[]>(
+        consultaPdf.sql,
+        consultaPdf.parametros,
+      );
+      const bufferPdf = await this.generarPdfTributaria(
+        filasPdf,
+        fechaGeneracion,
+      );
       return {
         buffer: bufferPdf,
         filename: `tributaria-${fechaGeneracion.toISOString().slice(0, 10)}.pdf`,
       };
     }
     const consulta = this.consulta(id, filtros);
-    const filas = (await this.dataSource.query(consulta.sql, consulta.parametros)) as FilaReporte[];
-    const titulo = id === 'tributaria' ? 'Reporte de liquidaciones tributarias' : 'Reporte de liquidaciones de trámites aranceles';
+    const filas = (await this.dataSource.query(
+      consulta.sql,
+      consulta.parametros,
+    )) as FilaReporte[];
+    const titulo =
+      id === 'tributaria'
+        ? 'Reporte de liquidaciones tributarias'
+        : 'Reporte de liquidaciones de trámites aranceles';
     const campos = (
       formato === 'excel'
         ? CAMPOS_EXCEL[id]
@@ -368,12 +510,29 @@ export class ReportesService {
           ? CAMPOS_PDF_TRIBUTARIA
           : CAMPOS[id]
     ) as readonly (readonly [string, string])[];
-    const resumen = id === 'tramite-aranceles' ? this.resumirAranceles(filas) : undefined;
-    const buffer = formato === 'excel'
-      ? await this.generarExcel(titulo, campos, filas, fechaGeneracion, resumen)
-      : await this.generarPdf(titulo, campos, filas, fechaGeneracion, resumen);
+    const resumen =
+      id === 'tramite-aranceles' ? this.resumirAranceles(filas) : undefined;
+    const buffer =
+      formato === 'excel'
+        ? await this.generarExcel(
+            titulo,
+            campos,
+            filas,
+            fechaGeneracion,
+            resumen,
+          )
+        : await this.generarPdf(
+            titulo,
+            campos,
+            filas,
+            fechaGeneracion,
+            resumen,
+          );
     const extension = formato === 'excel' ? 'xlsx' : 'pdf';
-    return { buffer, filename: `${id}-${fechaGeneracion.toISOString().slice(0, 10)}.${extension}` };
+    return {
+      buffer,
+      filename: `${id}-${fechaGeneracion.toISOString().slice(0, 10)}.${extension}`,
+    };
   }
 
   private generarPdfTramitesAranceles(
@@ -396,8 +555,14 @@ export class ReportesService {
       const xInicial = 24;
       const anchos = [58, 72, 82, 108, 72, 208, 76, 68];
       const encabezados = [
-        'FECHA', 'NRO. TRÁMITE', 'NRO. LIQUIDACIÓN', 'DEPENDENCIA',
-        'NRO ARANCEL', 'DESCRIPCIÓN ARANCEL', 'CANT TRÁMITES', 'MONTO',
+        'FECHA',
+        'NRO. TRÁMITE',
+        'NRO. LIQUIDACIÓN',
+        'DEPENDENCIA',
+        'NRO ARANCEL',
+        'DESCRIPCIÓN ARANCEL',
+        'CANT TRÁMITES',
+        'MONTO',
       ];
       const anchoTabla = anchos.reduce((total, ancho) => total + ancho, 0);
       const azulInstitucional = '#174d63';
@@ -417,39 +582,91 @@ export class ReportesService {
       let indiceFila = 0;
 
       const dibujarCabecera = (titulo: string) => {
-        doc.font('Helvetica-Bold').fontSize(14).fillColor(azulInstitucional)
-          .text('GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ', xInicial, 24, { width: anchoTabla, align: 'center' });
-        doc.font('Helvetica').fontSize(9).fillColor('#334155')
-          .text('DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES', xInicial, 44, { width: anchoTabla, align: 'center' });
-        doc.moveTo(xInicial, 62).lineTo(xInicial + anchoTabla, 62).lineWidth(1.2).strokeColor(azulInstitucional).stroke();
-        doc.font('Helvetica-Bold').fontSize(12).fillColor('#172b3a')
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(14)
+          .fillColor(azulInstitucional)
+          .text('GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ', xInicial, 24, {
+            width: anchoTabla,
+            align: 'center',
+          });
+        doc
+          .font('Helvetica')
+          .fontSize(9)
+          .fillColor('#334155')
+          .text(
+            'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES',
+            xInicial,
+            44,
+            { width: anchoTabla, align: 'center' },
+          );
+        doc
+          .moveTo(xInicial, 62)
+          .lineTo(xInicial + anchoTabla, 62)
+          .lineWidth(1.2)
+          .strokeColor(azulInstitucional)
+          .stroke();
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(12)
+          .fillColor('#172b3a')
           .text(titulo, xInicial, 71, { width: anchoTabla, align: 'center' });
-        doc.font('Helvetica').fontSize(8).fillColor('#52616b')
-          .text(`Generado el ${formatearFecha(fecha)} · ${filas.length} registros`, xInicial, 91, { width: anchoTabla, align: 'right' });
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#52616b')
+          .text(
+            `Generado el ${formatearFecha(fecha)} · ${filas.length} registros`,
+            xInicial,
+            91,
+            { width: anchoTabla, align: 'right' },
+          );
       };
 
       const dibujarFila = (valores: string[], encabezado = false) => {
-        doc.font(encabezado ? 'Helvetica-Bold' : 'Helvetica').fontSize(encabezado ? 7 : 7.5);
+        doc
+          .font(encabezado ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(encabezado ? 7 : 7.5);
         const alto = encabezado
           ? 24
           : (() => {
-            doc.font('Helvetica').fontSize(7.5);
-            return Math.max(22, ...valores.map((valor, indice) =>
-              doc.heightOfString(valor, { width: anchos[indice] - 8 }) + 8,
-            ));
-          })();
+              doc.font('Helvetica').fontSize(7.5);
+              return Math.max(
+                22,
+                ...valores.map(
+                  (valor, indice) =>
+                    doc.heightOfString(valor, { width: anchos[indice] - 8 }) +
+                    8,
+                ),
+              );
+            })();
         let x = xInicial;
         valores.forEach((valor, indice) => {
           const ancho = anchos[indice];
-          if (encabezado) doc.rect(x, y, ancho, alto).fillAndStroke(azulInstitucional, '#ffffff');
-          else doc.rect(x, y, ancho, alto).fillAndStroke(indiceFila % 2 === 0 ? '#f4f8fa' : '#ffffff', '#d3dde3');
-          doc.font(encabezado ? 'Helvetica-Bold' : 'Helvetica')
+          if (encabezado)
+            doc
+              .rect(x, y, ancho, alto)
+              .fillAndStroke(azulInstitucional, '#ffffff');
+          else
+            doc
+              .rect(x, y, ancho, alto)
+              .fillAndStroke(
+                indiceFila % 2 === 0 ? '#f4f8fa' : '#ffffff',
+                '#d3dde3',
+              );
+          doc
+            .font(encabezado ? 'Helvetica-Bold' : 'Helvetica')
             .fontSize(encabezado ? 7 : 7.5)
             .fillColor(encabezado ? '#ffffff' : '#111111')
             .text(valor, x + 3, y + 4, {
               width: ancho - 6,
               height: alto - 7,
-              align: indice === 3 || indice === 5 ? 'center' : indice > 5 ? 'right' : 'center',
+              align:
+                indice === 3 || indice === 5
+                  ? 'center'
+                  : indice > 5
+                    ? 'right'
+                    : 'center',
               ellipsis: true,
             });
           x += ancho;
@@ -469,12 +686,19 @@ export class ReportesService {
           String(fila.nro_arancel ?? '—'),
           String(fila.descripcion_arancel ?? '—'),
           String(fila.cantidad ?? 0),
-          (Number(fila.monto ?? 0) || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          (Number(fila.monto ?? 0) || 0).toLocaleString('es-BO', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
         ];
         doc.font('Helvetica').fontSize(7.5);
-        const alto = Math.max(22, ...valores.map((valor, indice) =>
-          doc.heightOfString(valor, { width: anchos[indice] - 8 }) + 8,
-        ));
+        const alto = Math.max(
+          22,
+          ...valores.map(
+            (valor, indice) =>
+              doc.heightOfString(valor, { width: anchos[indice] - 8 }) + 8,
+          ),
+        );
         if (y + alto > doc.page.height - 24) {
           doc.addPage();
           y = 112;
@@ -494,41 +718,76 @@ export class ReportesService {
         y += 18;
       }
       const anchosResumen = [100, 370, 120, 154];
-      const encabezadosResumen = ['NRO ARANCEL', 'DESCRIPCIÓN ARANCEL', 'CANT TRÁMITES', 'MONTO TOTAL'];
-      doc.font('Helvetica-Bold').fontSize(10).fillColor(azulInstitucional)
-        .text('RESUMEN AGRUPADO POR ARANCEL DETALLADO', xInicial, y, { width: anchoTabla, align: 'center' });
+      const encabezadosResumen = [
+        'NRO ARANCEL',
+        'DESCRIPCIÓN ARANCEL',
+        'CANT TRÁMITES',
+        'MONTO TOTAL',
+      ];
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(10)
+        .fillColor(azulInstitucional)
+        .text('RESUMEN AGRUPADO POR ARANCEL DETALLADO', xInicial, y, {
+          width: anchoTabla,
+          align: 'center',
+        });
       y += 20;
-      const dibujarFilaResumen = (valores: string[], encabezado = false): void => {
+      const dibujarFilaResumen = (
+        valores: string[],
+        encabezado = false,
+      ): void => {
         const alto = 24;
         if (y + alto > doc.page.height - 24) {
           doc.addPage();
-          dibujarCabecera('RESUMEN AGRUPADO POR ARANCEL DETALLADO · CONTINUACIÓN');
+          dibujarCabecera(
+            'RESUMEN AGRUPADO POR ARANCEL DETALLADO · CONTINUACIÓN',
+          );
           y = 112;
           if (!encabezado) dibujarFilaResumen(encabezadosResumen, true);
         }
         let x = xInicial;
         valores.forEach((valor, indice) => {
           const ancho = anchosResumen[indice];
-          if (encabezado) doc.rect(x, y, ancho, alto).fillAndStroke('#161616', '#161616');
+          if (encabezado)
+            doc.rect(x, y, ancho, alto).fillAndStroke('#161616', '#161616');
           else doc.rect(x, y, ancho, alto).fillAndStroke('#ffffff', '#161616');
-          doc.font(encabezado ? 'Helvetica-Bold' : 'Helvetica').fontSize(8)
+          doc
+            .font(encabezado ? 'Helvetica-Bold' : 'Helvetica')
+            .fontSize(8)
             .fillColor(encabezado ? '#ffffff' : '#111111')
-            .text(valor, x + 4, y + 7, { width: ancho - 8, height: alto - 8, align: indice > 1 ? 'right' : 'left', ellipsis: true });
+            .text(valor, x + 4, y + 7, {
+              width: ancho - 8,
+              height: alto - 8,
+              align: indice > 1 ? 'right' : 'left',
+              ellipsis: true,
+            });
           x += ancho;
         });
         y += alto;
       };
       dibujarFilaResumen(encabezadosResumen, true);
-      resumen.forEach((item) => dibujarFilaResumen([
-        item.codigo,
-        item.descripcion,
-        String(item.cantidad),
-        item.monto_total.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      ]));
+      resumen.forEach((item) =>
+        dibujarFilaResumen([
+          item.codigo,
+          item.descripcion,
+          String(item.cantidad),
+          item.monto_total.toLocaleString('es-BO', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+        ]),
+      );
       dibujarFilaResumen([
-        'TOTAL', '',
+        'TOTAL',
+        '',
         String(resumen.reduce((suma, item) => suma + item.cantidad, 0)),
-        resumen.reduce((suma, item) => suma + item.monto_total, 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        resumen
+          .reduce((suma, item) => suma + item.monto_total, 0)
+          .toLocaleString('es-BO', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
       ]);
       doc.end();
     });
@@ -537,18 +796,32 @@ export class ReportesService {
   private resumirAranceles(filas: FilaReporte[]): ResumenArancel[] {
     const grupos = new Map<string, ResumenArancel>();
     for (const fila of filas) {
-      const codigo = String(fila.arancel_detalle_codigo ?? fila.nro_arancel ?? '—');
-      const descripcion = String(fila.arancel_detalle ?? fila.descripcion_arancel ?? '—');
+      const codigo = String(
+        fila.arancel_detalle_codigo ?? fila.nro_arancel ?? '—',
+      );
+      const descripcion = String(
+        fila.arancel_detalle ?? fila.descripcion_arancel ?? '—',
+      );
       const llave = `${codigo}\u0000${descripcion}`;
-      const resumen = grupos.get(llave) ?? { codigo, descripcion, cantidad: 0, monto_total: 0 };
+      const resumen = grupos.get(llave) ?? {
+        codigo,
+        descripcion,
+        cantidad: 0,
+        monto_total: 0,
+      };
       resumen.cantidad += Number(fila.cantidad ?? 1) || 1;
       resumen.monto_total += Number(fila.monto ?? fila.monto_total ?? 0) || 0;
       grupos.set(llave, resumen);
     }
-    return [...grupos.values()].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es'));
+    return [...grupos.values()].sort((a, b) =>
+      a.codigo.localeCompare(b.codigo, 'es'),
+    );
   }
 
-  private generarPdfTributaria(filas: FilaReporte[], fecha: Date): Promise<Buffer> {
+  private generarPdfTributaria(
+    filas: FilaReporte[],
+    fecha: Date,
+  ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'LEGAL',
@@ -563,13 +836,26 @@ export class ReportesService {
 
       const azul = '#174d63';
       const xInicial = 26;
-      const anchos = [64, 66, 50, 42, 60, 68, 78, 66, 86, 56, 62, 54, 62, 60, 58];
+      const anchos = [
+        64, 66, 50, 42, 60, 68, 78, 66, 86, 56, 62, 54, 62, 60, 58,
+      ];
       const anchoTabla = anchos.reduce((suma, ancho) => suma + ancho, 0);
       const encabezados = [
-        'N° TRÁMITE', 'SUCURSAL', 'VENTANILLA', 'GESTIÓN', 'FECHA\nINGRESO',
-        'UNIDAD\nEJECUTORA', 'TIPO DE TRÁMITE\nTRIBUTARIO', 'SUBTIPO DE\nTRÁMITE',
-        'SOLICITANTE', 'CI / NIT', 'ESTADO DEL\nTRÁMITE', 'TIPO DE\nBIEN',
-        'FECHA\nLIQUIDACIÓN', 'FECHA\nPAGO', 'MONTO\nPAGADO',
+        'N° TRÁMITE',
+        'SUCURSAL',
+        'VENTANILLA',
+        'GESTIÓN',
+        'FECHA\nINGRESO',
+        'UNIDAD\nEJECUTORA',
+        'TIPO DE TRÁMITE\nTRIBUTARIO',
+        'SUBTIPO DE\nTRÁMITE',
+        'SOLICITANTE',
+        'CI / NIT',
+        'ESTADO DEL\nTRÁMITE',
+        'TIPO DE\nBIEN',
+        'FECHA\nLIQUIDACIÓN',
+        'FECHA\nPAGO',
+        'MONTO\nPAGADO',
       ];
       const fechaCorta = (valor: unknown): string => {
         if (!valor) return '—';
@@ -587,30 +873,82 @@ export class ReportesService {
       let numeroFila = 0;
 
       const dibujarCabeceraReporte = (continuacion = false) => {
-        doc.font('Helvetica-Bold').fontSize(13).fillColor(azul)
-          .text('GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ', xInicial, 22, { width: anchoTabla, align: 'center' });
-        doc.font('Helvetica').fontSize(8).fillColor('#334155')
-          .text('DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES', xInicial, 40, { width: anchoTabla, align: 'center' });
-        doc.moveTo(xInicial, 56).lineTo(xInicial + anchoTabla, 56).lineWidth(1.2).strokeColor(azul).stroke();
-        doc.font('Helvetica-Bold').fontSize(11).fillColor('#172b3a')
-          .text(`REPORTE DE LIQUIDACIONES TRIBUTARIAS${continuacion ? ' · CONTINUACIÓN' : ''}`, xInicial, 64, { width: anchoTabla, align: 'center' });
-        doc.font('Helvetica').fontSize(7.5).fillColor('#52616b')
-          .text(`Generado el ${fecha.toLocaleString('es-BO')} · ${filas.length} registros`, xInicial, 82, { width: anchoTabla, align: 'right' });
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(13)
+          .fillColor(azul)
+          .text('GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ', xInicial, 22, {
+            width: anchoTabla,
+            align: 'center',
+          });
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#334155')
+          .text(
+            'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES',
+            xInicial,
+            40,
+            { width: anchoTabla, align: 'center' },
+          );
+        doc
+          .moveTo(xInicial, 56)
+          .lineTo(xInicial + anchoTabla, 56)
+          .lineWidth(1.2)
+          .strokeColor(azul)
+          .stroke();
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(11)
+          .fillColor('#172b3a')
+          .text(
+            `REPORTE DE LIQUIDACIONES TRIBUTARIAS${continuacion ? ' · CONTINUACIÓN' : ''}`,
+            xInicial,
+            64,
+            { width: anchoTabla, align: 'center' },
+          );
+        doc
+          .font('Helvetica')
+          .fontSize(7.5)
+          .fillColor('#52616b')
+          .text(
+            `Generado el ${fecha.toLocaleString('es-BO')} · ${filas.length} registros`,
+            xInicial,
+            82,
+            { width: anchoTabla, align: 'right' },
+          );
         y = 99;
       };
 
       const dibujarFila = (valores: string[], esEncabezado = false) => {
         const tamanoFuente = esEncabezado ? 6.1 : 6.5;
-        doc.font(esEncabezado ? 'Helvetica-Bold' : 'Helvetica').fontSize(tamanoFuente);
+        doc
+          .font(esEncabezado ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(tamanoFuente);
         const alto = esEncabezado
           ? 30
-          : Math.max(23, ...valores.map((valor, indice) => doc.heightOfString(valor, { width: anchos[indice] - 6 }) + 8));
+          : Math.max(
+              23,
+              ...valores.map(
+                (valor, indice) =>
+                  doc.heightOfString(valor, { width: anchos[indice] - 6 }) + 8,
+              ),
+            );
         let x = xInicial;
         valores.forEach((valor, indice) => {
           const ancho = anchos[indice];
-          if (esEncabezado) doc.rect(x, y, ancho, alto).fillAndStroke(azul, '#ffffff');
-          else doc.rect(x, y, ancho, alto).fillAndStroke(numeroFila % 2 === 0 ? '#f1f6f8' : '#ffffff', '#cbd5dc');
-          doc.font(esEncabezado ? 'Helvetica-Bold' : 'Helvetica').fontSize(tamanoFuente)
+          if (esEncabezado)
+            doc.rect(x, y, ancho, alto).fillAndStroke(azul, '#ffffff');
+          else
+            doc
+              .rect(x, y, ancho, alto)
+              .fillAndStroke(
+                numeroFila % 2 === 0 ? '#f1f6f8' : '#ffffff',
+                '#cbd5dc',
+              );
+          doc
+            .font(esEncabezado ? 'Helvetica-Bold' : 'Helvetica')
+            .fontSize(tamanoFuente)
             .fillColor(esEncabezado ? '#ffffff' : '#1f2933')
             .text(valor, x + 3, y + (esEncabezado ? 5 : 4), {
               width: ancho - 6,
@@ -642,10 +980,19 @@ export class ReportesService {
           String(fila.tipo_bien ?? '—'),
           fechaCorta(fila.fecha_liquidacion),
           fechaCorta(fila.fecha_pago),
-          Number(fila.monto_pagado ?? 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          Number(fila.monto_pagado ?? 0).toLocaleString('es-BO', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
         ];
         doc.font('Helvetica').fontSize(6.5);
-        const alto = Math.max(23, ...valores.map((valor, indice) => doc.heightOfString(valor, { width: anchos[indice] - 6 }) + 8));
+        const alto = Math.max(
+          23,
+          ...valores.map(
+            (valor, indice) =>
+              doc.heightOfString(valor, { width: anchos[indice] - 6 }) + 8,
+          ),
+        );
         if (y + alto > doc.page.height - 24) {
           doc.addPage();
           dibujarCabeceraReporte(true);
@@ -655,40 +1002,83 @@ export class ReportesService {
         numeroFila += 1;
       }
       if (filas.length === 0) {
-        doc.font('Helvetica').fontSize(9).fillColor('#52616b')
-          .text('No se encontraron registros para los filtros seleccionados.', xInicial, y + 18, { width: anchoTabla, align: 'center' });
+        doc
+          .font('Helvetica')
+          .fontSize(9)
+          .fillColor('#52616b')
+          .text(
+            'No se encontraron registros para los filtros seleccionados.',
+            xInicial,
+            y + 18,
+            { width: anchoTabla, align: 'center' },
+          );
       }
       doc.end();
     });
   }
 
-  private async generarExcel(titulo: string, campos: readonly (readonly [string, string])[], filas: FilaReporte[], fecha: Date, resumen?: ResumenArancel[]) {
+  private async generarExcel(
+    titulo: string,
+    campos: readonly (readonly [string, string])[],
+    filas: FilaReporte[],
+    fecha: Date,
+    resumen?: ResumenArancel[],
+  ) {
     const libro = new ExcelJS.Workbook();
     libro.creator = 'Sistema de Recaudaciones - GADLP';
     libro.created = fecha;
-    const hoja = libro.addWorksheet('Reporte', { views: [{ state: 'frozen', ySplit: 6 }] });
-    hoja.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    const hoja = libro.addWorksheet('Reporte', {
+      views: [{ state: 'frozen', ySplit: 6 }],
+    });
+    hoja.pageSetup = {
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    };
     hoja.pageSetup.printTitlesRow = '1:6';
     hoja.mergeCells(1, 1, 1, campos.length);
     hoja.getCell(1, 1).value = 'GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ';
-    hoja.getCell(1, 1).font = { bold: true, size: 16, color: { argb: 'FFFFFFFF' } };
-    hoja.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF174D63' } };
+    hoja.getCell(1, 1).font = {
+      bold: true,
+      size: 16,
+      color: { argb: 'FFFFFFFF' },
+    };
+    hoja.getCell(1, 1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF174D63' },
+    };
     hoja.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     hoja.getRow(1).height = 32;
     hoja.mergeCells(2, 1, 2, campos.length);
-    hoja.getCell(2, 1).value = 'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES';
+    hoja.getCell(2, 1).value =
+      'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES';
     hoja.getCell(2, 1).font = { size: 10, color: { argb: 'FF334155' } };
-    hoja.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF1F4' } };
+    hoja.getCell(2, 1).fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFEAF1F4' },
+    };
     hoja.getCell(2, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     hoja.getRow(2).height = 22;
     hoja.mergeCells(3, 1, 3, campos.length);
     hoja.getCell(3, 1).value = titulo.toLocaleUpperCase('es-BO');
-    hoja.getCell(3, 1).font = { bold: true, size: 13, color: { argb: 'FF174D63' } };
+    hoja.getCell(3, 1).font = {
+      bold: true,
+      size: 13,
+      color: { argb: 'FF174D63' },
+    };
     hoja.getCell(3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     hoja.getRow(3).height = 27;
     hoja.mergeCells(4, 1, 4, campos.length);
-    hoja.getCell(4, 1).value = `Generado el ${fecha.toLocaleString('es-BO')}. Registros: ${filas.length}.`;
-    hoja.getCell(4, 1).font = { italic: true, size: 9, color: { argb: 'FF52616B' } };
+    hoja.getCell(4, 1).value =
+      `Generado el ${fecha.toLocaleString('es-BO')}. Registros: ${filas.length}.`;
+    hoja.getCell(4, 1).font = {
+      italic: true,
+      size: 9,
+      color: { argb: 'FF52616B' },
+    };
     hoja.getCell(4, 1).alignment = { horizontal: 'right', vertical: 'middle' };
     hoja.getRow(4).height = 20;
     hoja.getRow(5).height = 8;
@@ -696,21 +1086,46 @@ export class ReportesService {
     encabezados.values = campos.map(([, etiqueta]) => etiqueta);
     encabezados.height = 36;
     encabezados.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    encabezados.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17617A' } };
-    encabezados.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    encabezados.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF17617A' },
+    };
+    encabezados.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
     for (const fila of filas) {
-      hoja.addRow(campos.map(([clave]) => {
-        const valor = fila[clave];
-        if (valor instanceof Date) return valor;
-        if (valor == null) return '';
-        if (['monto_total', 'monto_pagado', 'base_imponible', 'alicuota', 'tributo_omitido', 'intereses', 'multa', 'exencion', 'total_pagar'].includes(clave)) {
-          const numerico = Number(valor);
-          return Number.isFinite(numerico) ? numerico : String(valor);
-        }
-        return valor;
-      }));
+      hoja.addRow(
+        campos.map(([clave]) => {
+          const valor = fila[clave];
+          if (valor instanceof Date) return valor;
+          if (valor == null) return '';
+          if (
+            [
+              'monto_total',
+              'monto_pagado',
+              'base_imponible',
+              'alicuota',
+              'tributo_omitido',
+              'intereses',
+              'multa',
+              'exencion',
+              'total_pagar',
+            ].includes(clave)
+          ) {
+            const numerico = Number(valor);
+            return Number.isFinite(numerico) ? numerico : String(valor);
+          }
+          return valor;
+        }),
+      );
     }
-    hoja.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6, column: campos.length } };
+    hoja.autoFilter = {
+      from: { row: 6, column: 1 },
+      to: { row: 6, column: campos.length },
+    };
     hoja.columns = campos.map(([, etiqueta]) => ({
       header: etiqueta,
       key: etiqueta,
@@ -718,7 +1133,19 @@ export class ReportesService {
     }));
     for (let c = 1; c <= campos.length; c++) {
       const clave = campos[c - 1][0];
-      if (['monto_total', 'monto_pagado', 'base_imponible', 'alicuota', 'tributo_omitido', 'intereses', 'multa', 'exencion', 'total_pagar'].includes(clave)) {
+      if (
+        [
+          'monto_total',
+          'monto_pagado',
+          'base_imponible',
+          'alicuota',
+          'tributo_omitido',
+          'intereses',
+          'multa',
+          'exencion',
+          'total_pagar',
+        ].includes(clave)
+      ) {
         hoja.getColumn(c).numFmt = '#,##0.00';
       }
       if (clave === 'alicuota') hoja.getColumn(c).numFmt = '#,##0.0000"%"';
@@ -726,22 +1153,43 @@ export class ReportesService {
     for (let r = 7; r <= hoja.rowCount; r++) {
       const row = hoja.getRow(r);
       row.alignment = { vertical: 'top', wrapText: true };
-      if (r % 2 === 1) row.eachCell((cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F6F8' } }; });
+      if (r % 2 === 1)
+        row.eachCell((cell) => {
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FFF1F6F8' },
+          };
+        });
     }
     if (resumen) {
       const inicio = hoja.rowCount + 2;
       hoja.mergeCells(inicio, 1, inicio, Math.max(4, campos.length));
       const tituloResumen = hoja.getCell(inicio, 1);
       tituloResumen.value = 'RESUMEN AGRUPADO POR ARANCEL DETALLADO';
-      tituloResumen.font = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
-      tituloResumen.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF174D63' } };
+      tituloResumen.font = {
+        bold: true,
+        size: 12,
+        color: { argb: 'FFFFFFFF' },
+      };
+      tituloResumen.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF174D63' },
+      };
       const encabezado = hoja.getRow(inicio + 1);
-      ['Código', 'Arancel detallado', 'Cantidad', 'Monto total (Bs.)'].forEach((valor, indice) => {
-        const celda = encabezado.getCell(indice + 1);
-        celda.value = valor;
-        celda.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-        celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17617A' } };
-      });
+      ['Código', 'Arancel detallado', 'Cantidad', 'Monto total (Bs.)'].forEach(
+        (valor, indice) => {
+          const celda = encabezado.getCell(indice + 1);
+          celda.value = valor;
+          celda.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+          celda.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FF17617A' },
+          };
+        },
+      );
       resumen.forEach((item, indice) => {
         const fila = hoja.getRow(inicio + 2 + indice);
         fila.getCell(1).value = item.codigo;
@@ -752,9 +1200,18 @@ export class ReportesService {
       });
       const totalFila = hoja.getRow(inicio + 2 + resumen.length);
       totalFila.getCell(1).value = 'TOTAL';
-      totalFila.getCell(3).value = resumen.reduce((suma, item) => suma + item.cantidad, 0);
-      totalFila.getCell(4).value = resumen.reduce((suma, item) => suma + item.monto_total, 0);
-      totalFila.getCell(1).font = totalFila.getCell(3).font = totalFila.getCell(4).font = { bold: true };
+      totalFila.getCell(3).value = resumen.reduce(
+        (suma, item) => suma + item.cantidad,
+        0,
+      );
+      totalFila.getCell(4).value = resumen.reduce(
+        (suma, item) => suma + item.monto_total,
+        0,
+      );
+      totalFila.getCell(1).font =
+        totalFila.getCell(3).font =
+        totalFila.getCell(4).font =
+          { bold: true };
       totalFila.getCell(4).numFmt = '#,##0.00';
       hoja.getColumn(1).width = Math.max(hoja.getColumn(1).width ?? 12, 22);
       hoja.getColumn(2).width = Math.max(hoja.getColumn(2).width ?? 12, 42);
@@ -765,27 +1222,66 @@ export class ReportesService {
     return Buffer.from(buffer);
   }
 
-  private generarPdf(titulo: string, campos: readonly (readonly [string, string])[], filas: FilaReporte[], fecha: Date, resumen?: ResumenArancel[]): Promise<Buffer> {
+  private generarPdf(
+    titulo: string,
+    campos: readonly (readonly [string, string])[],
+    filas: FilaReporte[],
+    fecha: Date,
+    resumen?: ResumenArancel[],
+  ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ size: 'LETTER', layout: 'portrait', margins: { top: 38, right: 38, bottom: 38, left: 38 }, bufferPages: false });
+      const doc = new PDFDocument({
+        size: 'LETTER',
+        layout: 'portrait',
+        margins: { top: 38, right: 38, bottom: 38, left: 38 },
+        bufferPages: false,
+      });
       const partes: Buffer[] = [];
       doc.on('data', (parte: Buffer) => partes.push(parte));
       doc.on('end', () => resolve(Buffer.concat(partes)));
       doc.on('error', reject);
-      doc.font('Helvetica-Bold').fontSize(15).fillColor('#174d63').text(titulo, { align: 'center' });
-      doc.moveDown(0.35).font('Helvetica').fontSize(8).fillColor('#52616b')
-        .text(`Generado: ${fecha.toLocaleString('es-BO')}    Registros encontrados: ${filas.length}`, { align: 'center' });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(15)
+        .fillColor('#174d63')
+        .text(titulo, { align: 'center' });
+      doc
+        .moveDown(0.35)
+        .font('Helvetica')
+        .fontSize(8)
+        .fillColor('#52616b')
+        .text(
+          `Generado: ${fecha.toLocaleString('es-BO')}    Registros encontrados: ${filas.length}`,
+          { align: 'center' },
+        );
       doc.moveDown(1);
       if (!filas.length) {
-        doc.fontSize(11).fillColor('#333333').text('No se encontraron registros para los filtros seleccionados.', { align: 'center' });
+        doc
+          .fontSize(11)
+          .fillColor('#333333')
+          .text('No se encontraron registros para los filtros seleccionados.', {
+            align: 'center',
+          });
       }
       filas.forEach((fila, indice) => {
         if (indice > 0) doc.addPage();
-        doc.font('Helvetica-Bold').fontSize(10).fillColor('#174d63')
-          .text(`Registro ${indice + 1} · Trámite ${String(fila.nro_tramite ?? '—')}`);
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(10)
+          .fillColor('#174d63')
+          .text(
+            `Registro ${indice + 1} · Trámite ${String(fila.nro_tramite ?? '—')}`,
+          );
         doc.moveDown(0.45);
         const pares: (readonly (readonly [string, string])[])[] = [];
-        for (let i = 0; i < campos.length; i += 2) pares.push(campos.slice(i, i + 2).map(([key, label]) => [label, String(fila[key] ?? '—')] as const));
+        for (let i = 0; i < campos.length; i += 2)
+          pares.push(
+            campos
+              .slice(i, i + 2)
+              .map(
+                ([key, label]) => [label, String(fila[key] ?? '—')] as const,
+              ),
+          );
         const margenIzq = 38;
         const anchoMitad = (doc.page.width - 76) / 2;
         let y = doc.y;
@@ -793,32 +1289,69 @@ export class ReportesService {
           if (y > doc.page.height - 62) {
             doc.addPage();
             y = 40;
-            doc.font('Helvetica-Bold').fontSize(9).fillColor('#174d63')
-              .text(`Trámite ${String(fila.nro_tramite ?? '—')} · Detalle`, margenIzq, y);
+            doc
+              .font('Helvetica-Bold')
+              .fontSize(9)
+              .fillColor('#174d63')
+              .text(
+                `Trámite ${String(fila.nro_tramite ?? '—')} · Detalle`,
+                margenIzq,
+                y,
+              );
             y += 18;
           }
           let alto = 21;
           for (const [index, [etiqueta, valor]] of par.entries()) {
             const x = margenIzq + (index > 0 ? anchoMitad : 0);
             doc.font('Helvetica').fontSize(8);
-            const textoAltura = doc.heightOfString(valor, { width: anchoMitad - 100 });
+            const textoAltura = doc.heightOfString(valor, {
+              width: anchoMitad - 100,
+            });
             alto = Math.max(alto, textoAltura + 10);
-            doc.font('Helvetica-Bold').fontSize(7).fillColor('#52616b').text(etiqueta, x, y, { width: 94, height: alto, ellipsis: true });
-            doc.font('Helvetica').fontSize(8).fillColor('#172b36').text(valor, x + 96, y, { width: anchoMitad - 102, height: alto });
+            doc
+              .font('Helvetica-Bold')
+              .fontSize(7)
+              .fillColor('#52616b')
+              .text(etiqueta, x, y, {
+                width: 94,
+                height: alto,
+                ellipsis: true,
+              });
+            doc
+              .font('Helvetica')
+              .fontSize(8)
+              .fillColor('#172b36')
+              .text(valor, x + 96, y, {
+                width: anchoMitad - 102,
+                height: alto,
+              });
           }
-          doc.moveTo(margenIzq, y + alto).lineTo(doc.page.width - margenIzq, y + alto).strokeColor('#d9e2e7').lineWidth(0.5).stroke();
+          doc
+            .moveTo(margenIzq, y + alto)
+            .lineTo(doc.page.width - margenIzq, y + alto)
+            .strokeColor('#d9e2e7')
+            .lineWidth(0.5)
+            .stroke();
           y += alto;
           if (indicePar === pares.length - 1) doc.y = y + 6;
         }
       });
       if (resumen) {
         doc.addPage();
-        doc.font('Helvetica-Bold').fontSize(13).fillColor('#174d63')
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(13)
+          .fillColor('#174d63')
           .text('Resumen agrupado por arancel detallado', { align: 'center' });
         doc.moveDown(0.8);
         const x = 38;
         const widths = [82, 266, 72, 116];
-        const headers = ['Código', 'Arancel detallado', 'Cantidad', 'Monto total (Bs.)'];
+        const headers = [
+          'Código',
+          'Arancel detallado',
+          'Cantidad',
+          'Monto total (Bs.)',
+        ];
         const anchoTabla = widths.reduce((suma, ancho) => suma + ancho, 0);
         const dibujarFila = (valores: string[], encabezado = false) => {
           const altura = 24;
@@ -826,11 +1359,19 @@ export class ReportesService {
           let xActual = x;
           valores.forEach((valor, indice) => {
             const ancho = widths[indice];
-            if (encabezado) doc.rect(xActual, doc.y, ancho, altura).fill('#17617a');
+            if (encabezado)
+              doc.rect(xActual, doc.y, ancho, altura).fill('#17617a');
             else doc.rect(xActual, doc.y, ancho, altura).stroke('#d9e2e7');
-            doc.font(encabezado ? 'Helvetica-Bold' : 'Helvetica').fontSize(8)
+            doc
+              .font(encabezado ? 'Helvetica-Bold' : 'Helvetica')
+              .fontSize(8)
               .fillColor(encabezado ? '#ffffff' : '#172b36')
-              .text(valor, xActual + 4, doc.y + 7, { width: ancho - 8, height: altura - 8, ellipsis: true, align: indice > 1 ? 'right' : 'left' });
+              .text(valor, xActual + 4, doc.y + 7, {
+                width: ancho - 8,
+                height: altura - 8,
+                ellipsis: true,
+                align: indice > 1 ? 'right' : 'left',
+              });
             xActual += ancho;
           });
           doc.y += altura;
@@ -841,16 +1382,34 @@ export class ReportesService {
             item.codigo,
             item.descripcion,
             String(item.cantidad),
-            item.monto_total.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            item.monto_total.toLocaleString('es-BO', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }),
           ]);
         }
         dibujarFila([
-          'TOTAL', '',
+          'TOTAL',
+          '',
           String(resumen.reduce((suma, item) => suma + item.cantidad, 0)),
-          resumen.reduce((suma, item) => suma + item.monto_total, 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          resumen
+            .reduce((suma, item) => suma + item.monto_total, 0)
+            .toLocaleString('es-BO', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }),
         ]);
-        doc.moveDown(0.4).font('Helvetica-Bold').fontSize(9).fillColor('#172b36')
-          .text(`Trámites: ${filas.length}     Monto total: Bs ${resumen.reduce((suma, item) => suma + item.monto_total, 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, x, doc.y, { width: anchoTabla, align: 'right' });
+        doc
+          .moveDown(0.4)
+          .font('Helvetica-Bold')
+          .fontSize(9)
+          .fillColor('#172b36')
+          .text(
+            `Trámites: ${filas.length}     Monto total: Bs ${resumen.reduce((suma, item) => suma + item.monto_total, 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+            x,
+            doc.y,
+            { width: anchoTabla, align: 'right' },
+          );
       }
       doc.end();
     });
