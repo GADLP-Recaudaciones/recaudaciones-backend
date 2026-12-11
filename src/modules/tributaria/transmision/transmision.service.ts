@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, In, IsNull, Repository } from 'typeorm';
 
 import { Transmision } from './entities/transmision.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
@@ -427,10 +427,31 @@ export class TransmisionService {
         .take(limit)
         .getManyAndCount();
 
+      const tramiteIds = [...new Set(entidades.map((entidad) => entidad.tramite_id))];
+      const pagos = tramiteIds.length
+        ? await this.dataSource.getRepository(Pago).find({
+            where: {
+              tramite_id: In(tramiteIds),
+              estado: 'ACTIVO',
+              deleted_at: IsNull(),
+            },
+            order: { created_at: 'DESC' },
+          })
+        : [];
+      const estadoPagoPorTramite = new Map<string, string>();
+      for (const pago of pagos) {
+        if (!estadoPagoPorTramite.has(pago.tramite_id)) {
+          estadoPagoPorTramite.set(pago.tramite_id, pago.estado_pago);
+        }
+      }
+
       const totalPages = Math.ceil(total / limit);
 
       return {
-        items: entidades.map((e) => mapearRespuesta(e)),
+        items: entidades.map((entidad) => ({
+          ...mapearRespuesta(entidad),
+          estado_pago: estadoPagoPorTramite.get(entidad.tramite_id) ?? null,
+        })),
         pagination: {
           total,
           page,
