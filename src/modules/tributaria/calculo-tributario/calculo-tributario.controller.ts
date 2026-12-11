@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -14,6 +15,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -33,6 +35,7 @@ import { PaginatedResponse } from 'src/shared/interface/paginated-response.inter
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
 import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
+import type { Response } from 'express';
 
 @ApiTags('Tributaria / Cálculo Tributario')
 @ApiBearerAuth('JWT')
@@ -131,6 +134,33 @@ export class CalculoTributarioController {
         transmisionId,
       ),
     };
+  }
+
+  @Get(':transmisionId/formulario-declaracion')
+  @ApiOperation({
+    summary: 'Generar Formulario 01 de declaración tributaria',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la transmisión tributaria',
+  })
+  @ApiProduces('application/pdf')
+  async generarFormularioDeclaracionPdf(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Res() res: Response,
+  ) {
+    const pdf =
+      await this.calculoTributarioService.generarFormularioDeclaracionPdf(
+        transmisionId,
+      );
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-01-${transmisionId}.pdf"`,
+      'Content-Length': pdf.length,
+    });
+
+    return res.end(pdf);
   }
 
   /*
