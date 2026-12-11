@@ -1,6 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsNumber, IsUUID, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsUUID,
+  Min,
+} from 'class-validator';
 
 export class SimularCalculoTributarioDto {
   @ApiProperty({ description: 'Tipo de trámite tributario seleccionado' })
@@ -18,6 +25,12 @@ export class SimularCalculoTributarioDto {
   @ApiProperty({ example: '2026-12-04' })
   @IsDateString()
   fecha_liquidacion!: string;
+
+  @ApiProperty({ example: 90, description: 'Plazo abierto en días calendario.' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  plazo_dias!: number;
 
   @ApiProperty({ example: 1000 })
   @Type(() => Number)
@@ -38,16 +51,4 @@ export class SimularCalculoTributarioDto {
   @ApiProperty({ enum: ['NATURAL', 'JURIDICA'], default: 'NATURAL' })
   @IsIn(['NATURAL', 'JURIDICA'])
   tipo_contribuyente!: 'NATURAL' | 'JURIDICA';
-
-  @ApiProperty({ example: 0, description: 'Pagos a cuenta previos, en Bs.' })
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  pago_a_cuenta!: number;
-
-  @ApiProperty({ example: 0, description: 'Sanción por conducta ingresada en Bs., si corresponde.' })
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  sancion_conducta!: number;
 }
