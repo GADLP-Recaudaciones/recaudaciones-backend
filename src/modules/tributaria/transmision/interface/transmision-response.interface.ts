@@ -34,6 +34,7 @@ export interface TransmisionResponse {
   persona_documento?: string | null;
   tipo_tramite_nombre?: string | null;
   estado_tramite: string;
+  estado_pago?: string | null;
   bien_descripcion?: string | null;
   inmueble_datos?: {
     numero_inmueble: string;
