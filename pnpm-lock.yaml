@@ -52,7 +52,7 @@ importers:
         version: 6.2.8(@pdfme/common@6.2.8)
       axios:
         specifier: ^1.21.0
-        version: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+        version: 1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3
