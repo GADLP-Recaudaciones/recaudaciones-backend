@@ -29,6 +29,7 @@ export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
   private isInitialized = false;
   private isBound = false; // ✅ Nuevo: indica si ya estamos autenticados
+  private isLdapConnected = false;
   private reconnectTimer: NodeJS.Timeout | undefined;
   private readonly MAX_RECONNECT_ATTEMPTS = 5;
   private reconnectAttempts = 0;
@@ -101,6 +102,9 @@ export class AuthService implements OnModuleInit {
   }
 
   onModuleInit() {
+    this.logger.log(
+      `Acceso temporal por usuario ${this.isDevelopmentUsernameFallbackEnabled() ? 'habilitado' : 'deshabilitado'} para NODE_ENV=${this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV ?? 'no definido'}.`,
+    );
     this.initializeLdapClient();
   }
 
@@ -123,10 +127,12 @@ export class AuthService implements OnModuleInit {
 
       this.logger.log(`🔗 Conectando a LDAP: ${ldapUrl}`);
 
+      const timeout = this.getLdapTimeoutMs();
+      this.isLdapConnected = false;
       this.ldapClient = ldap.createClient({
         url: ldapUrl,
-        timeout: 60000,
-        connectTimeout: 60000,
+        timeout,
+        connectTimeout: timeout,
         tlsOptions: {
           rejectUnauthorized: false,
         },
@@ -142,6 +148,7 @@ export class AuthService implements OnModuleInit {
       this.reconnectAttempts = 0;
 
       this.ldapClient.on('connect', () => {
+        this.isLdapConnected = true;
         this.logger.log('✅ Cliente LDAP conectado exitosamente');
         this.reconnectAttempts = 0;
         // ✅ Autenticar con cuenta de servicio al conectar
@@ -157,12 +164,14 @@ export class AuthService implements OnModuleInit {
         this.logger.error(`❌ Error en cliente LDAP: ${error.message}`);
         this.isInitialized = false;
         this.isBound = false;
+        this.isLdapConnected = false;
         this.handleReconnection();
       });
 
       this.ldapClient.on('close', () => {
         this.logger.warn('⚠️ Conexión LDAP cerrada');
         this.isInitialized = false;
+        this.isLdapConnected = false;
         this.stopKeepAlive();
         this.handleReconnection();
       });
@@ -174,6 +183,58 @@ export class AuthService implements OnModuleInit {
       this.logger.error(`❌ Error al inicializar cliente LDAP: ${message}`);
       this.isInitialized = false;
     }
+  }
+
+  private isDevelopmentUsernameFallbackEnabled(): boolean {
+    const environment =
+      this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    return (
+      environment?.trim().toLowerCase() === 'development' &&
+      this.configService
+        .get<string>('AUTH_DEV_USERNAME_FALLBACK')
+        ?.trim()
+        .toLowerCase() === 'true'
+    );
+  }
+
+  private getLdapTimeoutMs(): number {
+    if (!this.isDevelopmentUsernameFallbackEnabled()) return 60000;
+
+    const configured = Number(
+      this.configService.get<string>('AUTH_DEV_LDAP_TIMEOUT_MS') ?? 5000,
+    );
+    return Number.isFinite(configured) && configured >= 500
+      ? Math.min(configured, 15000)
+      : 5000;
+  }
+
+  private async validateDevelopmentUsername(username: string): Promise<any> {
+    const normalized = username.trim();
+    const user = await this.usuarioRepository
+      .createQueryBuilder('usuario')
+      .where('LOWER(usuario.username) = LOWER(:username)', {
+        username: normalized,
+      })
+      .andWhere('usuario.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('usuario.deletedAt IS NULL')
+      .getOne();
+
+    if (!user) {
+      throw new UnauthorizedException('Usuario activo no encontrado');
+    }
+
+    this.logger.warn(
+      `⚠️ Acceso temporal de desarrollo sin LDAP para usuario activo: ${user.username}`,
+    );
+
+    return {
+      username: user.username,
+      name:
+        [user.nombres, user.apellidoPaterno, user.apellidoMaterno]
+          .filter(Boolean)
+          .join(' ') || user.username,
+      email: user.email,
+    };
   }
 
   private bindServiceAccount(): Promise<void> {
@@ -458,7 +519,15 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async validateUser(username: string, password: string): Promise<any> {
+  async validateUser(
+    username: string,
+    password?: string,
+    soloUsuarioDesarrollo = false,
+  ): Promise<any> {
+    if (!soloUsuarioDesarrollo && !password?.trim()) {
+      throw new UnauthorizedException('La contraseña es obligatoria');
+    }
+
     try {
       await this.ensureConnection();
 
@@ -476,7 +545,7 @@ export class AuthService implements OnModuleInit {
         username,
       ];
 
-      return new Promise((resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         const tryBind = (index: number) => {
           const userDN = candidates[index];
           if (!userDN) {
@@ -489,7 +558,7 @@ export class AuthService implements OnModuleInit {
           try {
             const client = this.getLdapClient();
 
-            client.bind(userDN, password, (err) => {
+            client.bind(userDN, password ?? '', (err) => {
               if (err) {
                 this.logger.error(
                   `❌ Error en bind LDAP con ${userDN}: ${err.message}`,
@@ -500,7 +569,7 @@ export class AuthService implements OnModuleInit {
                     '⚠️ Error de conexión en bind, reintentando...',
                   );
                   this.initializeLdapClient();
-                  this.validateUser(username, password)
+                  this.validateUser(username, password, soloUsuarioDesarrollo)
                     .then(resolve)
                     .catch(reject);
                   return;
@@ -624,6 +693,20 @@ export class AuthService implements OnModuleInit {
       const message =
         error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(`❌ Error en validateUser: ${message}`);
+      if (soloUsuarioDesarrollo) {
+        const fallbackHabilitado = this.isDevelopmentUsernameFallbackEnabled();
+        if (fallbackHabilitado && !this.isLdapConnected) {
+          this.logger.warn(
+            '⚠️ LDAP no disponible. Se validará el usuario activo en seguridad.usuario (modo de desarrollo).',
+          );
+          return this.validateDevelopmentUsername(username);
+        }
+
+        this.logger.warn(
+          `⚠️ No se aplicó el acceso temporal: habilitado=${fallbackHabilitado}, ldapConectado=${this.isLdapConnected}, NODE_ENV=${this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV ?? 'no definido'}.`,
+        );
+      }
+      if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Error en el servicio de autenticación');
     }
   }
