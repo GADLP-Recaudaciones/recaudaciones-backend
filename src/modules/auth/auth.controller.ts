@@ -76,18 +76,19 @@ export class AuthController {
     try {
       const { username, password, solo_usuario_desarrollo } = body;
 
-      if (!username) {
-        this.logger.warn('⚠️ Usuario faltante');
-        throw new UnauthorizedException('El usuario es obligatorio');
-      }
+if (!username || !password) {
+  this.logger.warn('⚠️ Usuario o contraseña faltante');
+  throw new UnauthorizedException(
+    'El usuario y la contraseña son obligatorios',
+  );
+}
 
-      this.logger.log(`🔍 Validando usuario: ${username}`);
+this.logger.log(`🔍 Validando usuario: ${username}`);
 
-      const user = await this.authService.validateUser(
-        username,
-        password,
-        solo_usuario_desarrollo === true,
-      );
+const user = await this.authService.validateUser(
+  username,
+  password,
+);
 
       if (!user) {
         this.logger.warn(`❌ Usuario no autenticado: ${username}`);

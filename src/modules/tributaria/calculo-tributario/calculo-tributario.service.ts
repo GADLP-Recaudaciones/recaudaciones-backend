@@ -49,8 +49,8 @@ interface CoordenadaFormulario {
 
 // Dimensiones provisionales del espacio de coordenadas.
 // Ajustables si las medidas definitivas de la hoja son diferentes.
-const PAGE_WIDTH = 936;
-const PAGE_HEIGHT = 572;
+const PAGE_WIDTH = 1008;  // 355.6 mm
+const PAGE_HEIGHT = 612;  // 215.9 mm
 
 const TAMANIO_FUENTE = 8;
 const MAX_DIAS_ANTIGUEDAD_UFV = 7;
@@ -1345,7 +1345,7 @@ export class CalculoTributarioService {
             participacion:
               sujeto.participacion == null ? '' : `${sujeto.participacion}%`,
           }));
-      return this.generarFormularioInmuebleVectorial({
+      return this.generarFormularioVectorial({
         nroTramite: transmision.tramite.nro_tramite,
         fechaLiquidacion: fecha(
           transmision.fecha_liquidacion ?? calculo.fecha_calculo,
@@ -1360,6 +1360,23 @@ export class CalculoTributarioService {
         ),
         cedentes: actoresPorRol('cedente'),
         adquirentes: actoresPorRol('adquirente'),
+        esInmueble: true,
+        mueble: {
+          tipoBien: '',
+          numeroMueble: '',
+          descripcion: '',
+          matricula: '',
+          marca: '',
+          modelo: '',
+          anio: '',
+          placa: '',
+          eslora: '',
+          materialConstruccion: '',
+          potenciaMotor: '',
+          cilindrada: '',
+          procedencia: '',
+          fechaTransmision: '',
+        },
         inmueble: {
           zona: inmueble.zona ?? '',
           localidad: inmueble.localidad ?? inmueble.municipio?.nombre ?? '',
@@ -1389,12 +1406,91 @@ export class CalculoTributarioService {
         observaciones: transmision.observaciones ?? '',
       });
     }
-    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Formulario ${formulario} · ${escapar(transmision.tramite.nro_tramite)}</title><style>
-      *{box-sizing:border-box}html,body{margin:0;color:#172b38;font-family:Arial,Helvetica,sans-serif}.toolbar{max-width:297mm;margin:0 auto;padding:8px 0;text-align:right}.toolbar button{border:0;border-radius:5px;background:#17536c;color:white;padding:9px 16px;font-weight:700;cursor:pointer}.sheet{width:281mm;min-height:194mm;margin:0 auto 12px;border:1px solid #aeb8bf;padding:5mm 6mm;display:flex;flex-direction:column;gap:3mm}.head{display:grid;grid-template-columns:19mm 1fr 20mm;align-items:center;border-bottom:2px solid #a77c22;padding-bottom:2.5mm;text-align:center}.badge{border:2px solid #b48b34;color:#a77c22;font-size:8px;font-weight:700;padding:3px}.badge strong{display:block;font-size:25px;line-height:1.05}.seal{font-size:8px;color:#a77c22}.head h1{font-size:13px;margin:0 0 1mm;text-transform:uppercase;color:#a77c22}.head h2{font-size:9px;margin:0 auto;max-width:190mm;text-transform:uppercase}.columns{display:grid;grid-template-columns:1.12fr .88fr;gap:4mm;flex:1;min-height:0}.left,.right{display:flex;flex-direction:column;gap:2.2mm;min-width:0}.section{border:1px solid #b7c0c5;padding:2mm}.section h3{font-size:8px;text-transform:uppercase;background:#b48932;color:#fff;margin:-2mm -2mm 2mm;padding:1.4mm 2mm;letter-spacing:.15px}.grid{display:grid;gap:1.5mm}.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}.field{min-height:9mm;border-bottom:1px solid #aab2b7;padding:1mm .8mm;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.field label{font-size:6.4px;text-transform:uppercase;color:#5b6870}.field b{font-size:7.3px;line-height:1.2;overflow-wrap:anywhere}.field.wide{grid-column:1/-1}.compact .field{min-height:7mm}.actor{border:1px solid #c5ccd0;padding:1.5mm;margin-bottom:1mm;display:grid;gap:.7mm}.actor b{font-size:7px}.actor span{font-size:6.3px}.vacio{color:#6b7479;font-size:7px}.check{display:inline-grid;place-items:center;width:3mm;height:3mm;border:1px solid #50616b;border-radius:1px;font-size:7px;line-height:1}.check.checked{background:#a77c22;color:#fff;border-color:#a77c22}.tax{width:100%;border-collapse:collapse;font-size:6.5px}.tax td{border:1px solid #bdc4c8;padding:1mm 1.3mm}.tax td:last-child{text-align:right;white-space:nowrap;font-weight:700}.tax .sum td{font-size:7.5px;font-weight:800;background:#f4eedf;color:#172b38}.foot{display:grid;grid-template-columns:1fr 1fr;gap:5mm;padding-top:1mm}.signature{border-top:1px solid #69747a;padding-top:1mm;text-align:center;font-size:6.5px;margin-top:3mm}.footnote{font-size:5.8px;color:#58656c;text-align:center}.small{font-size:6px}.@page{size:A4 landscape;margin:5mm}@media print{.toolbar{display:none}.sheet{width:100%;height:200mm;min-height:0;margin:0;border:0;padding:0;page-break-after:always}.sheet:last-child{page-break-after:auto}}@media screen and (max-width:900px){.sheet{width:100%;overflow:auto}.columns{min-width:850px}}
-    </style></head><body><div class="toolbar"><button onclick="window.print()" type="button">Imprimir formulario ${formulario}</button></div><main class="sheet"><header class="head"><div class="badge">FORMULARIO Nº<strong>${formulario}</strong></div><div><div class="seal">GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ</div><h1>${nombreArchivoTitulo}</h1><h2>Declaración jurada · Formulario ${formulario}</h2></div><div class="seal">GADLP<br>FINANZAS</div></header><div class="columns"><div class="left"><section class="section"><h3>I · Datos del beneficiario</h3><div class="grid three"><div class="field"><label>Fecha de liquidación · día / mes / año</label><b>${escapar(fecha(transmision.fecha_liquidacion ?? calculo.fecha_calculo))}</b></div><div class="field"><label>Número de trámite</label><b>${escapar(transmision.tramite.nro_tramite)}</b></div><div class="field"><label>Transmisión</label><b>${casilla(/ENTRE_VIVOS/i.test(tipoTransmision))} Entre vivos &nbsp; ${casilla(/SUCESION/i.test(tipoTransmision))} Sucesión</b></div><div class="field"><label>Fecha del documento de cesión / hecho generador</label><b>${escapar(fecha(transmision.fecha_hecho_generador))}</b></div><div class="field wide"><label>Nombre y apellido o razón social del beneficiario</label><b>${escapar(nombreBeneficiarios)}</b></div><div class="field"><label>CI / NIT</label><b>${escapar(documentoBeneficiarios)}</b></div><div class="field"><label>Tipo de contribuyente</label><b>${escapar(tipoContribuyente)}</b></div><div class="field"><label>Teléfono / celular</label><b>${escapar(telefonoBeneficiario)}</b></div><div class="field wide"><label>Domicilio legal del beneficiario</label><b>${escapar(domicilioBeneficiario)}</b></div></div></section><section class="section"><h3>II · Datos de los actuantes en la operación</h3><div class="grid two"><div><div class="small"><b>Enajenante o cedente</b></div>${actores('ENAJENANTE')}</div><div><div class="small"><b>Adquirente o cesionario</b></div>${actores('ADQUIRIENTE')}</div></div></section>${camposBien}<section class="section"><h3>IV · Alícuotas del impuesto</h3><div class="grid three"><div class="small">${casilla(alicuota <= 1)} Ascendientes, descendientes y cónyuge (1%)</div><div class="small">${casilla(alicuota > 1 && alicuota <= 10)} Hermanos y sus descendientes (10%)</div><div class="small">${casilla(alicuota > 10)} Otros colaterales y transmisiones gratuitas (20%)</div></div><div class="field"><label>Observaciones</label><b>${escapar(transmision.observaciones)}</b></div></section></div><div class="right"><section class="section"><h3>Número de orden y/o trámite en caso de rectificación</h3><div class="field"><label>Número de trámite</label><b>${escapar(transmision.tramite.nro_tramite)}</b></div></section>${calculoHtml}<section class="section"><h3>VI · Pagos a cuenta</h3><div class="grid two"><div class="field"><label>Cuenta / entidad receptora</label><b>${escapar(cuentaBancaria)}</b></div><div class="field"><label>N.º comprobante</label><b>${escapar(pago.nro_comprobante)}</b></div><div class="field"><label>Fecha de pago</label><b>${escapar(fecha(pago.fecha))}</b></div><div class="field"><label>Importe pagado</label><b>${dinero(pago.monto)}</b></div></div></section><div class="foot"><div class="signature">Firma del sujeto pasivo o tercer responsable</div><div class="signature">Sello del Gobierno Autónomo Departamental de La Paz</div></div><div class="footnote">Declaro que los datos consignados son correctos. Formulario generado para el trámite tributario ${escapar(transmision.tramite.nro_tramite)}.</div></div></div></main></body></html>`;
+
+    const actoresPorRolMueble = (rol: 'cedente' | 'adquirente') =>
+      sujetos
+        .filter((sujeto) =>
+          rol === 'cedente'
+            ? /ENAJEN|CEDENTE|TRANSMITENTE|VENDEDOR/i.test(sujeto.rol)
+            : /ADQUI|CESIONARIO|RECEPTOR|BENEFICIARIO|COMPRADOR/i.test(
+                sujeto.rol,
+              ),
+        )
+        .map((sujeto) => ({
+          nombre: nombrePersona(
+            sujeto.persona_natural,
+            sujeto.persona_juridica,
+          ),
+          domicilio:
+            sujeto.persona_natural?.domicilio ??
+            sujeto.persona_juridica?.domicilio ??
+            '',
+          participacion:
+            sujeto.participacion == null ? '' : `${sujeto.participacion}%`,
+        }));
+    return this.generarFormularioVectorial({
+      nroTramite: transmision.tramite.nro_tramite,
+      fechaLiquidacion: fecha(
+        transmision.fecha_liquidacion ?? calculo.fecha_calculo,
+      ),
+      tipoTransmision,
+      nombreBeneficiario: nombreBeneficiarios,
+      domicilioBeneficiario: domicilioBeneficiario ?? '',
+      documentoBeneficiario: documentoBeneficiarios,
+      telefonoBeneficiario: telefonoBeneficiario ?? '',
+      beneficiarioNatural: Boolean(
+        beneficiarioNatural ?? (!beneficiarios.length && personaNatural),
+      ),
+      cedentes: actoresPorRolMueble('cedente'),
+      adquirentes: actoresPorRolMueble('adquirente'),
+      esInmueble: false,
+      inmueble: {
+        zona: '',
+        localidad: '',
+        tipo: '',
+        direccion: '',
+        folioReal: '',
+        fechaTransmision: '',
+        superficieTotal: '',
+        superficieTransferida: '',
+      },
+      mueble: {
+        tipoBien: mueble?.tipo_bien ?? '',
+        numeroMueble: mueble?.numero_mueble ?? '',
+        descripcion: mueble?.descripcion ?? '',
+        matricula: mueble?.matricula ?? '',
+        marca: mueble?.marca ?? '',
+        modelo: mueble?.modelo ?? '',
+        anio: mueble?.anio == null ? '' : String(mueble.anio),
+        placa: mueble?.placa ?? '',
+        eslora: mueble?.eslora == null ? '' : String(mueble.eslora),
+        materialConstruccion: mueble?.material_construccion ?? '',
+        potenciaMotor:
+          mueble?.potencia_motor == null ? '' : String(mueble.potencia_motor),
+        cilindrada:
+          mueble?.cilindrada == null ? '' : String(mueble.cilindrada),
+        procedencia: mueble?.procedencia ?? '',
+        fechaTransmision: fecha(transmision.fecha_hecho_generador),
+      },
+      alicuota,
+      baseDeclarada: Number(transmision.base_imponible_dec ?? 0),
+      baseActualizada: Number(
+        parametro('base_actualizada', calculo.base_imponible),
+      ),
+      impuestoDeterminado: Number(calculo.tributo_omitido ?? 0),
+      exencion: Number(calculo.exencion ?? 0),
+      pagosCuenta: Number(calculo.pago_a_cuenta ?? 0),
+      tributoOmitido: Number(calculo.tributo_omitido ?? 0),
+      otrosAccesorios: Number(parametro('otros_accesorios', 0)),
+      intereses: Number(calculo.intereses ?? 0),
+      multa: Number(calculo.multa ?? 0),
+      deudaUfv: Number(calculo.deuda_tributaria ?? 0),
+      totalPagar: Number(calculo.total_pagar ?? 0),
+      observaciones: transmision.observaciones ?? '',
+    });
   }
 
-  private generarFormularioInmuebleVectorial(datos: {
+  private generarFormularioVectorial(datos: {
     nroTramite: string;
     fechaLiquidacion: string;
     tipoTransmision: string;
@@ -1405,6 +1501,8 @@ export class CalculoTributarioService {
     beneficiarioNatural: boolean;
     cedentes: { nombre: string; domicilio: string; participacion: string }[];
     adquirentes: { nombre: string; domicilio: string; participacion: string }[];
+    // El formulario es 01 para inmueble y 02 para mueble; comparten plantilla.
+    esInmueble: boolean;
     inmueble: {
       zona: string;
       localidad: string;
@@ -1414,6 +1512,22 @@ export class CalculoTributarioService {
       fechaTransmision: string;
       superficieTotal: string;
       superficieTransferida: string;
+    };
+    mueble: {
+      tipoBien: string;
+      numeroMueble: string;
+      descripcion: string;
+      matricula: string;
+      marca: string;
+      modelo: string;
+      anio: string;
+      placa: string;
+      eslora: string;
+      materialConstruccion: string;
+      potenciaMotor: string;
+      cilindrada: string;
+      procedencia: string;
+      fechaTransmision: string;
     };
     alicuota: number;
     baseDeclarada: number;
@@ -1486,23 +1600,36 @@ export class CalculoTributarioService {
       }).format(Number.isFinite(valor) ? valor : 0);
     const [diaLiquidacion = '', mesLiquidacion = '', anioLiquidacion = ''] =
       datos.fechaLiquidacion.split('/');
-    const [diaHecho = '', mesHecho = '', anioHecho = ''] =
-      datos.inmueble.fechaTransmision.split('/');
-    const filasActuantes = Array.from({ length: 5 }, (_, indice) => {
-      const cedentes =
-        indice === 4
-          ? datos.cedentes.slice(indice)
-          : datos.cedentes.slice(indice, indice + 1);
-      const adquirentes =
-        indice === 4
-          ? datos.adquirentes.slice(indice)
-          : datos.adquirentes.slice(indice, indice + 1);
+    // Para inmueble se usa la fecha de transmisión del inmueble; para mueble la del mueble.
+    const [diaHecho = '', mesHecho = '', anioHecho = ''] = (
+      datos.esInmueble
+        ? datos.inmueble.fechaTransmision
+        : datos.mueble.fechaTransmision
+    ).split('/');
+    // Sección III: título y cuerpo cambian según el tipo de bien.
+    const tituloSeccionIII = datos.esInmueble
+      ? 'DATOS DEL INMUEBLE QUE SE TRANSMITE'
+      : 'DATOS DEL MUEBLE REGISTRABLE QUE SE TRANSMITE';
+    const tipoBienMueble = (datos.mueble.tipoBien ?? '').toUpperCase();
+    const esMotonave = /MOTONAVE|EMBARCACION|BARCO/i.test(tipoBienMueble);
+    const esAeronave = /AERONAVE|AVION|AEROPLANO/i.test(tipoBienMueble);
+    const esVehiculo = /VEHICULO|AUTOMOVIL|CAMION|MOTO/i.test(tipoBienMueble);
+ 
+    const totalFilasActuantes = datos.esInmueble ? 6 : 5;
+    const filasActuantes = Array.from({ length: totalFilasActuantes }, (_, indice) => {
+      const esUltimaFila = indice === totalFilasActuantes - 1;
+      const cedentes = esUltimaFila
+        ? datos.cedentes.slice(indice)
+        : datos.cedentes.slice(indice, indice + 1);
+      const adquirentes = esUltimaFila
+        ? datos.adquirentes.slice(indice)
+        : datos.adquirentes.slice(indice, indice + 1);
       const y = 251 + indice * 21;
       return [
         texto(
           43,
           y + 15,
-          281,
+          314,
           cedentes
             .map((item) => item.nombre)
             .filter(Boolean)
@@ -1510,9 +1637,9 @@ export class CalculoTributarioService {
           12,
         ),
         texto(
-          339,
+          373,
           y + 15,
-          121,
+          174,
           cedentes
             .map((item) => item.domicilio)
             .filter(Boolean)
@@ -1520,9 +1647,9 @@ export class CalculoTributarioService {
           11,
         ),
         texto(
-          464,
+          563,
           y + 15,
-          55,
+          59,
           cedentes
             .map((item) => item.participacion)
             .filter(Boolean)
@@ -1530,9 +1657,9 @@ export class CalculoTributarioService {
           10,
         ),
         texto(
-          525,
+          638,
           y + 15,
-          218,
+          314,
           adquirentes
             .map((item) => item.nombre)
             .filter(Boolean)
@@ -1540,7 +1667,7 @@ export class CalculoTributarioService {
           12,
         ),
         texto(
-          750,
+          968,
           y + 15,
           174,
           adquirentes
@@ -1550,9 +1677,9 @@ export class CalculoTributarioService {
           11,
         ),
         texto(
-          1100,
+          1158,
           y + 15,
-          130,
+          74,
           adquirentes
             .map((item) => item.participacion)
             .filter(Boolean)
@@ -1611,12 +1738,12 @@ export class CalculoTributarioService {
         return `${texto(579, y, 230, fila.label, tamano, fila.negrita ? 700 : 400)}${texto(993, y, 176, fila.valor, 13, fila.negrita ? 700 : 400, 'end')}`;
       })
       .join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="286mm" height="176.7mm" viewBox="0 0 1277 789">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1277 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">
       <rect width="1277" height="789" fill="#fff"/>
       ${caja(35, 24, 1205, 744)}
-      ${caja(45, 28, 136, 66)}${texto(53, 48, 120, 'FORMULARIO Nº', 15, 700)}${texto(113, 91, 90, '01', 47, 500, 'middle')}
+      ${caja(45, 28, 136, 66)}${texto(53, 48, 120, 'FORMULARIO Nº', 15, 700)}${texto(113, 91, 90, datos.esInmueble ? '01' : '02', 47, 500, 'middle')}
       ${texto(185, 43, 120, 'El presente formulario', 13)}${texto(185, 59, 120, 'se considera', 13)}${texto(185, 75, 120, 'Declaración Jurada', 13)}
-      ${texto(672, 43, 700, 'IMPUESTO DEPARTAMENTAL A LAS SUCESIONES', 21, 700, 'middle')}${texto(672, 64, 840, 'HEREDITARIAS Y TRANSMISIONES GRATUITAS DE BIENES (IDTGB)', 21, 700, 'middle')}${texto(672, 87, 700, 'CESIÓN DE BIENES INMUEBLES', 22, 700, 'middle')}
+      ${texto(672, 43, 700, 'IMPUESTO DEPARTAMENTAL A LAS SUCESIONES', 21, 700, 'middle')}${texto(672, 64, 840, 'HEREDITARIAS Y TRANSMISIONES GRATUITAS DE BIENES (IDTGB)', 21, 700, 'middle')}${texto(672, 87, 700, datos.esInmueble ? 'CESIÓN DE BIENES INMUEBLES' : 'CESIÓN DE BIENES MUEBLES, CUOTAS DE CAPITAL Y DERECHOS', 22, 700, 'middle')}
       <circle cx="1181" cy="53" r="24" fill="none" stroke="#caa24c" stroke-width="2"/><path d="M1181 31 L1195 48 L1190 69 L1181 77 L1172 69 L1167 48 Z" fill="none" stroke="#caa24c" stroke-width="1.4"/><text x="1181" y="58" text-anchor="middle" font-family="Arial" font-size="10" fill="#a78131">GADLP</text>
       ${texto(1179, 91, 140, 'Gobierno Autónomo Departamental de La Paz', 7, 400, 'middle')}
       ${linea(35, 108, 1240, 108)}${linea(35, 132, 1240, 132)}${linea(35, 154, 1240, 154)}${linea(35, 176, 1240, 176)}
@@ -1630,30 +1757,87 @@ export class CalculoTributarioService {
       ${marca(715, 111, /ENTRE_VIVOS/i.test(datos.tipoTransmision))}${texto(530, 126, 176, 'TRANSMISIÓN ENTRE VIVOS', 12)}${marca(840, 111, /SUCESION/i.test(datos.tipoTransmision))}${texto(759, 126, 76, 'SUCESIÓN', 12)}${texto(892, 126, 260, `NÚMERO DE TRÁMITE: ${datos.nroTramite}`, 12)}
       ${texto(400, 149, 805, datos.nombreBeneficiario, 13, 500)}${texto(285, 171, 920, datos.domicilioBeneficiario, 12)}${texto(125, 192, 165, datos.documentoBeneficiario, 12)}${texto(454, 192, 160, datos.telefonoBeneficiario, 12)}${marca(965, 180, datos.beneficiarioNatural)}${marca(1180, 180, !datos.beneficiarioNatural)}
       ${banda(35, 196, 1205, 'DATOS DE LOS ACTUANTES EN LA OPERACIÓN', 'II')}
-      ${linea(35, 226, 1240, 226)}${linea(35, 249, 1240, 249)}${linea(35, 271, 1240, 271)}${linea(35, 293, 1240, 293)}${linea(35, 315, 1240, 315)}${linea(35, 337, 1240, 337)}${linea(35, 359, 1240, 359)}${linea(35, 375, 1240, 375)}
-      ${linea(334, 226, 334, 375)}${linea(462, 226, 462, 375)}${linea(520, 226, 520, 375)}${linea(746, 226, 746, 375)}${linea(927, 226, 927, 375)}${linea(1097, 226, 1097, 375)}
-      ${texto(184, 244, 290, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(398, 244, 120, 'DOMICILIO', 12, 400, 'middle')}${texto(491, 244, 75, 'Participación %', 11, 400, 'middle')}${texto(633, 244, 220, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1012, 244, 150, 'DOMICILIO', 12, 400, 'middle')}${texto(1166, 244, 100, 'Participación %', 11, 400, 'middle')}
+      ${linea(35, 226, 1240, 226)}${linea(35, 249, 1240, 249)}${linea(35, 271, 1240, 271)}${linea(35, 293, 1240, 293)}${linea(35, 315, 1240, 315)}${linea(35, 337, 1240, 337)}${linea(35, 359, 1240, 359)}${datos.esInmueble ? linea(35, 375, 1240, 375) : ''}
+      ${linea(365, 226, 365, 375)}${linea(555, 226, 555, 375)}${linea(630, 226, 630, 375)}${linea(960, 226, 960, 375)}${linea(1150, 226, 1150, 375)}
+      ${texto(200, 244, 320, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(460, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(592, 244, 70, 'Participación %', 11, 400, 'middle')}${texto(795, 244, 320, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1055, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(1195, 244, 80, 'Participación %', 11, 400, 'middle')}
       ${filasActuantes}
-      ${banda(35, 375, 530, 'DATOS DEL INMUEBLE QUE SE TRANSMITE', 'III')}${banda(573, 375, 667, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 'IV')}
+      ${banda(35, datos.esInmueble ? 375 : 354, 530, tituloSeccionIII, 'III')}${banda(573, datos.esInmueble ? 375 : 354, 667, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 'IV')}
+      ${datos.esInmueble ? `
       ${linea(35, 400, 565, 400)}${linea(35, 422, 565, 422)}${linea(35, 444, 565, 444)}${linea(35, 475, 565, 475)}${linea(35, 497, 565, 497)}${linea(35, 519, 565, 519)}${linea(35, 541, 565, 541)}
+      ${/* Cierres verticales de los campos de la sección III (inmueble) */''}
+      ${linea(35, 400, 35, 541)}${linea(232, 400, 232, 422)}${linea(565, 400, 565, 541)}
+      ${linea(148, 422, 148, 444)}${linea(261, 422, 261, 444)}${linea(432, 422, 432, 444)}
+      ${linea(278, 497, 278, 541)}${linea(361, 497, 361, 519)}${linea(465, 497, 465, 519)}
       ${texto(49, 417, 65, 'URBANO', 12)}${marca(104, 402, /URBANO/i.test(datos.inmueble.zona))}${texto(148, 417, 55, 'RURAL', 12)}${marca(193, 402, /RURAL/i.test(datos.inmueble.zona))}${texto(232, 417, 151, 'Ciudad o Localidad:', 12)}
       ${texto(49, 439, 72, 'Terreno', 12)}${marca(105, 424, /TERRENO/i.test(datos.inmueble.tipo))}${texto(157, 439, 43, 'Casa', 12)}${marca(204, 424, /CASA|VIVIENDA/i.test(datos.inmueble.tipo))}${texto(261, 439, 97, 'Departamento:', 12)}${marca(365, 424, /DEPARTAMENTO/i.test(datos.inmueble.tipo))}${texto(432, 439, 50, 'Otros', 12)}${marca(496, 424, /OTRO/i.test(datos.inmueble.tipo))}
       ${texto(50, 461, 75, 'Dirección:', 12)}${texto(50, 491, 220, 'Folio Real/Tja.Prop./Testimonio:', 12)}${texto(50, 513, 220, 'Fecha de Transmisión o Enajenación', 12)}${texto(278, 513, 42, 'Día:', 12)}${texto(361, 513, 52, 'Mes:', 12)}${texto(465, 513, 52, 'Año:', 12)}${texto(50, 535, 120, 'Superficie Total:', 12)}${texto(278, 535, 160, 'Superficie Transferida:', 12)}
       ${texto(390, 417, 164, datos.inmueble.localidad, 13)}${texto(117, 461, 430, datos.inmueble.direccion, 13)}${texto(280, 491, 268, datos.inmueble.folioReal, 13)}${texto(329, 513, 30, diaHecho, 13)}${texto(415, 513, 42, mesHecho, 13)}${texto(515, 513, 45, anioHecho, 13)}${texto(180, 535, 88, datos.inmueble.superficieTotal, 12)}${texto(445, 535, 110, datos.inmueble.superficieTransferida, 12)}
+      ` : `
+        ${/* Formulario 02 (mueble): la tabla II tiene 5 filas, así que las
+           bandas III/IV suben a y=354 y este bloque arranca en y=382,
+           dejando espacio abajo para CUOTAS CAPITAL sin solaparse.
+           La casilla de CUOTAS CAPITAL queda VACÍA. */''}
+      ${linea(35, 382, 565, 382)}
+      ${texto(49, 396, 120, 'MOTONAVE: Tipo de Casco:', 11)}${texto(190, 396, 130, datos.mueble.materialConstruccion, 12)}${linea(330, 382, 330, 404)}${texto(340, 396, 60, 'Eslora:', 11)}${texto(410, 396, 120, datos.mueble.eslora, 12)}
+      ${linea(35, 404, 565, 404)}
+      ${texto(49, 418, 120, 'Mat. Construcción:', 11)}${texto(180, 418, 150, datos.mueble.materialConstruccion, 12)}
+      ${linea(35, 426, 565, 426)}
+      ${texto(49, 440, 130, 'Potencia del Motor:', 11)}${texto(190, 440, 120, datos.mueble.potenciaMotor, 12)}${linea(330, 426, 330, 448)}${texto(340, 440, 80, 'Matrícula:', 11)}${texto(430, 440, 120, datos.mueble.matricula, 12)}
+      ${linea(35, 448, 565, 448)}
+      ${texto(49, 462, 120, 'AERONAVE: Marca:', 11)}${texto(180, 462, 150, datos.mueble.marca, 12)}
+      ${linea(35, 470, 565, 470)}
+      ${texto(49, 484, 120, 'Modelo:', 11)}${texto(130, 484, 180, datos.mueble.modelo, 12)}${linea(330, 470, 330, 492)}${texto(340, 484, 80, 'Matrícula:', 11)}${texto(430, 484, 120, datos.mueble.matricula, 12)}
+      ${linea(35, 492, 565, 492)}
+      ${texto(49, 506, 120, 'VEHÍCULO: Tipo:', 11)}${texto(180, 506, 130, datos.mueble.tipoBien, 12)}${linea(330, 492, 330, 514)}${texto(340, 506, 80, 'Marca:', 11)}${texto(420, 506, 120, datos.mueble.marca, 12)}
+      ${linea(35, 514, 565, 514)}
+      ${texto(49, 528, 120, 'Modelo:', 11)}${texto(130, 528, 180, datos.mueble.modelo, 12)}${linea(330, 514, 330, 536)}${texto(340, 528, 80, 'Cilindrada:', 11)}${texto(430, 528, 120, datos.mueble.cilindrada, 12)}
+      ${linea(35, 536, 565, 536)}
+      ${texto(49, 550, 120, 'Procedencia:', 11)}${texto(150, 550, 160, datos.mueble.procedencia, 12)}${linea(330, 536, 330, 558)}${texto(340, 550, 90, 'N° de Placa:', 11)}${texto(440, 550, 110, datos.mueble.placa, 12)}
+      ${banda(35, 558, 530, 'CUOTAS CAPITAL, OTROS BIENES MUEBLES Y DERECHOS (Sujeto a registro)')}
+      ${/* Casilla VACÍA: solo el recuadro. Queda justo debajo de la banda (que cierra en y=583) */caja(35, 586, 530, 20)}
+      ${linea(35, 606, 565, 606)}
+      ${texto(49, 618, 220, 'Fecha de Transmisión o Enajenación', 11)}${texto(278, 618, 42, 'Día:', 11)}${texto(361, 618, 52, 'Mes:', 11)}${texto(465, 618, 52, 'Año:', 11)}
+      ${texto(329, 618, 30, diaHecho, 12)}${texto(415, 618, 42, mesHecho, 12)}${texto(515, 618, 45, anioHecho, 12)}
+      ${linea(35, 624, 565, 624)}
+      ${/* Formulario 02: 3 alícuotas SIN título de banda. Se suben para quedar
+           a la altura de la zona baja del formulario (Son:/Observaciones). */''}
+      ${linea(35, 655, 565, 655)}${linea(211, 624, 211, 655)}${linea(378, 624, 378, 655)}
+      ${texto(51, 634, 140, 'Ascendientes,', 12)}${texto(51, 648, 140, 'descendientes y cónyuges (1%)', 11)}${marca(183, 638, datos.alicuota <= 1)}
+      ${texto(222, 634, 140, 'Hermanos y sus', 12)}${texto(222, 648, 140, 'descendientes (10%)', 11)}${marca(350, 638, datos.alicuota > 1 && datos.alicuota <= 10)}
+      ${texto(389, 634, 140, 'Otros Colaterales y', 12)}${texto(389, 648, 140, 'Transmisiones Gratuitas (20%)', 10)}${marca(517, 638, datos.alicuota > 10)}
+      `}
+      ${/* Formulario 01 (inmueble): bloque ALÍCUOTAS DEL IMPUESTO con banda y 3 checks */''}
+      ${datos.esInmueble ? `
       ${banda(35, 541, 530, 'ALÍCUOTAS DEL IMPUESTO')}
       ${linea(35, 565, 565, 565)}${linea(35, 618, 565, 618)}${linea(211, 565, 211, 618)}${linea(378, 565, 378, 618)}
-      ${texto(51, 583, 145, 'Ascendientes,', 12)}${texto(51, 598, 145, 'descendientes y', 12)}${texto(51, 612, 145, 'cónyuges (1%)', 12)}${marca(150, 595, datos.alicuota <= 1)}
-      ${texto(222, 583, 150, 'Hermanos y sus', 12)}${texto(222, 598, 150, 'descendientes (10%)', 12)}${marca(335, 595, datos.alicuota > 1 && datos.alicuota <= 10)}
-      ${texto(389, 583, 160, 'Otros Colaterales y', 12)}${texto(389, 598, 160, 'Transmisiones Gratuitas', 12)}${texto(389, 612, 130, '(20%)', 12)}${marca(505, 595, datos.alicuota > 10)}
-      ${texto(48, 635, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, 707, 388, 707)}${texto(281, 722, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, 741, 100, 'Aclaración de Firma:', 11)}${linea(140, 743, 555, 743)}${texto(45, 762, 35, 'C.I.:', 11)}${linea(82, 764, 555, 764)}
-      ${banda(573, 400, 242, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 'V')}${caja(815, 400, 185, 25, '#caa24c')}${texto(907, 418, 180, 'IMPORTES', 14, 700, 'middle')}
-      ${linea(573, 421, 1000, 421)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 210, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 340, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${linea(815, 400, 815, 707)}
-      ${caja(1000, 400, 240, 304)}${texto(1120, 681, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}${texto(1120, 695, 220, 'Departamental de La Paz', 12, 400, 'middle')}${cuerpoTabla}
-      ${texto(579, 741, 70, 'Son:', 12)}${linea(611, 743, 1191, 743)}${texto(1195, 741, 45, 'Bolivianos.', 12, 400, 'end')}
+      ${texto(51, 583, 145, 'Ascendientes,', 12)}${texto(51, 598, 145, 'descendientes y', 12)}${texto(51, 612, 145, 'cónyuges (1%)', 12)}${marca(185, 595, datos.alicuota <= 1)}
+      ${texto(222, 583, 150, 'Hermanos y sus', 12)}${texto(222, 598, 150, 'descendientes (10%)', 12)}${marca(352, 595, datos.alicuota > 1 && datos.alicuota <= 10)}
+      ${texto(389, 583, 160, 'Otros Colaterales y', 12)}${texto(389, 598, 160, 'Transmisiones Gratuitas', 12)}${texto(389, 612, 130, '(20%)', 12)}${marca(517, 595, datos.alicuota > 10)}
+      ` : ''}
+      ${texto(48, datos.esInmueble ? 635 : 672, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? 707 : 727, 388, datos.esInmueble ? 707 : 727)}${texto(281, datos.esInmueble ? 722 : 737, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? 741 : 748, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? 743 : 750, 555, datos.esInmueble ? 743 : 750)}${texto(45, datos.esInmueble ? 762 : 761, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? 764 : 763, 555, datos.esInmueble ? 764 : 763)}
+      ${/* Bloque V: título con ancho suficiente para no cortar la "R", e IMPORTES más angosto. */''}
+      ${/* Título V: banda ancha hasta x=860 y texto con fuente 13 (banda usa 16 fijo, así que se dibuja aparte). */''}
+      ${caja(573, 400, 287, 25, '#caa24c')}
+      <circle cx="561" cy="412.5" r="11" fill="#caa24c"/><text x="561" y="416" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">V</text>
+      ${texto(716, 417, 280, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 13, 700, 'middle')}${caja(860, 400, 140, 25, '#caa24c')}${texto(930, 418, 130, 'IMPORTES', 14, 700, 'middle')}
+      ${linea(573, 421, 1000, 421)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 260, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${/* Línea vertical del importe solo en filas de datos. */''}${linea(860, 421, 860, 509)}${linea(860, 531, 860, 553)}${linea(860, 575, 860, 707)}
+      ${/* Cuadrante del sello: se alarga hacia abajo hasta la línea de Observaciones (y=765). */''}
+      ${caja(1000, 400, 240, 365)}
+      ${caja(1065, 415, 110, 110, '#fff')}
+      ${texto(1120, 460, 100, 'QR', 28, 700, 'middle')}
+      ${texto(1120, 480, 100, 'verificación', 9, 400, 'middle')}
+      ${texto(1120, 545, 200, 'Escanee para verificar', 10, 400, 'middle')}
+      ${texto(1120, 557, 200, 'la autenticidad del formulario', 10, 400, 'middle')}
+      ${texto(1120, 720, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}
+      ${texto(1120, 734, 220, 'Departamental de La Paz', 12, 400, 'middle')}
+      ${cuerpoTabla}
+      ${texto(579, 741, 70, 'Son:', 12)}${linea(611, 743, 998, 743)}${texto(1000, 741, 60, 'Bolivianos.', 12, 400, 'end')}
       ${texto(579, 761, 110, 'Observaciones:', 12)}${linea(668, 763, 1230, 763)}${texto(670, 761, 552, datos.observaciones, 11)}${linea(573, 765, 1240, 765)}
       ${linea(573, 421, 573, 707)}${linea(1000, 400, 1000, 707)}
     </svg>`;
-    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Formulario 01 · ${esc(datos.nroTramite)}</title><style>@page{size:A4 landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif}.toolbar{height:12mm;display:flex;justify-content:flex-end;align-items:center;padding:0 6mm}.toolbar button{padding:2mm 4mm;border:0;border-radius:1mm;background:#17536c;color:#fff;font-weight:700;cursor:pointer}.hoja{width:286mm;height:176.7mm;margin:0 auto}svg{display:block;width:100%;height:100%}@media print{html,body{width:297mm;height:210mm}.toolbar{display:none}.hoja{width:286mm;height:176.7mm;margin:auto;position:static;transform:none}}</style></head><body><div class="toolbar"><button onclick="window.print()" type="button">Imprimir Formulario 01</button></div><main class="hoja">${svg}</main></body></html>`;
+    const numeroFormulario = datos.esInmueble ? '01' : '02';
+    const tituloFormulario = datos.esInmueble ? 'Formulario 01' : 'Formulario 02';
+return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tituloFormulario} · ${esc(datos.nroTramite)}</title><style id="page-size">@page{size:330mm 216mm;margin:0}</style><style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}svg{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;preserveAspectRatio:xMidYMid meet}@media print{html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.hoja svg{width:100%!important;height:100%!important;max-height:none!important}header,footer,nav{display:none!important}}</style></head><body><main class="hoja">${svg}</main></body></html>`;
   }
 
   private async calcularFechaLimite(
@@ -2394,71 +2578,65 @@ export class CalculoTributarioService {
     };
   }
 
-  async generarFormularioDeclaracionPdf(
-    transmisionId: string,
-  ): Promise<Buffer> {
-    const datos =
-      await this.obtenerDatosFormularioDeclaracionPdf(transmisionId);
+async generarFormularioDeclaracionPdf(
+  transmisionId: string,
+): Promise<Buffer> {
+  const datos =
+    await this.obtenerDatosFormularioDeclaracionPdf(transmisionId);
 
-    const pdfDoc = await PDFDocument.create();
-    const pagina = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  const pdfDoc = await PDFDocument.create();
 
-    const fuente = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  // Tamaño Oficio horizontal en puntos (1 mm = 2.83465 pt)
+  const OFICIO_WIDTH = 355.6 * 2.83465;  // ≈ 1008
+  const OFICIO_HEIGHT = 215.9 * 2.83465; // ≈ 612
 
-    // Información real que contendrá el código QR.
-    const informacionQr = {
-      sistema: 'GADLP - Recaudaciones',
-      formulario: '01',
-      transmision_id: transmisionId,
-    };
+  // Factor de escala: el SVG base es 936×572, lo escalamos a Oficio.
+  const ESCALA_X = OFICIO_WIDTH / PAGE_WIDTH;   // ≈ 1.077
+  const ESCALA_Y = OFICIO_HEIGHT / PAGE_HEIGHT; // ≈ 1.070
 
-    const qrBuffer = await QRCode.toBuffer(JSON.stringify(informacionQr), {
-      type: 'png',
-      errorCorrectionLevel: 'H',
-      width: 300,
-      margin: 2,
+  const pagina = pdfDoc.addPage([OFICIO_WIDTH, OFICIO_HEIGHT]);
+
+  const fuente = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  const informacionQr = {
+    sistema: 'GADLP - Recaudaciones',
+    formulario: '01',
+    transmision_id: transmisionId,
+  };
+
+  const qrBuffer = await QRCode.toBuffer(JSON.stringify(informacionQr), {
+    type: 'png',
+    errorCorrectionLevel: 'H',
+    width: 300,
+    margin: 2,
+  });
+
+  for (const [nombreCampo, valor] of Object.entries(datos.campos)) {
+    const coordenada = COORDENADAS_FORMULARIO[nombreCampo];
+    if (!coordenada || valor === null || valor === undefined) continue;
+    const texto = String(valor).trim();
+    if (!texto) continue;
+    if (nombreCampo === 'qr') continue;
+
+    pagina.drawText(texto, {
+      x: coordenada.x * ESCALA_X,
+      y: coordenada.y * ESCALA_Y,
+      size: TAMANIO_FUENTE * Math.min(ESCALA_X, ESCALA_Y),
+      font: fuente,
+      maxWidth: coordenada.width * ESCALA_X,
     });
-
-    // Recorrer e imprimir los campos del formulario.
-    for (const [nombreCampo, valor] of Object.entries(datos.campos)) {
-      const coordenada = COORDENADAS_FORMULARIO[nombreCampo];
-
-      if (!coordenada || valor === null || valor === undefined) {
-        continue;
-      }
-
-      const texto = String(valor).trim();
-
-      if (!texto) {
-        continue;
-      }
-
-      // El QR se dibuja como imagen, no como texto.
-      if (nombreCampo === 'qr') {
-        continue;
-      }
-
-      pagina.drawText(texto, {
-        x: coordenada.x,
-        y: coordenada.y,
-        size: TAMANIO_FUENTE,
-        font: fuente,
-        maxWidth: coordenada.width,
-      });
-    }
-
-    // Insertar el QR una sola vez.
-    const qrImage = await pdfDoc.embedPng(qrBuffer);
-
-    pagina.drawImage(qrImage, {
-      x: 803,
-      y: 233,
-      width: 54,
-      height: 54,
-    });
-
-    const pdfBytes = await pdfDoc.save();
-
-    return Buffer.from(pdfBytes);
   }
+
+  const qrImage = await pdfDoc.embedPng(qrBuffer);
+
+  pagina.drawImage(qrImage, {
+    x: 803 * ESCALA_X,
+    y: 233 * ESCALA_Y,
+    width: 54 * ESCALA_X,
+    height: 54 * ESCALA_Y,
+  });
+
+  const pdfBytes = await pdfDoc.save();
+  return Buffer.from(pdfBytes);
+}
 }

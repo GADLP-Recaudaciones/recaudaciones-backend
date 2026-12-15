@@ -80,6 +80,27 @@ export class Usuario {
   })
   ci!: string;
 
+
+  /**
+   * Hash bcrypt de la contraseña local.
+   *
+   * Solo se usa cuando AUTH_MODE=local o AUTH_MODE=hybrid y LDAP no está
+   * disponible. `select: false` evita que la columna se incluya en las
+   * consultas normales; para leerla hay que pedirla explícitamente con
+   * addSelect('usuario.passwordHash').
+   */
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  passwordHash!: string | null;
+
+
+  
+
   /** Nombres del usuario. */
   @Column({
     name: 'nombres',
