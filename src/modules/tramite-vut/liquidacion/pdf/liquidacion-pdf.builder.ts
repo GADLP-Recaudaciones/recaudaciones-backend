@@ -425,7 +425,7 @@ export class LiquidacionPdfBuilder {
       const yMarca = (doc.page.height - altoMarca) / 2;
 
       doc.save();
-      doc.opacity(0.06);
+      doc.opacity(0.14);
       doc.image(buffer, xMarca, yMarca, { width: anchoMarca });
       doc.restore();
     } catch {

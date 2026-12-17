@@ -56,6 +56,7 @@ export interface TransmisionResponse {
     tipo_inmueble: string | null;
     valor_catastral: string | null;
     unidad_medida: string | null;
+    ambito: string | null;
     gestion_catastro: number;
   } | null;
   mueble_datos?: {

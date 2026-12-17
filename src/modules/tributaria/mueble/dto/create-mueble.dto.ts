@@ -108,4 +108,16 @@ export class CreateMuebleDto {
   @IsString()
   @MaxLength(120)
   procedencia?: string | null;
+
+  @ApiPropertyOptional({ example: 'FIBRA_DE_VIDRIO', maxLength: 50 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  tipo_casco?: string | null;
+
+  @ApiPropertyOptional({ example: 'CAMIONETA', maxLength: 50 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  tipo_vehiculo?: string | null;
 }

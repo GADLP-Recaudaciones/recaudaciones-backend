@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -96,6 +97,19 @@ export class CreateInmuebleDto {
   @IsString()
   @MaxLength(30)
   unidad_medida?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'URBANO',
+    enum: ['URBANO', 'RURAL'],
+    nullable: true,
+    description: 'Ámbito del inmueble.',
+  })
+  @IsOptional()
+  @IsString()
+  @IsIn(['URBANO', 'RURAL'], {
+    message: 'El ámbito debe ser URBANO o RURAL.',
+  })
+  ambito?: string | null;
 
   @ApiProperty({ example: 2026 })
   @IsInt()

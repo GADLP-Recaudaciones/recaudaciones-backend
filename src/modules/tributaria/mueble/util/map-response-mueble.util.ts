@@ -27,6 +27,8 @@ export function mapearRespuesta(entidad: Mueble): MuebleResponse {
     potencia_motor: entidad.potencia_motor,
     cilindrada: entidad.cilindrada,
     procedencia: entidad.procedencia,
+    tipo_casco: entidad.tipo_casco,
+    tipo_vehiculo: entidad.tipo_vehiculo,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
     responsable_actualizacion: entidad.usuario_actualizador?.username ?? null,

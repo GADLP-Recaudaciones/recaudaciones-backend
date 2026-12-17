@@ -195,9 +195,11 @@ function fechaFormatoBoliviano(
 @Injectable()
 export class CalculoTributarioService {
   private readonly logger = new Logger(CalculoTributarioService.name);
-
   /** Logo institucional embebido como data URI (cacheado en memoria). */
   private logoDataUriCache: string | null = null;
+
+  /** Escudo institucional para marca de agua (cacheado en memoria). */
+  private escudoDataUriCache: string | null = null;
 
   /**
    * Devuelve logo-simple.png como data URI para incrustarlo en el SVG
@@ -210,6 +212,14 @@ export class CalculoTributarioService {
     const base64 = readFileSync(ruta).toString('base64');
     this.logoDataUriCache = `data:image/png;base64,${base64}`;
     return this.logoDataUriCache;
+  }
+
+  private getEscudoDataUri(): string {
+    if (this.escudoDataUriCache) return this.escudoDataUriCache;
+    const ruta = join(process.cwd(), 'src', 'assets', 'logo-gadlp.png');
+    const base64 = readFileSync(ruta).toString('base64');
+    this.escudoDataUriCache = `data:image/png;base64,${base64}`;
+    return this.escudoDataUriCache;
   }
 
   constructor(
@@ -743,13 +753,22 @@ export class CalculoTributarioService {
         estado: 'ACTIVO',
         deletedAt: IsNull(),
       },
-      relations: { alicuota: true },
+      relations: { alicuota: true, usuario: true },
       order: { fecha_calculo: 'DESC' },
     });
     if (!calculo)
       throw new BadRequestException(
         'No se encontró la liquidación tributaria asociada al trámite.',
       );
+
+    const usuarioGenerador =
+      calculo.usuario?.username ??
+      (
+        await this.usuarioRepository.findOne({
+          where: { id: calculo.usuario_id },
+        })
+      )?.username ??
+      '';
 
     const titularExento = transmision.tramite.personas?.some(
       (persona) =>
@@ -960,25 +979,28 @@ export class CalculoTributarioService {
         beneficiarioNatural: Boolean(
           beneficiarioNatural ?? (!beneficiarios.length && personaNatural),
         ),
+        usuarioGenerador,
         cedentes: actoresPorRol('cedente'),
         adquirentes: actoresPorRol('adquirente'),
         esInmueble: true,
-        mueble: {
-          tipoBien: '',
-          numeroMueble: '',
-          descripcion: '',
-          matricula: '',
-          marca: '',
-          modelo: '',
-          anio: '',
-          placa: '',
-          eslora: '',
-          materialConstruccion: '',
-          potenciaMotor: '',
-          cilindrada: '',
-          procedencia: '',
-          fechaTransmision: '',
-        },
+      mueble: {
+        tipoBien: '',
+        numeroMueble: '',
+        descripcion: '',
+        matricula: '',
+        marca: '',
+        modelo: '',
+        anio: '',
+        placa: '',
+        eslora: '',
+        materialConstruccion: '',
+        potenciaMotor: '',
+        cilindrada: '',
+        procedencia: '',
+        fechaTransmision: '',
+        tipoCasco: '',
+        tipoVehiculo: '',
+      },
         inmueble: {
           zona: inmueble.zona ?? '',
           localidad: inmueble.localidad ?? inmueble.municipio?.nombre ?? '',
@@ -1044,6 +1066,7 @@ export class CalculoTributarioService {
       beneficiarioNatural: Boolean(
         beneficiarioNatural ?? (!beneficiarios.length && personaNatural),
       ),
+      usuarioGenerador,
       cedentes: actoresPorRolMueble('cedente'),
       adquirentes: actoresPorRolMueble('adquirente'),
       esInmueble: false,
@@ -1073,6 +1096,8 @@ export class CalculoTributarioService {
         cilindrada: mueble?.cilindrada == null ? '' : String(mueble.cilindrada),
         procedencia: mueble?.procedencia ?? '',
         fechaTransmision: fecha(transmision.fecha_hecho_generador),
+        tipoCasco: mueble?.tipo_casco ?? '',
+        tipoVehiculo: mueble?.tipo_vehiculo ?? '',
       },
       alicuota,
       baseDeclarada: Number(transmision.base_imponible_dec ?? 0),
@@ -1102,6 +1127,7 @@ export class CalculoTributarioService {
     documentoBeneficiario: string;
     telefonoBeneficiario: string;
     beneficiarioNatural: boolean;
+    usuarioGenerador: string;
     cedentes: { nombre: string; domicilio: string; participacion: string }[];
     adquirentes: { nombre: string; domicilio: string; participacion: string }[];
     // El formulario es 01 para inmueble y 02 para mueble; comparten plantilla.
@@ -1131,6 +1157,8 @@ export class CalculoTributarioService {
       cilindrada: string;
       procedencia: string;
       fechaTransmision: string;
+      tipoCasco: string;
+      tipoVehiculo: string;
     };
     alicuota: number;
     baseDeclarada: number;
@@ -1234,7 +1262,7 @@ export class CalculoTributarioService {
           texto(
             43,
             y + 15,
-            314,
+            276,
             cedentes
               .map((item) => item.nombre)
               .filter(Boolean)
@@ -1242,9 +1270,9 @@ export class CalculoTributarioService {
             12,
           ),
           texto(
-            373,
+            335,
             y + 15,
-            174,
+            212,
             cedentes
               .map((item) => item.domicilio)
               .filter(Boolean)
@@ -1264,7 +1292,7 @@ export class CalculoTributarioService {
           texto(
             638,
             y + 15,
-            314,
+            276,
             adquirentes
               .map((item) => item.nombre)
               .filter(Boolean)
@@ -1272,9 +1300,9 @@ export class CalculoTributarioService {
             12,
           ),
           texto(
-            968,
+            930,
             y + 15,
-            174,
+            212,
             adquirentes
               .map((item) => item.domicilio)
               .filter(Boolean)
@@ -1357,6 +1385,7 @@ export class CalculoTributarioService {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1277 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"><g transform="translate(20, 0)">
       <rect width="1277" height="789" fill="#fff"/>
       ${caja(35, 24, 1205, 744)}
+      <image href="${this.getEscudoDataUri()}" x="308" y="116" width="660" height="640" preserveAspectRatio="xMidYMid meet" style="opacity:0.06"/>
       ${caja(45, 28, 136, 66)}${texto(53, 48, 120, 'FORMULARIO Nº', 15, 700)}${texto(113, 91, 90, datos.esInmueble ? '01' : '02', 47, 500, 'middle')}
       ${texto(185, 43, 120, 'El presente formulario', 13)}${texto(185, 59, 120, 'se considera', 13)}${texto(185, 75, 120, 'Declaración Jurada', 13)}
       ${texto(672, 43, 700, 'IMPUESTO DEPARTAMENTAL A LAS SUCESIONES', 21, 700, 'middle')}${texto(672, 64, 840, 'HEREDITARIAS Y TRANSMISIONES GRATUITAS DE BIENES (IDTGB)', 21, 700, 'middle')}${texto(672, 87, 700, datos.esInmueble ? 'CESIÓN DE BIENES INMUEBLES' : 'CESIÓN DE BIENES MUEBLES, CUOTAS DE CAPITAL Y DERECHOS', 22, 700, 'middle')}
@@ -1373,8 +1402,8 @@ export class CalculoTributarioService {
       ${texto(400, 149, 805, datos.nombreBeneficiario, 13, 500)}${texto(285, 171, 920, datos.domicilioBeneficiario, 12)}${texto(125, 192, 165, datos.documentoBeneficiario, 12)}${texto(454, 192, 160, datos.telefonoBeneficiario, 12)}${marca(965, 180, datos.beneficiarioNatural)}${marca(1180, 180, !datos.beneficiarioNatural)}
       ${banda(35, 196, 1205, 'DATOS DE LOS ACTUANTES EN LA OPERACIÓN', 'II')}
       ${linea(35, 226, 1240, 226)}${linea(35, 249, 1240, 249)}${linea(35, 271, 1240, 271)}${linea(35, 293, 1240, 293)}${linea(35, 315, 1240, 315)}${linea(35, 337, 1240, 337)}${linea(35, 359, 1240, 359)}${datos.esInmueble ? linea(35, 375, 1240, 375) : ''}
-      ${linea(365, 226, 365, 375)}${linea(555, 226, 555, 375)}${linea(630, 226, 630, 375)}${linea(960, 226, 960, 375)}${linea(1150, 226, 1150, 375)}
-      ${texto(200, 244, 320, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(460, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(592, 244, 70, 'Participación %', 11, 400, 'middle')}${texto(795, 244, 320, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1055, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(1195, 244, 80, 'Participación %', 11, 400, 'middle')}
+      ${linea(327, 226, 327, 375)}${linea(555, 226, 555, 375)}${linea(630, 226, 630, 375)}${linea(922, 226, 922, 375)}${linea(1150, 226, 1150, 375)}
+      ${texto(181, 244, 282, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(441, 244, 218, 'DOMICILIO', 12, 400, 'middle')}${texto(592, 244, 70, 'Participación %', 11, 400, 'middle')}${texto(776, 244, 282, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1036, 244, 218, 'DOMICILIO', 12, 400, 'middle')}${texto(1195, 244, 80, 'Participación %', 11, 400, 'middle')}
       ${filasActuantes}
       ${banda(35, datos.esInmueble ? 375 : 354, 530, tituloSeccionIII, 'III')}${banda(573, datos.esInmueble ? 375 : 354, 667, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 'IV')}
       ${
@@ -1385,9 +1414,9 @@ export class CalculoTributarioService {
       ${linea(35, 400, 35, 541)}${linea(232, 400, 232, 422)}${linea(565, 400, 565, 541)}
       ${linea(148, 422, 148, 444)}${linea(261, 422, 261, 444)}${linea(432, 422, 432, 444)}
       ${linea(278, 497, 278, 541)}${linea(361, 497, 361, 519)}${linea(465, 497, 465, 519)}
-      ${texto(49, 417, 65, 'URBANO', 12)}${marca(104, 402, /URBANO/i.test(datos.inmueble.zona))}${texto(148, 417, 55, 'RURAL', 12)}${marca(193, 402, /RURAL/i.test(datos.inmueble.zona))}${texto(232, 417, 151, 'Ciudad o Localidad:', 12)}
-      ${texto(49, 439, 72, 'Terreno', 12)}${marca(105, 424, /TERRENO/i.test(datos.inmueble.tipo))}${texto(157, 439, 43, 'Casa', 12)}${marca(204, 424, /CASA|VIVIENDA/i.test(datos.inmueble.tipo))}${texto(261, 439, 97, 'Departamento:', 12)}${marca(365, 424, /DEPARTAMENTO/i.test(datos.inmueble.tipo))}${texto(432, 439, 50, 'Otros', 12)}${marca(496, 424, /OTRO/i.test(datos.inmueble.tipo))}
-      ${texto(50, 461, 75, 'Dirección:', 12)}${texto(50, 491, 220, 'Folio Real/Tja.Prop./Testimonio:', 12)}${texto(50, 513, 220, 'Fecha de Transmisión o Enajenación', 12)}${texto(278, 513, 42, 'Día:', 12)}${texto(361, 513, 52, 'Mes:', 12)}${texto(465, 513, 52, 'Año:', 12)}${texto(50, 535, 120, 'Superficie Total:', 12)}${texto(278, 535, 160, 'Superficie Transferida:', 12)}
+      ${texto(49, 417, 65, 'URBANO', 12)}${marca(104, 402, /URBANO/i.test(datos.inmueble.zona))}${texto(148, 417, 55, 'RURAL', 12)}${marca(193, 402, /RURAL/i.test(datos.inmueble.zona))}${texto(240, 417, 151, 'Ciudad o Localidad:', 12)}
+      ${texto(49, 439, 72, 'Terreno', 12)}${marca(105, 424, /TERRENO/i.test(datos.inmueble.tipo))}${texto(157, 439, 43, 'Casa', 12)}${marca(204, 424, /CASA|VIVIENDA/i.test(datos.inmueble.tipo))}${texto(269, 439, 97, 'Departamento:', 12)}${marca(365, 424, /DEPARTAMENTO/i.test(datos.inmueble.tipo))}${texto(440, 439, 50, 'Otros', 12)}${marca(496, 424, /OTRO/i.test(datos.inmueble.tipo))}
+      ${texto(50, 461, 75, 'Dirección:', 12)}${texto(50, 491, 220, 'Folio Real/Tja.Prop./Testimonio:', 12)}${texto(50, 513, 220, 'Fecha de Transmisión o Enajenación', 12)}${texto(286, 513, 42, 'Día:', 12)}${texto(369, 513, 52, 'Mes:', 12)}${texto(473, 513, 52, 'Año:', 12)}${texto(50, 535, 120, 'Superficie Total:', 12)}${texto(286, 535, 160, 'Superficie Transferida:', 12)}
       ${texto(390, 417, 164, datos.inmueble.localidad, 13)}${texto(117, 461, 430, datos.inmueble.direccion, 13)}${texto(280, 491, 268, datos.inmueble.folioReal, 13)}${texto(329, 513, 30, diaHecho, 13)}${texto(415, 513, 42, mesHecho, 13)}${texto(515, 513, 45, anioHecho, 13)}${texto(180, 535, 88, datos.inmueble.superficieTotal, 12)}${texto(445, 535, 110, datos.inmueble.superficieTransferida, 12)}
       `
           : `
@@ -1398,23 +1427,23 @@ export class CalculoTributarioService {
            La casilla de CUOTAS CAPITAL queda VACÍA. */ ''
         }
       ${linea(35, 382, 565, 382)}
-      ${texto(49, 396, 120, 'MOTONAVE: Tipo de Casco:', 11)}${texto(190, 396, 130, datos.mueble.materialConstruccion, 12)}${linea(330, 382, 330, 404)}${texto(340, 396, 60, 'Eslora:', 11)}${texto(410, 396, 120, datos.mueble.eslora, 12)}
+      ${texto(49, 396, 120, 'MOTONAVE: Tipo de Casco:', 11)}${texto(190, 396, 130, esMotonave ? datos.mueble.tipoCasco : '', 12)}${linea(330, 382, 330, 404)}${texto(340, 396, 60, 'Eslora:', 11)}${texto(410, 396, 120, esMotonave ? datos.mueble.eslora : '', 12)}
       ${linea(35, 404, 565, 404)}
-      ${texto(49, 418, 120, 'Mat. Construcción:', 11)}${texto(180, 418, 150, datos.mueble.materialConstruccion, 12)}
+      ${texto(49, 418, 120, 'Mat. Construcción:', 11)}${texto(180, 418, 150, esMotonave ? datos.mueble.materialConstruccion : '', 12)}
       ${linea(35, 426, 565, 426)}
-      ${texto(49, 440, 130, 'Potencia del Motor:', 11)}${texto(190, 440, 120, datos.mueble.potenciaMotor, 12)}${linea(330, 426, 330, 448)}${texto(340, 440, 80, 'Matrícula:', 11)}${texto(430, 440, 120, datos.mueble.matricula, 12)}
+      ${texto(49, 440, 130, 'Potencia del Motor:', 11)}${texto(190, 440, 120, esMotonave ? datos.mueble.potenciaMotor : '', 12)}${linea(330, 426, 330, 448)}${texto(340, 440, 80, 'Matrícula:', 11)}${texto(430, 440, 120, esMotonave ? datos.mueble.matricula : '', 12)}
       ${linea(35, 448, 565, 448)}
-      ${texto(49, 462, 120, 'AERONAVE: Marca:', 11)}${texto(180, 462, 150, datos.mueble.marca, 12)}
+      ${texto(49, 462, 120, 'AERONAVE: Marca:', 11)}${texto(180, 462, 150, esAeronave ? datos.mueble.marca : '', 12)}
       ${linea(35, 470, 565, 470)}
-      ${texto(49, 484, 120, 'Modelo:', 11)}${texto(130, 484, 180, datos.mueble.modelo, 12)}${linea(330, 470, 330, 492)}${texto(340, 484, 80, 'Matrícula:', 11)}${texto(430, 484, 120, datos.mueble.matricula, 12)}
+      ${texto(49, 484, 120, 'Modelo:', 11)}${texto(130, 484, 180, esAeronave ? datos.mueble.modelo : '', 12)}${linea(330, 470, 330, 492)}${texto(340, 484, 80, 'Matrícula:', 11)}${texto(430, 484, 120, esAeronave ? datos.mueble.matricula : '', 12)}
       ${linea(35, 492, 565, 492)}
-      ${texto(49, 506, 120, 'VEHÍCULO: Tipo:', 11)}${texto(180, 506, 130, datos.mueble.tipoBien, 12)}${linea(330, 492, 330, 514)}${texto(340, 506, 80, 'Marca:', 11)}${texto(420, 506, 120, datos.mueble.marca, 12)}
+      ${texto(49, 506, 120, 'VEHÍCULO: Tipo:', 11)}${texto(180, 506, 130, esVehiculo ? datos.mueble.tipoVehiculo : '', 12)}${linea(330, 492, 330, 514)}${texto(340, 506, 80, 'Marca:', 11)}${texto(420, 506, 120, esVehiculo ? datos.mueble.marca : '', 12)}
       ${linea(35, 514, 565, 514)}
-      ${texto(49, 528, 120, 'Modelo:', 11)}${texto(130, 528, 180, datos.mueble.modelo, 12)}${linea(330, 514, 330, 536)}${texto(340, 528, 80, 'Cilindrada:', 11)}${texto(430, 528, 120, datos.mueble.cilindrada, 12)}
+      ${texto(49, 528, 120, 'Modelo:', 11)}${texto(130, 528, 180, esVehiculo ? datos.mueble.modelo : '', 12)}${linea(330, 514, 330, 536)}${texto(340, 528, 80, 'Cilindrada:', 11)}${texto(430, 528, 120, esVehiculo ? datos.mueble.cilindrada : '', 12)}
       ${linea(35, 536, 565, 536)}
-      ${texto(49, 550, 120, 'Procedencia:', 11)}${texto(150, 550, 160, datos.mueble.procedencia, 12)}${linea(330, 536, 330, 558)}${texto(340, 550, 90, 'N° de Placa:', 11)}${texto(440, 550, 110, datos.mueble.placa, 12)}
+      ${texto(49, 550, 120, 'Procedencia:', 11)}${texto(150, 550, 160, esMotonave || esAeronave || esVehiculo ? datos.mueble.procedencia : '', 12)}${linea(330, 536, 330, 558)}${texto(340, 550, 90, 'N° de Placa:', 11)}${texto(440, 550, 110, esMotonave || esAeronave || esVehiculo ? datos.mueble.placa : '', 12)}
       ${banda(35, 558, 530, 'CUOTAS CAPITAL, OTROS BIENES MUEBLES Y DERECHOS (Sujeto a registro)')}
-      ${/* Casilla VACÍA: solo el recuadro. Queda justo debajo de la banda (que cierra en y=583) */ caja(35, 586, 530, 20)}
+      ${caja(35, 586, 530, 20)}${!esMotonave && !esAeronave && !esVehiculo ? texto(45, 600, 510, datos.mueble.descripcion, 11) : ''}
       ${linea(35, 606, 565, 606)}
       ${texto(49, 618, 220, 'Fecha de Transmisión o Enajenación', 11)}${texto(278, 618, 42, 'Día:', 11)}${texto(361, 618, 52, 'Mes:', 11)}${texto(465, 618, 52, 'Año:', 11)}
       ${texto(329, 618, 30, diaHecho, 12)}${texto(415, 618, 42, mesHecho, 12)}${texto(515, 618, 45, anioHecho, 12)}
@@ -1457,9 +1486,10 @@ export class CalculoTributarioService {
       ${texto(1120, 720, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}
       ${texto(1120, 734, 220, 'Departamental de La Paz', 12, 400, 'middle')}
       ${cuerpoTabla}
-      ${texto(579, 741, 70, 'Son:', 12)}${linea(611, 743, 998, 743)}${texto(1000, 741, 60, 'Bolivianos.', 12, 400, 'end')}
+      ${texto(579, 741, 70, 'Son:', 12)}${linea(611, 743, 998, 743)}${texto(1000, 741, 60, 'Bolivianos.', 12, 400, 'end')}${texto(615, 738, 380, `${numeroEnLetras(datos.totalPagar)} ${String(Math.round((Math.abs(datos.totalPagar) % 1) * 100)).padStart(2, '0')}/100`, 10)}
       ${texto(579, 761, 110, 'Observaciones:', 12)}${linea(668, 763, 1230, 763)}${texto(670, 761, 552, datos.observaciones, 11)}${linea(573, 765, 1240, 765)}
       ${linea(573, 421, 573, 707)}${linea(1000, 400, 1000, 707)}
+      ${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}
     </svg>`;
     const numeroFormulario = datos.esInmueble ? '01' : '02';
     const tituloFormulario = datos.esInmueble
@@ -1867,7 +1897,7 @@ export class CalculoTributarioService {
         estado: 'ACTIVO',
         deletedAt: IsNull(),
       },
-      relations: { alicuota: true },
+      relations: { alicuota: true, usuario: true },
       order: { fecha_calculo: 'DESC' },
     });
 
@@ -1876,6 +1906,15 @@ export class CalculoTributarioService {
         'No se encontró la liquidación tributaria asociada al trámite.',
       );
     }
+
+    const usuarioGenerador =
+      calculo.usuario?.username ??
+      (
+        await this.usuarioRepository.findOne({
+          where: { id: calculo.usuario_id },
+        })
+      )?.username ??
+      '';
 
     const titularExento = transmision.tramite.personas?.some(
       (persona) =>

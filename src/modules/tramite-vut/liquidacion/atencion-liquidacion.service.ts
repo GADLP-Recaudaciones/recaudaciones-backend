@@ -25,6 +25,8 @@ import {
 } from './pdf/liquidacion-pdf.types';
 import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import * as path from 'path';
+import * as fs from 'fs';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -54,7 +56,29 @@ export class AtencionLiquidacionService {
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
   ) {}
+  private readonly rutaLogoSimple = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-simple.png',
+  );
 
+  private readonly rutaLogoMarcaAgua = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-gadlp.png',
+  );
+
+  private leerLogoComoDataUri(ruta: string): string {
+    try {
+      if (!fs.existsSync(ruta)) return '';
+      const buffer = fs.readFileSync(ruta);
+      return `data:image/png;base64,${buffer.toString('base64')}`;
+    } catch {
+      return '';
+    }
+  }
   async listarConceptosVigentes(ingresoId: string, grupo?: string) {
     const hoy = this.fechaLocal();
 
@@ -312,11 +336,20 @@ export class AtencionLiquidacionService {
 
     const numeroSeguro = escapar(liquidacion.nro_liquidacion);
 
+    // Logos embebidos como data URI para que la impresión no dependa de rutas HTTP.
+    const logoSimpleDataUri = this.leerLogoComoDataUri(this.rutaLogoSimple);
+    const logoMarcaAguaDataUri = this.leerLogoComoDataUri(this.rutaLogoMarcaAgua);
+
     // Contenido de cada copia.
     const comprobanteHtml = `
     <div class="comprobante">
 
       <header class="encabezado">
+        ${
+          logoSimpleDataUri
+            ? `<img class="logo-simple" src="${logoSimpleDataUri}" alt="GADLP" />`
+            : ''
+        }
         <div class="institucion">
           GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ
         </div>
@@ -477,6 +510,28 @@ export class AtencionLiquidacionService {
       position: relative;
     }
 
+    .copia::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: ${
+        logoMarcaAguaDataUri
+          ? `url("${logoMarcaAguaDataUri}")`
+          : 'none'
+      };
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: 60%;
+      opacity: 0.14;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .copia > .comprobante {
+      position: relative;
+      z-index: 1;
+    }
+
     .copia:first-child {
       border-bottom: 1px dashed #8999a4;
     }
@@ -493,6 +548,16 @@ export class AtencionLiquidacionService {
       padding-bottom: 5px;
       margin-bottom: 8px;
       border-bottom: 2px solid #16536d;
+      position: relative;
+      min-height: 42px;
+    }
+
+    .logo-simple {
+      position: absolute;
+      top: -2px;
+      left: 0;
+      height: 60px;
+      width: auto;
     }
 
     .institucion {

@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import * as fs from 'fs';
+import * as path from 'path';
 import { DataSource } from 'typeorm';
 import { QueryReportesDto } from './dto/query-reportes.dto';
 
@@ -13,6 +15,11 @@ type ResumenArancel = {
   cantidad: number;
   monto_total: number;
 };
+
+interface ImagenAbierta {
+  width: number;
+  height: number;
+}
 
 const CAMPOS = {
   'tramite-aranceles': [
@@ -104,6 +111,20 @@ const CAMPOS_PDF_TRIBUTARIA = [
 
 @Injectable()
 export class ReportesService {
+  private readonly rutaLogoGadlp = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-gadlp.png',
+  );
+
+  private readonly rutaLogoSimple = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-simple.png',
+  );
+
   constructor(private readonly dataSource: DataSource) {}
 
   private validarFechas(filtros: QueryReportesDto) {
@@ -415,33 +436,39 @@ export class ReportesService {
     );
   }
 
-  private condicionCuentaPorModulo(modulo: ReporteId, paramIdx: number) {
-    if (modulo === 'tramite-aranceles') {
-      return `EXISTS (
-        SELECT 1 FROM pago.pago p
-        WHERE p.cuenta_bancaria_id = cb.id
-          AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
-          AND EXISTS (
-            SELECT 1 FROM tramite_vut.ingreso_tramite i
-            WHERE i.tramite_id = p.tramite_id
-              AND i.estado = 'ACTIVO' AND i._deleted_at IS NULL
-          )
-      )`;
-    }
-    return `EXISTS (
+  private condicionCuentaModulo(modulo: ReporteId) {
+    const tienePagosModulo =
+      modulo === 'tramite-aranceles'
+        ? `EXISTS (
+            SELECT 1 FROM pago.pago p
+            WHERE p.cuenta_bancaria_id = cb.id
+              AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
+              AND EXISTS (
+                SELECT 1 FROM tramite_vut.ingreso_tramite i
+                WHERE i.tramite_id = p.tramite_id
+                  AND i.estado = 'ACTIVO' AND i._deleted_at IS NULL
+              )
+          )`
+        : `EXISTS (
+            SELECT 1 FROM pago.pago p
+            WHERE p.cuenta_bancaria_id = cb.id
+              AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
+              AND EXISTS (
+                SELECT 1 FROM tributaria.liquidacion l
+                WHERE l.tramite_id = p.tramite_id
+                  AND l.estado = 'ACTIVO' AND l._deleted_at IS NULL
+              )
+          )`;
+    const tienePagosAlgunModulo = `EXISTS (
       SELECT 1 FROM pago.pago p
       WHERE p.cuenta_bancaria_id = cb.id
         AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
-        AND EXISTS (
-          SELECT 1 FROM tributaria.liquidacion l
-          WHERE l.tramite_id = p.tramite_id
-            AND l.estado = 'ACTIVO' AND l._deleted_at IS NULL
-        )
     )`;
+    return `(${tienePagosModulo} OR NOT ${tienePagosAlgunModulo})`;
   }
 
   async listarCuentasBancariasPorModulo(modulo: ReporteId) {
-    const filtroModulo = this.condicionCuentaPorModulo(modulo, 1);
+    const filtroModulo = this.condicionCuentaModulo(modulo);
     return this.dataSource.query(
       `SELECT cb.id, cb.nro_cuenta, cb.nombre_cuenta, b.nombre AS banco
        FROM catalogo.cuenta_bancaria cb
@@ -457,7 +484,7 @@ export class ReportesService {
     usuarioId: string,
     modulo: ReporteId,
   ) {
-    const filtroModulo = this.condicionCuentaPorModulo(modulo, 2);
+    const filtroModulo = this.condicionCuentaModulo(modulo);
     return this.dataSource.query(
       `SELECT cb.id, cb.nro_cuenta, cb.nombre_cuenta, b.nombre AS banco
        FROM catalogo.cuenta_bancaria cb
@@ -611,7 +638,7 @@ export class ReportesService {
         size: 'LETTER',
         layout: 'landscape',
         margins: { top: 24, right: 24, bottom: 24, left: 24 },
-        bufferPages: false,
+        bufferPages: true,
       });
       const partes: Buffer[] = [];
       doc.on('data', (parte: Buffer) => partes.push(parte));
@@ -648,6 +675,7 @@ export class ReportesService {
       let indiceFila = 0;
 
       const dibujarCabecera = (titulo: string) => {
+        this.dibujarLogoSimple(doc, xInicial, 22, 44);
         doc
           .font('Helvetica-Bold')
           .fontSize(14)
@@ -855,6 +883,7 @@ export class ReportesService {
             maximumFractionDigits: 2,
           }),
       ]);
+      this.aplicarMarcaDeAguaEnTodasLasPaginas(doc);
       doc.end();
     });
   }
@@ -893,7 +922,7 @@ export class ReportesService {
         size: 'LEGAL',
         layout: 'landscape',
         margins: { top: 22, right: 26, bottom: 24, left: 26 },
-        bufferPages: false,
+        bufferPages: true,
       });
       const partes: Buffer[] = [];
       doc.on('data', (parte: Buffer) => partes.push(parte));
@@ -939,6 +968,7 @@ export class ReportesService {
       let numeroFila = 0;
 
       const dibujarCabeceraReporte = (continuacion = false) => {
+        this.dibujarLogoSimple(doc, xInicial, 20, 44);
         doc
           .font('Helvetica-Bold')
           .fontSize(13)
@@ -1079,6 +1109,7 @@ export class ReportesService {
             { width: anchoTabla, align: 'center' },
           );
       }
+      this.aplicarMarcaDeAguaEnTodasLasPaginas(doc);
       doc.end();
     });
   }
@@ -1479,5 +1510,65 @@ export class ReportesService {
       }
       doc.end();
     });
+  }
+
+  private dibujarLogoSimple(
+    doc: PDFKit.PDFDocument,
+    x: number,
+    y: number,
+    ancho: number,
+  ) {
+    try {
+      if (!fs.existsSync(this.rutaLogoSimple)) return;
+      const buffer = fs.readFileSync(this.rutaLogoSimple);
+
+      const instancia = doc as unknown as {
+        openImage: (src: Buffer | string) => ImagenAbierta;
+      };
+      const imagen = instancia.openImage(buffer);
+      const alto = (imagen.height / imagen.width) * ancho;
+
+      doc.save();
+      doc.image(buffer, x, y, { width: ancho, height: alto });
+      doc.restore();
+    } catch {
+      // Ignoramos errores de imagen para que el reporte no falle.
+    }
+  }
+
+  private dibujarMarcaDeAgua(doc: PDFKit.PDFDocument) {
+    try {
+      if (!fs.existsSync(this.rutaLogoGadlp)) return;
+
+      const buffer = fs.readFileSync(this.rutaLogoGadlp);
+      const instancia = doc as unknown as {
+        openImage: (src: Buffer | string) => ImagenAbierta;
+      };
+      const imagen = instancia.openImage(buffer);
+
+      const anchoMarca = 320;
+      const altoMarca = anchoMarca * (imagen.height / imagen.width);
+      const xMarca = (doc.page.width - anchoMarca) / 2;
+      const yMarca = (doc.page.height - altoMarca) / 2;
+
+      doc.save();
+      doc.opacity(0.06);
+      doc.image(buffer, xMarca, yMarca, { width: anchoMarca });
+      doc.restore();
+    } catch {
+      // La marca de agua es decorativa; no debe bloquear la exportación.
+    }
+  }
+
+  private aplicarMarcaDeAguaEnTodasLasPaginas(doc: PDFKit.PDFDocument) {
+    const rango = doc.bufferedPageRange();
+    for (
+      let indice = rango.start;
+      indice < rango.start + rango.count;
+      indice += 1
+    ) {
+      doc.switchToPage(indice);
+      this.dibujarMarcaDeAgua(doc);
+    }
   }
 }

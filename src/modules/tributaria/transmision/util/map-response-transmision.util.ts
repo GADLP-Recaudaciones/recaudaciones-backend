@@ -110,6 +110,7 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
           tipo_inmueble: entidad.inmueble.tipo_inmueble,
           valor_catastral: entidad.inmueble.valor_catastral,
           unidad_medida: entidad.inmueble.unidad_medida,
+          ambito: entidad.inmueble.ambito,
           gestion_catastro: entidad.inmueble.gestion_catastro,
         }
       : null,

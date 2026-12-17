@@ -90,6 +90,12 @@ export class Mueble {
   @Column({ type: 'varchar', length: 120, nullable: true })
   procedencia!: string | null;
 
+  @Column({ type: 'varchar', length: 50, name: 'tipo_casco', nullable: true })
+  tipo_casco!: string | null;
+
+  @Column({ type: 'varchar', length: 50, name: 'tipo_vehiculo', nullable: true })
+  tipo_vehiculo!: string | null;
+
   /** Estado del registro: ACTIVO o INACTIVO. */
   @Column({ type: 'varchar', default: 'ACTIVO' })
   estado!: string;
