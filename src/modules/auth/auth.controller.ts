@@ -68,26 +68,19 @@ export class AuthController {
   @ApiBody({ type: LoginDto })
   @Post('login')
   async login(@Body() body: LoginDto, @Request() req) {
-    this.logger.log(`📥 Solicitud de inicio de sesión para: ${body.username}`);
-    this.logger.log(
-      `Acceso solo por usuario solicitado: ${body.solo_usuario_desarrollo === true}`,
-    );
+    this.logger.log(`📥 Body recibido: ${JSON.stringify(body)}`);
 
     try {
-      const { username, password, solo_usuario_desarrollo } = body;
+      const { username, password } = body;
 
-      if (!username) {
-        this.logger.warn('⚠️ Usuario faltante');
-        throw new UnauthorizedException('El usuario es obligatorio');
+      if (!username || !password) {
+        this.logger.warn('⚠️ Usuario o contraseña faltantes');
+        throw new UnauthorizedException('Usuario y contraseña requeridos');
       }
 
       this.logger.log(`🔍 Validando usuario: ${username}`);
 
-      const user = await this.authService.validateUser(
-        username,
-        password,
-        solo_usuario_desarrollo === true,
-      );
+      const user = await this.authService.validateUser(username, password);
 
       if (!user) {
         this.logger.warn(`❌ Usuario no autenticado: ${username}`);
