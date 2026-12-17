@@ -94,7 +94,7 @@ export class CalculoTributarioController {
 
   @Get(':transmisionId/impresion')
   @ApiOperation({
-    summary: 'Generar la proforma imprimible de una liquidación tributaria',
+    summary: 'Generar la proforma en PDF de una liquidación tributaria',
   })
   @ApiParam({
     name: 'transmisionId',
@@ -102,12 +102,22 @@ export class CalculoTributarioController {
   })
   async imprimirLiquidacion(
     @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
-  ): Promise<{ html: string }> {
-    return {
-      html: await this.calculoTributarioService.generarDocumentoImpresion(
+    @Res() response: Response,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ) {
+    const { numero, buffer } =
+      await this.calculoTributarioService.generarPdfProforma(
         transmisionId,
-      ),
-    };
+        idUsuario,
+      );
+
+    response
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader(
+        'Content-Disposition',
+        `inline; filename="proforma-${numero}.pdf"`,
+      )
+      .send(buffer);
   }
 
   @Get(':transmisionId/formulario')
@@ -156,7 +166,7 @@ export class CalculoTributarioController {
 
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="formulario-01-${transmisionId}.pdf"`,
+      'Content-Disposition': `inline; filename="formulario-${transmisionId}.pdf"`,
       'Content-Length': pdf.length,
     });
 

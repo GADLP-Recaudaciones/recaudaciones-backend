@@ -53,18 +53,21 @@ export class AtencionLiquidacionController {
   }
 
   @Get('impresion')
-  @ApiOperation({ summary: 'Generar la hoja de impresión de la liquidación.' })
   async imprimir(
     @Param('ingresoId', ParseUUIDPipe) ingresoId: string,
     @Res() response: Response,
+    @IdUsuarioAutenticado() userId: string,
   ) {
-    const documento = await this.service.generarDocumentoImpresion(ingresoId);
+    const { numero, buffer } = await this.service.generarPdfLiquidacion(
+      ingresoId,
+      userId,
+    );
     response
-      .setHeader('Content-Type', 'text/html; charset=utf-8')
+      .setHeader('Content-Type', 'application/pdf')
       .setHeader(
         'Content-Disposition',
-        `inline; filename="liquidacion-${documento.numero}.html"`,
+        `inline; filename="liquidacion-${numero}.pdf"`,
       )
-      .send(documento.html);
+      .send(buffer);
   }
 }

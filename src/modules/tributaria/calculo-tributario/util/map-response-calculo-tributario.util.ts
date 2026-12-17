@@ -63,6 +63,10 @@ export function mapearRespuesta(
     dias_mora: entidad.dias_mora,
     fecha_limite_pago: entidad.fecha_limite_pago,
     fecha_calculo: entidad.fecha_calculo,
+    estado_transmision: (entidad.transmision?.estado_transmision ??
+      (entidad.parametros_aplicados?.es_exencion === true
+        ? 'EXENCION'
+        : 'NORMAL')) as 'NORMAL' | 'EXENCION',
     vigente: entidad.vigente,
     estado: entidad.estado,
     puede_pagar: entidad.vigente && entidad.estado === 'ACTIVO',

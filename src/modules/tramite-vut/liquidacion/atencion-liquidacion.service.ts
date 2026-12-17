@@ -17,6 +17,14 @@ import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tra
 import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencion.dto';
 import { ArancelCalculoService } from 'src/modules/arancel/arancel-calculo/arancel-calculo.service';
 import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
+import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
+import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
+import {
+  DatosLiquidacionPdf,
+  PersonaLiquidacionPdf,
+} from './pdf/liquidacion-pdf.types';
+import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -41,6 +49,10 @@ export class AtencionLiquidacionService {
     private readonly arancelCalculoService: ArancelCalculoService,
     @InjectRepository(ArancelDetalleRelacion)
     private readonly arancelDetalleRelacionRepository: Repository<ArancelDetalleRelacion>,
+
+    private readonly liquidacionPdfBuilder: LiquidacionPdfBuilder,
+    @InjectRepository(Usuario)
+    private readonly usuarioRepository: Repository<Usuario>,
   ) {}
 
   async listarConceptosVigentes(ingresoId: string, grupo?: string) {
@@ -1119,5 +1131,130 @@ export class AtencionLiquidacionService {
         codigo_certificado: detalle.codigo_certificado ?? null,
       })),
     };
+  }
+
+  async obtenerDatosPdfLiquidacion(
+    ingresoId: string,
+    userId: string,
+  ): Promise<DatosLiquidacionPdf> {
+    const liquidacion = await this.obtenerPorIngreso(ingresoId);
+    if (!liquidacion) {
+      throw new NotFoundException(
+        'El ingreso aún no tiene una liquidación generada.',
+      );
+    }
+
+    const ingreso = await this.ingresoRepository.findOne({
+      where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
+      relations: {
+        tramite: true,
+      },
+    });
+    if (!ingreso) {
+      throw new NotFoundException(
+        'No se encontró el expediente asociado a la liquidación.',
+      );
+    }
+
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id: userId, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+
+    const responsable = usuario
+      ? [usuario.nombres, usuario.apellidoPaterno, usuario.apellidoMaterno]
+          .filter(Boolean)
+          .join(' ')
+      : '—';
+    // Todas las personas del trámite, activas.
+    // Se separan en titulares (titular=true) y representantes (titular=false).
+    const personas = await this.tramitePersonaRepository.find({
+      where: {
+        tramite_id: ingreso.tramite.id,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: {
+        persona_natural: true,
+        persona_juridica: true,
+      },
+      order: { created_at: 'ASC' },
+    });
+
+    const nombrePersona = (
+      persona: PersonaNatural | null,
+      juridica: PersonaJuridica | null,
+    ): string =>
+      persona
+        ? [
+            persona.nombres,
+            persona.apellido_paterno,
+            persona.apellido_materno,
+            persona.apellido_casada,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : (juridica?.razon_social ?? '—');
+
+    const documentoPersona = (
+      persona: PersonaNatural | null,
+      juridica: PersonaJuridica | null,
+    ): string =>
+      persona
+        ? `${persona.tipo_documento ?? 'CI'} ${persona.numero_documento ?? ''}${
+            persona.complemento ? `-${persona.complemento}` : ''
+          }${persona.expedido ? ` ${persona.expedido}` : ''}`.trim()
+        : juridica?.nit
+          ? `NIT ${juridica.nit}`
+          : '';
+
+    const mapearPersona = (
+      registro: TramitePersona,
+    ): PersonaLiquidacionPdf => ({
+      nombre: nombrePersona(
+        registro.persona_natural,
+        registro.persona_juridica,
+      ),
+      documento: documentoPersona(
+        registro.persona_natural,
+        registro.persona_juridica,
+      ),
+    });
+
+    const moneda = (valor: string | number) =>
+      new Intl.NumberFormat('es-BO', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number(valor) || 0);
+
+    const titulares = personas.filter((p) => p.titular).map(mapearPersona);
+    const representantes = personas
+      .filter((p) => !p.titular)
+      .map(mapearPersona);
+
+    return {
+      numero: liquidacion.nro_liquidacion,
+      fecha: liquidacion.fecha,
+      nroTramite: ingreso.tramite.nro_tramite,
+      titulares,
+      representantes,
+      detalles: liquidacion.detalles.map((detalle) => ({
+        nro_arancel: detalle.nro_arancel,
+        descripcion: detalle.descripcion,
+        cantidad: detalle.cantidad,
+        precio_unitario: moneda(detalle.precio_unitario),
+        sub_total: moneda(detalle.sub_total ?? 0),
+      })),
+      montoTotal: moneda(liquidacion.monto_total),
+      responsable,
+    };
+  }
+
+  async generarPdfLiquidacion(
+    ingresoId: string,
+    userId: string,
+  ): Promise<{ numero: string; buffer: Buffer }> {
+    const datos = await this.obtenerDatosPdfLiquidacion(ingresoId, userId);
+    const buffer = await this.liquidacionPdfBuilder.construir(datos);
+    return { numero: datos.numero, buffer };
   }
 }

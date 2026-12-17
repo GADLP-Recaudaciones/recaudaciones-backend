@@ -500,28 +500,40 @@ export class AuthService implements OnModuleInit {
    * - local:  solo contra seguridad.usuario.password_hash.
    * - hybrid: intenta LDAP; si falla, cae a validación local.
    */
-  async validateUser(username: string, password: string): Promise<any> {
-    if (this.authMode === 'local') {
-      return this.validarCredencialLocal(username, password);
-    }
+  async validateUser(
+  username: string,
+  password: string,
+  soloUsuarioDesarrollo: boolean = false,
+): Promise<any> {
 
-    if (this.authMode === 'ldap') {
-      return this.validarCredencialLdap(username, password);
-    }
-
-    // hybrid
-    try {
-      return await this.validarCredencialLdap(username, password);
-    } catch (error) {
-      const mensaje =
-        error instanceof Error ? error.message : 'Error desconocido';
-      this.logger.warn(
-        `⚠️ LDAP no pudo validar a "${username}" (${mensaje}). ` +
-          `Intentando validación local (AUTH_MODE=hybrid).`,
-      );
-      return this.validarCredencialLocal(username, password);
-    }
+  // Acceso exclusivo de desarrollo mediante autenticación local
+  if (soloUsuarioDesarrollo) {
+    return this.validarCredencialLocal(username, password);
   }
+
+  if (this.authMode === 'local') {
+    return this.validarCredencialLocal(username, password);
+  }
+
+  if (this.authMode === 'ldap') {
+    return this.validarCredencialLdap(username, password);
+  }
+
+  // hybrid
+  try {
+    return await this.validarCredencialLdap(username, password);
+  } catch (error) {
+    const mensaje =
+      error instanceof Error ? error.message : 'Error desconocido';
+
+    this.logger.warn(
+      `⚠️ LDAP no pudo validar a "${username}" (${mensaje}). ` +
+        `Intentando validación local (AUTH_MODE=hybrid).`,
+    );
+
+    return this.validarCredencialLocal(username, password);
+  }
+}
 
   /**
    * Valida contra el hash bcrypt guardado en seguridad.usuario.password_hash.

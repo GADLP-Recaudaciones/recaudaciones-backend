@@ -12,6 +12,9 @@ import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
+import { ProformaTributariaPdfBuilder } from './pdf/proforma-tributaria-pdf.builder';
+import { Formulario01PdfService } from './pdf/formulario-01-pdf.service';
+import { Formulario02PdfService } from './pdf/formulario-02-pdf.service';
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -36,7 +39,12 @@ import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmi
     ]),
   ],
   controllers: [CalculoTributarioController],
-  providers: [CalculoTributarioService],
+  providers: [
+    CalculoTributarioService,
+    ProformaTributariaPdfBuilder,
+    Formulario01PdfService,
+    Formulario02PdfService,
+  ],
   exports: [CalculoTributarioService],
 })
 export class CalculoTributarioModule {}

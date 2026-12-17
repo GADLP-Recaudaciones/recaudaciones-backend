@@ -776,6 +776,73 @@ export class TramiteService {
     return { tramite, atenciones };
   }
 
+  async contarNuevaLiquidacionDisponibles(
+    tramiteId: string,
+  ): Promise<{
+    tramite_id: string;
+    puede_nueva_liquidacion: boolean;
+    disponibles: number;
+  }> {
+    const tramite = await this.repository.findOne({
+      where: { id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },
+    });
+    if (!tramite) {
+      throw new NotFoundException('Trámite activo no encontrado.');
+    }
+    if (tramite.estado_tramite !== 'CONCLUIDO') {
+      return {
+        tramite_id: tramiteId,
+        puede_nueva_liquidacion: false,
+        disponibles: 0,
+      };
+    }
+
+    const ingresos = await this.ingresoRepository.find({
+      where: { tramite_id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },
+      order: { created_at: 'ASC' },
+    });
+    const ingresoOriginal = ingresos[0];
+    if (!ingresoOriginal) {
+      return {
+        tramite_id: tramiteId,
+        puede_nueva_liquidacion: false,
+        disponibles: 0,
+      };
+    }
+
+    const relaciones = await this.dataSource
+      .getRepository(ArancelDetalleRelacion)
+      .find({
+        where: {
+          padre_id: ingresoOriginal.arancel_detalle_id,
+          tipo_relacion: In(['SECUNDARIO', 'OPCIONAL']),
+          estado: 'ACTIVO',
+          _deleted_at: IsNull(),
+        },
+        relations: { hijo: true },
+      });
+
+    const usados = new Set(
+      ingresos
+        .map((ingreso) => ingreso.arancel_detalle_id)
+        .filter((id): id is string => Boolean(id)),
+    );
+
+    const disponibles = relaciones.filter(
+      (relacion) =>
+        relacion.hijo &&
+        relacion.hijo.estado === 'ACTIVO' &&
+        !relacion.hijo._deleted_at &&
+        !usados.has(relacion.hijo.id),
+    ).length;
+
+    return {
+      tramite_id: tramiteId,
+      puede_nueva_liquidacion: disponibles > 0,
+      disponibles,
+    };
+  }
+
   async crearNuevaLiquidacionVut(
     tramiteId: string,
     arancelDetalleId: string,

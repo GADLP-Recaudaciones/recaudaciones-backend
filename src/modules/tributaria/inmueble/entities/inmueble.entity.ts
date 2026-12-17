@@ -102,6 +102,15 @@ export class Inmueble {
   })
   unidad_medida!: string | null;
 
+  /** Ámbito del inmueble: URBANO o RURAL. */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'ambito',
+    nullable: true,
+  })
+  ambito!: string | null;
+
   /** Valor catastral del inmueble. */
   @Column({
     type: 'numeric',

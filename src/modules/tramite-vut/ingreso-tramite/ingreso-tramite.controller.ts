@@ -34,6 +34,16 @@ export class IngresoTramiteController {
     return this.tramiteService.listarVut(query, userId);
   }
 
+  @Get(':tramiteId/nueva-liquidacion/disponibles')
+  @ApiOperation({
+    summary: 'Consultar si el trámite admite una nueva liquidación',
+    description:
+      'Devuelve si el trámite concluido tiene aranceles secundarios u opcionales disponibles para iniciar otra liquidación.',
+  })
+  disponiblesNuevaLiquidacion(@Param('tramiteId') tramiteId: string) {
+    return this.tramiteService.contarNuevaLiquidacionDisponibles(tramiteId);
+  }
+
   @Post(':tramiteId/nueva-liquidacion')
   @ApiOperation({
     summary: 'Iniciar una liquidación adicional para un trámite VUT concluido',

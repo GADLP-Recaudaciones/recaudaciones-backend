@@ -29,6 +29,7 @@ export function mapearRespuesta(entidad: Inmueble): InmuebleResponse {
     tipo_inmueble: entidad.tipo_inmueble,
     valor_catastral: entidad.valor_catastral,
     unidad_medida: entidad.unidad_medida,
+    ambito: entidad.ambito ?? null,
     gestion_catastro: entidad.gestion_catastro,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,

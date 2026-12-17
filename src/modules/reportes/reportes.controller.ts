@@ -30,8 +30,31 @@ export class ReportesController {
   @ApiOperation({
     summary: 'Listar cuentas bancarias activas para filtrar reportes',
   })
-  listarCuentasBancarias() {
-    return this.reportesService.listarCuentasBancarias();
+  listarCuentasBancarias(
+    @IdUsuarioAutenticado() usuarioId: string,
+    @Req() solicitud: SolicitudConUsuario,
+    @Query('rol_activo') rolActivo?: string,
+    @Query('modulo') modulo?: string,
+  ) {
+    const rolesDelToken = (solicitud.user?.roles ?? []).map((r) =>
+      r.trim().toUpperCase(),
+    );
+    const rolesAdmin = ['ADMINISTRADOR', 'ADMIN', 'SUPER_ADMIN'];
+    const rolActivoValido =
+      rolActivo && rolesDelToken.includes(rolActivo.trim().toUpperCase())
+        ? rolActivo.trim().toUpperCase()
+        : null;
+    const esAdmin = rolActivoValido
+      ? rolesAdmin.includes(rolActivoValido)
+      : rolesDelToken.some((r) => rolesAdmin.includes(r));
+    const moduloReporte = this.validarModulo(modulo ?? 'tramite-aranceles');
+    if (esAdmin) {
+      return this.reportesService.listarCuentasBancariasPorModulo(moduloReporte);
+    }
+    return this.reportesService.listarCuentasBancariasPorUsuario(
+      usuarioId,
+      moduloReporte,
+    );
   }
 
   @Get('aranceles-detalle')

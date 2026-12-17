@@ -415,6 +415,72 @@ export class ReportesService {
     );
   }
 
+  private condicionCuentaPorModulo(modulo: ReporteId, paramIdx: number) {
+    if (modulo === 'tramite-aranceles') {
+      return `EXISTS (
+        SELECT 1 FROM pago.pago p
+        WHERE p.cuenta_bancaria_id = cb.id
+          AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM tramite_vut.ingreso_tramite i
+            WHERE i.tramite_id = p.tramite_id
+              AND i.estado = 'ACTIVO' AND i._deleted_at IS NULL
+          )
+      )`;
+    }
+    return `EXISTS (
+      SELECT 1 FROM pago.pago p
+      WHERE p.cuenta_bancaria_id = cb.id
+        AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM tributaria.liquidacion l
+          WHERE l.tramite_id = p.tramite_id
+            AND l.estado = 'ACTIVO' AND l._deleted_at IS NULL
+        )
+    )`;
+  }
+
+  async listarCuentasBancariasPorModulo(modulo: ReporteId) {
+    const filtroModulo = this.condicionCuentaPorModulo(modulo, 1);
+    return this.dataSource.query(
+      `SELECT cb.id, cb.nro_cuenta, cb.nombre_cuenta, b.nombre AS banco
+       FROM catalogo.cuenta_bancaria cb
+       JOIN catalogo.banco b ON b.id = cb.banco_id
+       WHERE cb.estado = 'ACTIVO' AND cb._deleted_at IS NULL
+         AND b.estado = 'ACTIVO' AND b._deleted_at IS NULL
+         AND ${filtroModulo}
+       ORDER BY b.nombre ASC, cb.nombre_cuenta ASC, cb.nro_cuenta ASC`,
+    );
+  }
+
+  async listarCuentasBancariasPorUsuario(
+    usuarioId: string,
+    modulo: ReporteId,
+  ) {
+    const filtroModulo = this.condicionCuentaPorModulo(modulo, 2);
+    return this.dataSource.query(
+      `SELECT cb.id, cb.nro_cuenta, cb.nombre_cuenta, b.nombre AS banco
+       FROM catalogo.cuenta_bancaria cb
+       JOIN catalogo.banco b ON b.id = cb.banco_id
+       WHERE cb.estado = 'ACTIVO' AND cb._deleted_at IS NULL
+         AND b.estado = 'ACTIVO' AND b._deleted_at IS NULL
+         AND cb.unidad_organizacional_id IN (
+           SELECT uo.id
+           FROM seguridad.usuario_unidad_organizacional uuo
+           JOIN seguridad.unidad_organizacional uo
+             ON uo.id = uuo.unidad_organizacional_id
+           WHERE uuo.usuario_id = $1::uuid
+             AND uuo.estado = 'ACTIVO'
+             AND uuo._deleted_at IS NULL
+             AND uo.estado = 'ACTIVO'
+             AND uo._deleted_at IS NULL
+         )
+         AND ${filtroModulo}
+       ORDER BY b.nombre ASC, cb.nombre_cuenta ASC, cb.nro_cuenta ASC`,
+      [usuarioId],
+    );
+  }
+
   async listarUsuariosFiltro() {
     return this.dataSource.query(
       `SELECT id, username,

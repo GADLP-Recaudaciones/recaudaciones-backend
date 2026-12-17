@@ -11,6 +11,7 @@ import { DataSource, FindOptionsWhere, In, IsNull, Repository } from 'typeorm';
 import { Transmision } from './entities/transmision.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { CalculoTributario } from '../calculo-tributario/entities/calculo-tributario.entity';
 import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Inmueble } from '../inmueble/entities/inmueble.entity';
 import { Mueble } from '../mueble/entities/mueble.entity';
@@ -35,6 +36,7 @@ import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.
 import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
 // ✅ CAMBIO: se importa TramitePersona para registrar el titular
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
+import { VerificacionFormularioResponse } from './interface/transmision-verificacion.interface';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -200,7 +202,7 @@ export class TransmisionService {
           mueble_id: null,
           fecha_hecho_generador: null,
           fecha_liquidacion: null,
-          estado_transmision: 'BORRADOR',
+          estado_transmision: 'NORMAL',
           observaciones: dto.observaciones?.trim() || null,
           estado: 'ACTIVO',
           _user_created: idUsuario,
@@ -456,7 +458,9 @@ export class TransmisionService {
         .take(limit)
         .getManyAndCount();
 
-      const tramiteIds = [...new Set(entidades.map((entidad) => entidad.tramite_id))];
+      const tramiteIds = [
+        ...new Set(entidades.map((entidad) => entidad.tramite_id)),
+      ];
       const pagos = tramiteIds.length
         ? await this.dataSource.getRepository(Pago).find({
             where: {
@@ -627,11 +631,20 @@ export class TransmisionService {
       }
 
       if (estadoTramite === 'FINALIZADO') {
-        if (tramite.estado_tramite !== 'FINALIZACION') {
-          throw new BadRequestException(
-            'Complete los pasos de la atención antes de finalizar el trámite.',
-          );
-        }
+        const calculo = await manager.getRepository(CalculoTributario).findOne({
+          where: {
+            transmision_id: entidad.id,
+            estado: 'ACTIVO',
+            vigente: true,
+            deletedAt: IsNull(),
+          },
+        });
+        const exencionValida =
+          calculo?.parametros_aplicados?.es_exencion === true &&
+          calculo.parametros_aplicados?.contribuyente === 'JURIDICA' &&
+          Number(calculo.exencion) === 100 &&
+          Number(calculo.total_pagar) === 0 &&
+          ['LIQUIDACION', 'FINALIZACION'].includes(tramite.estado_tramite);
         const pagoConfirmado = await manager.getRepository(Pago).findOne({
           where: {
             tramite_id: tramite.id,
@@ -640,9 +653,11 @@ export class TransmisionService {
             deleted_at: IsNull(),
           },
         });
-        if (!pagoConfirmado) {
+        if (!pagoConfirmado && !exencionValida) {
           throw new BadRequestException(
-            'Confirme el pago antes de finalizar el trámite.',
+            tramite.estado_tramite !== 'FINALIZACION'
+              ? 'Complete los pasos de la atención y confirme el pago antes de finalizar el trámite.'
+              : 'Confirme el pago antes de finalizar el trámite.',
           );
         }
         entidad._user_update = idUsuario;
@@ -743,6 +758,116 @@ export class TransmisionService {
       message: `Transmisión ${
         nuevoEstado === 'ACTIVO' ? 'activada' : 'inactivada'
       } correctamente.`,
+    };
+  }
+
+  async verificarFormulario(
+    idTransmision: string,
+  ): Promise<VerificacionFormularioResponse> {
+    // ✅ Validación defensiva: evita pasar 'undefined'/'null' a TypeORM
+    if (
+      !idTransmision ||
+      idTransmision === 'undefined' ||
+      idTransmision === 'null'
+    ) {
+      throw new BadRequestException(
+        'El identificador de transmisión es inválido.',
+      );
+    }
+
+    // 1) Buscar la transmisión activa con sus relaciones necesarias
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: idTransmision, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        inmueble: true,
+        mueble: true,
+        tramite: {
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
+      },
+    });
+
+    // 2) Si no existe la transmisión → 404
+    if (!transmision) {
+      throw new NotFoundException(
+        'No existe su formulario de trámite para el identificador proporcionado.',
+      );
+    }
+
+    // 3) Determinar si es inmueble o mueble
+    const esInmueble = Boolean(transmision.inmueble_id);
+    const esMueble = Boolean(transmision.mueble_id);
+
+    if (!esInmueble && !esMueble) {
+      throw new NotFoundException(
+        'No existe su formulario de trámite: la transmisión no tiene un bien asociado.',
+      );
+    }
+
+    // 4) Tipo de formulario y título según el bien
+    let tipoFormulario: 'FORMULARIO 01' | 'FORMULARIO 02';
+    let titulo: string;
+
+    if (esInmueble) {
+      tipoFormulario = 'FORMULARIO 01';
+      titulo =
+        'Impuesto departamental a las sucesiones hereditarias y transmisiones gratuitas de bienes (IDTGB) - Formulario 01: Cesión de bienes inmuebles';
+    } else {
+      tipoFormulario = 'FORMULARIO 02';
+      titulo =
+        'Impuesto departamental a las sucesiones hereditarias y transmisiones gratuitas de bienes (IDTGB) - Formulario 02: Cesión de bienes muebles, cuotas de capital y derechos';
+    }
+
+    // 5) Buscar el titular activo dentro de tramite.personas
+    const titular = transmision.tramite?.personas?.find(
+      (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+    );
+
+    // 6) Obtener beneficiario, CI y teléfono según persona natural o jurídica
+    let beneficiario = '—';
+    let ci = '—';
+    let telefono = '—';
+
+    if (titular?.persona_natural) {
+      const pn = titular.persona_natural;
+
+      beneficiario = [pn.nombres, pn.apellido_paterno, pn.apellido_materno]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      ci = pn.numero_documento ?? '—';
+      telefono = pn.telefono ?? '—';
+    } else if (titular?.persona_juridica) {
+      const pj = titular.persona_juridica;
+
+      beneficiario = pj.razon_social ?? '—';
+      ci = pj.nit ?? '—';
+      telefono = pj.telefono ?? '—';
+    }
+
+    // 7) Formatear fecha de liquidación (es string ISO: "2026-12-14" o "2026-12-14T...")
+    let fechaLiquidacion: string | null = null;
+
+    if (transmision.fecha_liquidacion) {
+      const iso = String(transmision.fecha_liquidacion).slice(0, 10);
+      const [a, m, d] = iso.split('-');
+      fechaLiquidacion = d && m && a ? `${d}/${m}/${a}` : iso;
+    }
+
+    // 8) Respuesta final
+    return {
+      mensaje: 'VERIFICADO',
+      tipoFormulario,
+      titulo,
+      fechaLiquidacion,
+      numeroTramite: transmision.tramite?.nro_tramite ?? '—',
+      beneficiario: beneficiario || '—',
+      ci: ci || '—',
+      telefono: telefono || '—',
     };
   }
 }

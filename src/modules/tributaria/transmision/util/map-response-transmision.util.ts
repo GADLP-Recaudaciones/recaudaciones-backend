@@ -51,6 +51,8 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,
     responsable_actualizacion: entidad.usuario_actualizador?.username ?? null,
+    fecha_creacion: entidad.createdAt ?? null,
+    fecha_actualizacion: entidad.updatedAt ?? null,
     tipo_tramite_id: tramite?.tipo_tramite_id ?? null,
     nro_tramite: tramite?.nro_tramite ?? null,
     fecha_ingreso: tramite?.fecha_ingreso ?? null,

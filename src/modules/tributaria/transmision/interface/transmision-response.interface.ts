@@ -25,6 +25,8 @@ export interface TransmisionResponse {
   estado: string;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
+  fecha_creacion: Date | null;
+  fecha_actualizacion: Date | null;
   tipo_tramite_id?: string | null;
   nro_tramite?: string | null;
   fecha_ingreso?: string | null;

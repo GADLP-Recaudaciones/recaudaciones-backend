@@ -36,413 +36,15 @@ import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.
 import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
-import QRCode from 'qrcode';
+import { ProformaTributariaPdfBuilder } from './pdf/proforma-tributaria-pdf.builder';
+import { DatosProformaPdf } from './pdf/proforma-tributaria-pdf.types';
+import { Formulario01PdfService } from './pdf/formulario-01-pdf.service';
+import { Formulario02PdfService } from './pdf/formulario-02-pdf.service';
+import { generarQrBuffer } from './util/qr.util';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
-interface CoordenadaFormulario {
-  page: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-// Dimensiones provisionales del espacio de coordenadas.
-// Ajustables si las medidas definitivas de la hoja son diferentes.
-const PAGE_WIDTH = 1008;  // 355.6 mm
-const PAGE_HEIGHT = 612;  // 215.9 mm
-
-const TAMANIO_FUENTE = 8;
 const MAX_DIAS_ANTIGUEDAD_UFV = 7;
-
-const COORDENADAS_FORMULARIO: Record<string, CoordenadaFormulario> = {
-  // I. Datos generales
-  fecha_liquidacion_dia: {
-    page: 1,
-    x: 198,
-    y: 516,
-    width: 24,
-    height: 9,
-  },
-  fecha_liquidacion_mes: {
-    page: 1,
-    x: 272,
-    y: 516,
-    width: 32,
-    height: 9,
-  },
-  fecha_liquidacion_anio: {
-    page: 1,
-    x: 366,
-    y: 516,
-    width: 26,
-    height: 10,
-  },
-  check_transmision_entre_vivos: {
-    page: 1,
-    x: 559,
-    y: 514,
-    width: 16,
-    height: 9,
-  },
-  check_sucesion: {
-    page: 1,
-    x: 658,
-    y: 515,
-    width: 15,
-    height: 10,
-  },
-  numero_tramite: {
-    page: 1,
-    x: 809,
-    y: 513,
-    width: 64,
-    height: 11,
-  },
-
-  beneficiario_nombre: {
-    page: 1,
-    x: 289,
-    y: 495,
-    width: 482,
-    height: 16,
-  },
-  beneficiario_domicilio: {
-    page: 1,
-    x: 204,
-    y: 484,
-    width: 231,
-    height: 9,
-  },
-  beneficiario_ci_nit: {
-    page: 1,
-    x: 96,
-    y: 468,
-    width: 98,
-    height: 9,
-  },
-  beneficiario_telefono: {
-    page: 1,
-    x: 344,
-    y: 464,
-    width: 86,
-    height: 13,
-  },
-  check_persona_natural: {
-    page: 1,
-    x: 719,
-    y: 466,
-    width: 14,
-    height: 8,
-  },
-  check_persona_juridica: {
-    page: 1,
-    x: 883,
-    y: 462,
-    width: 15,
-    height: 13,
-  },
-
-  // III. Datos del inmueble
-  check_urbano: {
-    page: 1,
-    x: 83,
-    y: 297,
-    width: 17,
-    height: 10,
-  },
-  check_rural: {
-    page: 1,
-    x: 153,
-    y: 295,
-    width: 17,
-    height: 11,
-  },
-  inmueble_ciudad_localidad: {
-    page: 1,
-    x: 283,
-    y: 295,
-    width: 116,
-    height: 11,
-  },
-  check_terreno: {
-    page: 1,
-    x: 84,
-    y: 283,
-    width: 18,
-    height: 10,
-  },
-  check_casa: {
-    page: 1,
-    x: 148,
-    y: 282,
-    width: 23,
-    height: 11,
-  },
-  check_departamento: {
-    page: 1,
-    x: 266,
-    y: 278,
-    width: 17,
-    height: 11,
-  },
-  check_otros: {
-    page: 1,
-    x: 391,
-    y: 279,
-    width: 16,
-    height: 10,
-  },
-
-  inmueble_direccion: {
-    page: 1,
-    x: 104,
-    y: 253,
-    width: 282,
-    height: 22,
-  },
-  inmueble_folio_real: {
-    page: 1,
-    x: 210,
-    y: 237,
-    width: 192,
-    height: 10,
-  },
-  inmueble_fecha_dia: {
-    page: 1,
-    x: 241,
-    y: 218,
-    width: 29,
-    height: 13,
-  },
-  inmueble_fecha_mes: {
-    page: 1,
-    x: 305,
-    y: 218,
-    width: 40,
-    height: 11,
-  },
-  inmueble_fecha_anio: {
-    page: 1,
-    x: 374,
-    y: 222,
-    width: 33,
-    height: 10,
-  },
-  inmueble_superficie_total: {
-    page: 1,
-    x: 127,
-    y: 208,
-    width: 69,
-    height: 11,
-  },
-  inmueble_superficie_transferida: {
-    page: 1,
-    x: 328,
-    y: 206,
-    width: 62,
-    height: 13,
-  },
-
-  // IV. Rectificación
-  numero_rectificacion: {
-    page: 1,
-    x: 789,
-    y: 305,
-    width: 92,
-    height: 18,
-  },
-
-  // V. Liquidación tributaria
-  base_imponible_declarada: {
-    page: 1,
-    x: 658,
-    y: 272,
-    width: 68,
-    height: 14,
-  },
-  base_imponible_actualizada: {
-    page: 1,
-    x: 665,
-    y: 259,
-    width: 55,
-    height: 9,
-  },
-  impuesto_determinado: {
-    page: 1,
-    x: 668,
-    y: 238,
-    width: 54,
-    height: 15,
-  },
-  exencion: {
-    page: 1,
-    x: 674,
-    y: 226,
-    width: 56,
-    height: 15,
-  },
-  pago_a_cuenta: {
-    page: 1,
-    x: 670,
-    y: 208,
-    width: 47,
-    height: 16,
-  },
-  pagos_a_cuenta_realizados_declaracion_jurada: {
-    page: 1,
-    x: 679,
-    y: 195,
-    width: 51,
-    height: 13,
-  },
-  liquidacion_deuda_tributaria: {
-    page: 1,
-    x: 685,
-    y: 179,
-    width: 41,
-    height: 10,
-  },
-  tributo_omitido: {
-    page: 1,
-    x: 683,
-    y: 163,
-    width: 37,
-    height: 14,
-  },
-  otros_accesorios: {
-    page: 1,
-    x: 686,
-    y: 146,
-    width: 38,
-    height: 16,
-  },
-  intereses: {
-    page: 1,
-    x: 686,
-    y: 130,
-    width: 36,
-    height: 15,
-  },
-  multa: {
-    page: 1,
-    x: 687,
-    y: 116,
-    width: 32,
-    height: 11,
-  },
-  total_deuda_tributaria: {
-    page: 1,
-    x: 670,
-    y: 84,
-    width: 45,
-    height: 14,
-  },
-  total_pagar_bolivianos: {
-    page: 1,
-    x: 673,
-    y: 70,
-    width: 54,
-    height: 16,
-  },
-
-  // Observaciones y área informativa del QR
-  observaciones: {
-    page: 1,
-    x: 501,
-    y: 32,
-    width: 405,
-    height: 13,
-  },
-  qr: {
-    page: 1,
-    x: 803,
-    y: 233,
-    width: 64,
-    height: 54,
-  },
-
-  // Alícuotas
-  check_alicuota_1: {
-    page: 1,
-    x: 118,
-    y: 136,
-    width: 20,
-    height: 16,
-  },
-  check_alicuota_10: {
-    page: 1,
-    x: 260,
-    y: 134,
-    width: 17,
-    height: 18,
-  },
-  check_alicuota_20: {
-    page: 1,
-    x: 396,
-    y: 133,
-    width: 18,
-    height: 17,
-  },
-};
-
-// Filas de participantes: cada fila baja 13 puntos en Y.
-const COLUMNAS_ACTORES = [
-  {
-    nombre: 'Enajente_cedente',
-    x: 94,
-    y: 410,
-    width: 107,
-    height: 13,
-  },
-  {
-    nombre: 'DonicilioA',
-    x: 309,
-    y: 409,
-    width: 52,
-    height: 14,
-  },
-  {
-    nombre: 'ParticipacionA',
-    x: 425,
-    y: 406,
-    width: 33,
-    height: 16,
-  },
-  {
-    nombre: 'Adquirientes_cesionario',
-    x: 512,
-    y: 406,
-    width: 136,
-    height: 16,
-  },
-  {
-    nombre: 'DonicilioB',
-    x: 739,
-    y: 405,
-    width: 69,
-    height: 14,
-  },
-  {
-    nombre: 'ParticipacionB',
-    x: 863,
-    y: 406,
-    width: 41,
-    height: 15,
-  },
-];
-
-for (const columna of COLUMNAS_ACTORES) {
-  for (let i = 1; i <= 6; i++) {
-    COORDENADAS_FORMULARIO[`${columna.nombre}_${i}`] = {
-      page: 1,
-      x: columna.x,
-      y: columna.y - (i - 1) * 13,
-      width: columna.width,
-      height: columna.height,
-    };
-  }
-}
 
 function fechaLaPaz(): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
@@ -594,6 +196,22 @@ function fechaFormatoBoliviano(
 export class CalculoTributarioService {
   private readonly logger = new Logger(CalculoTributarioService.name);
 
+  /** Logo institucional embebido como data URI (cacheado en memoria). */
+  private logoDataUriCache: string | null = null;
+
+  /**
+   * Devuelve logo-simple.png como data URI para incrustarlo en el SVG
+   * de los formularios 01 y 02. Se cachea para no leer el archivo en cada
+   * impresión.
+   */
+  private getLogoDataUri(): string {
+    if (this.logoDataUriCache) return this.logoDataUriCache;
+    const ruta = join(process.cwd(), 'src', 'assets', 'logo-simple.png');
+    const base64 = readFileSync(ruta).toString('base64');
+    this.logoDataUriCache = `data:image/png;base64,${base64}`;
+    return this.logoDataUriCache;
+  }
+
   constructor(
     @InjectRepository(CalculoTributario)
     private readonly calculoRepository: Repository<CalculoTributario>,
@@ -611,18 +229,27 @@ export class CalculoTributarioService {
     private readonly pagoRepository: Repository<Pago>,
     @InjectRepository(SujetoTransmision)
     private readonly sujetoRepository: Repository<SujetoTransmision>,
+    // en el constructor de CalculoTributarioService:
+    @InjectRepository(Usuario)
+    private readonly usuarioRepository: Repository<Usuario>,
+
+    private readonly proformaPdfBuilder: ProformaTributariaPdfBuilder,
+
+    private readonly formulario01PdfService: Formulario01PdfService,
+
+    private readonly formulario02PdfService: Formulario02PdfService,
   ) {}
 
-  /**
-   * Calcula la base actualizada con UFV y el tributo según la alícuota
-   * vigente. Los recargos de mora quedan expresamente pendientes de regla.
-   */
+  /** Calcula la liquidación con la misma fórmula de la calculadora tributaria. */
   async previsualizar(
     dto: CalcularCalculoTributarioDto,
   ): Promise<CalculoTributarioPreviewResponse> {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: dto.transmision_id, estado: 'ACTIVO', deletedAt: IsNull() },
-      relations: { subtipo_tramite: true },
+      relations: {
+        subtipo_tramite: true,
+        tramite: { personas: { persona_juridica: true } },
+      },
     });
     if (!transmision)
       throw new NotFoundException('No se encontró la transmisión activa.');
@@ -632,147 +259,91 @@ export class CalculoTributarioService {
       );
     }
 
-    const alicuota = await this.alicuotaRepository.findOne({
-      where: { id: dto.alicuota_id, estado: 'ACTIVO', deletedAt: IsNull() },
-    });
-    if (
-      !alicuota ||
-      alicuota.tipo_tramite_id !== transmision.subtipo_tramite.tipo_tramite_id
-    ) {
+    const fechaHecho = transmision.fecha_hecho_generador;
+    const titular = transmision.tramite.personas?.find(
+      (persona) =>
+        persona.titular && persona.estado === 'ACTIVO' && !persona.deleted_at,
+    );
+    const tipoContribuyente = titular?.persona_juridica_id
+      ? 'JURIDICA'
+      : 'NATURAL';
+    if (dto.es_exencion && tipoContribuyente !== 'JURIDICA') {
       throw new BadRequestException(
-        'Seleccione una alícuota activa para este tipo de trámite.',
+        'La exención solo está disponible para trámites de personas jurídicas.',
       );
     }
-    const fechaHecho = transmision.fecha_hecho_generador;
-
     const baseDeclarada = Number(transmision.base_imponible_dec ?? 0);
     const baseDocumental = Number(transmision.base_imponible_doc ?? 0);
-    const baseReferencia = Math.max(baseDeclarada, baseDocumental);
-    if (!Number.isFinite(baseReferencia) || baseReferencia <= 0) {
+    if (
+      !Number.isFinite(Math.max(baseDeclarada, baseDocumental)) ||
+      Math.max(baseDeclarada, baseDocumental) <= 0
+    ) {
       throw new BadRequestException(
         'Registre una base declarada o documental mayor que cero.',
       );
     }
-
-    const fechaMesAnterior = new Date(`${fechaHecho}T00:00:00.000Z`);
-    const ufvObjetivoMes = new Date(
-      Date.UTC(
-        fechaMesAnterior.getUTCFullYear(),
-        fechaMesAnterior.getUTCMonth(),
-        0,
-      ),
-    )
-      .toISOString()
-      .slice(0, 10);
-    const ufvObjetivoAnio = `${Number(fechaHecho.slice(0, 4)) - 1}-12-31`;
     const fechaLiquidacion = transmision.fecha_liquidacion ?? fechaLaPaz();
-    const [ufvMes, ufvAnio, ufvLiquidacion] = await Promise.all([
-      this.ufvRepository.findOne({
-        where: {
-          fecha: LessThanOrEqual(ufvObjetivoMes),
-          estado: 'ACTIVO',
-          deletedAt: IsNull(),
-        },
-        order: { fecha: 'DESC' },
-      }),
-      this.ufvRepository.findOne({
-        where: {
-          fecha: LessThanOrEqual(ufvObjetivoAnio),
-          estado: 'ACTIVO',
-          deletedAt: IsNull(),
-        },
-        order: { fecha: 'DESC' },
-      }),
-      this.ufvRepository.findOne({
-        where: {
-          fecha: LessThanOrEqual(fechaLiquidacion),
-          estado: 'ACTIVO',
-          deletedAt: IsNull(),
-        },
-        order: { fecha: 'DESC' },
-      }),
-    ]);
-    const fechasUfvFaltantes: string[] = [];
-    if (!ufvMes)
-      fechasUfvFaltantes.push(
-        `cierre del mes anterior (${ufvObjetivoMes} o una fecha previa)`,
-      );
-    if (!ufvAnio || Number(ufvAnio.valor) <= 0) {
-      fechasUfvFaltantes.push(
-        `cierre del año anterior (${ufvObjetivoAnio} o una fecha previa)`,
-      );
-    }
-    if (fechasUfvFaltantes.length) {
-      throw new BadRequestException(
-        `La UFV del ${fechaLiquidacion} está registrada, pero faltan valores históricos activos para calcular la base: ${fechasUfvFaltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`,
-      );
-    }
-    if (!ufvMes || !ufvAnio) {
-      throw new BadRequestException(
-        'No se pudieron recuperar los valores UFV históricos requeridos.',
-      );
-    }
-
-    const baseActualizada =
-      (baseReferencia * Number(ufvMes.valor)) / Number(ufvAnio.valor);
-    const porcentaje = Number(alicuota.porcentaje);
-    if (!Number.isFinite(porcentaje) || porcentaje <= 0) {
-      throw new BadRequestException(
-        'La alícuota debe tener un porcentaje mayor que cero.',
-      );
-    }
-    const tributo = (baseActualizada * porcentaje) / 100;
     const fechaLimite = await this.calcularFechaLimite(
       fechaHecho,
       dto.tipo_transmision,
     );
-    const hoy = fechaLaPaz();
-    const vencido = hoy > fechaLimite;
-    const diasMora = vencido ? diferenciaDias(fechaLimite, hoy) : 0;
+    const simulacion = await this.simular({
+      tipo_tramite_id: transmision.subtipo_tramite.tipo_tramite_id,
+      alicuota_id: dto.alicuota_id,
+      fecha_hecho_generador: fechaHecho,
+      fecha_liquidacion: fechaLiquidacion,
+      // Convierte el plazo legal (incluye feriados para actos entre vivos)
+      // en días calendario para reutilizar exactamente el cálculo de la calculadora.
+      plazo_dias: diferenciaDias(fechaHecho, fechaLimite),
+      base_imponible_declarada: baseDeclarada,
+      base_imponible_documental: baseDocumental,
+      tipo_transmision: dto.tipo_transmision,
+      tipo_contribuyente: tipoContribuyente,
+    });
+    const parametros = {
+      ...simulacion.parametros_aplicados,
+      base_declarada: monto2(baseDeclarada),
+      base_documental: monto2(baseDocumental),
+      contribuyente: tipoContribuyente,
+      es_exencion: dto.es_exencion === true,
+    };
+    const tasaInteresAplicada =
+      Number(simulacion.intereses_10) > 0
+        ? 10
+        : Number(simulacion.intereses_6) > 0
+          ? 6
+          : Number(simulacion.intereses_4) > 0
+            ? 4
+            : 0;
 
     // La vista previa no modifica la base de datos ni versiona el cálculo.
+    // La persistencia posterior reutiliza estos importes para que el pago y
+    // la calculadora apliquen la misma base, UFV, intereses y multa.
     return {
       transmision_id: dto.transmision_id,
-      alicuota_id: alicuota.id,
+      alicuota_id: dto.alicuota_id,
       subtipo_tramite_id: transmision.subtipo_tramite_id,
-      version_formula: 'UFV_ALICUOTA_SIN_RECARGOS_V1',
-      parametros_aplicados: {
-        tipo_transmision: dto.tipo_transmision,
-        ufv_fecha_base: ufvMes.fecha,
-        ufv_base_anual_fecha: ufvAnio.fecha,
-        ufv_valor_mes_anterior: String(ufvMes.valor),
-        ufv_valor_anio_anterior: String(ufvAnio.valor),
-        ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
-        ufv_valor_liquidacion: ufvLiquidacion
-          ? String(ufvLiquidacion.valor)
-          : null,
-        base_declarada: transmision.base_imponible_dec,
-        base_documental: transmision.base_imponible_doc,
-        base_referencia: monto2(baseReferencia),
-        base_actualizada: monto2(baseActualizada),
-        porcentaje_ingresado: alicuota.porcentaje,
-        alicuota_parentesco: alicuota.parentesco,
-        recargos_pendientes: vencido,
-        advertencia: vencido
-          ? 'El plazo venció; intereses y multa no están incluidos.'
-          : 'Cálculo del tributo base; no se aplican recargos de mora.',
-      },
-      base_imponible: monto2(baseActualizada),
-      alicuota_aplicada: Number(porcentaje).toFixed(4),
-      tributo_omitido: monto2(tributo),
-      interes_aplicado: '0.0000',
-      intereses: '0.00',
-      multa: '0.00',
-      exencion: '0.00',
-      pago_a_cuenta: '0.00',
-      deuda_tributaria: monto2(tributo),
-      total_pagar: monto2(tributo),
-      dias_mora: diasMora,
-      fecha_limite_pago: fechaLimite,
-      vigente: !vencido,
+      version_formula: simulacion.version_formula,
+      parametros_aplicados: parametros,
+      base_imponible: simulacion.base_imponible,
+      alicuota_aplicada: simulacion.alicuota_aplicada,
+      tributo_omitido: simulacion.tributo_omitido,
+      interes_aplicado: tasaInteresAplicada.toFixed(4),
+      intereses: simulacion.intereses,
+      multa: simulacion.multa,
+      exencion: dto.es_exencion ? '100.00' : simulacion.exencion,
+      pago_a_cuenta: simulacion.pago_a_cuenta,
+      deuda_tributaria: simulacion.deuda_tributaria,
+      total_pagar: dto.es_exencion ? '0.00' : simulacion.total_pagar,
+      estado_transmision: dto.es_exencion ? 'EXENCION' : 'NORMAL',
+      dias_mora: simulacion.dias_mora,
+      fecha_limite_pago: simulacion.fecha_limite_pago,
+      // vigente señala la versión activa del cálculo; la fecha vencida ya
+      // queda incorporada en intereses y multa, por tanto permite pagar.
+      vigente: true,
       estado: 'ACTIVO',
-      puede_pagar: !vencido,
-      recargos_pendientes: vencido,
+      puede_pagar: true,
+      recargos_pendientes: false,
     };
   }
 
@@ -787,8 +358,8 @@ export class CalculoTributarioService {
       ...datosPersistibles
     } = vistaPrevia;
 
-    // Aun vencido se conserva el cálculo del tributo base para revisión, pero
-    // no queda vigente ni habilita pagos hasta definir y aplicar los recargos.
+    // Persiste el mismo cálculo completo usado en la vista previa y en la
+    // calculadora, incluidos actualización UFV, intereses y multa por mora.
     await this.desactivarCalculosVigentes(dto.transmision_id);
     const entidad = this.calculoRepository.create({
       ...datosPersistibles,
@@ -797,6 +368,11 @@ export class CalculoTributarioService {
       usuario_creador: { id: idUsuario } as Usuario,
     });
     const guardada = await this.calculoRepository.save(entidad);
+    await this.transmisionRepository.update(dto.transmision_id, {
+      estado_transmision: dto.es_exencion ? 'EXENCION' : 'NORMAL',
+      _user_update: idUsuario,
+      updatedAt: new Date(),
+    });
     return mapearRespuesta(guardada);
   }
 
@@ -832,14 +408,16 @@ export class CalculoTributarioService {
     const fechaLimite = sumarDias(fechaHecho, dto.plazo_dias);
     const vencido = dto.fecha_liquidacion > fechaLimite;
     const [ufvVencimiento, ufvLiquidacion] = await Promise.all([
-      this.ufvRepository.findOne({
-        where: {
-          fecha: LessThanOrEqual(fechaLimite),
-          estado: 'ACTIVO',
-          deletedAt: IsNull(),
-        },
-        order: { fecha: 'DESC' },
-      }),
+      vencido
+        ? this.ufvRepository.findOne({
+            where: {
+              fecha: LessThanOrEqual(fechaLimite),
+              estado: 'ACTIVO',
+              deletedAt: IsNull(),
+            },
+            order: { fecha: 'DESC' },
+          })
+        : Promise.resolve(null),
       this.ufvRepository.findOne({
         where: {
           fecha: LessThanOrEqual(dto.fecha_liquidacion),
@@ -850,11 +428,11 @@ export class CalculoTributarioService {
       }),
     ]);
     const faltantes: string[] = [];
-    if (!ufvVencimiento || Number(ufvVencimiento.valor) <= 0)
+    if (vencido && (!ufvVencimiento || Number(ufvVencimiento.valor) <= 0))
       faltantes.push(
         `fecha de vencimiento (${fechaLimite} o una fecha previa)`,
       );
-    if (!ufvLiquidacion || Number(ufvLiquidacion.valor) <= 0)
+    if (vencido && (!ufvLiquidacion || Number(ufvLiquidacion.valor) <= 0))
       faltantes.push(
         `fecha estimada de liquidación (${dto.fecha_liquidacion} o una fecha previa)`,
       );
@@ -862,25 +440,30 @@ export class CalculoTributarioService {
       throw new BadRequestException(
         `Faltan valores UFV históricos para calcular: ${faltantes.join(' y ')}. Registre o sincronice esos valores en el catálogo UFV.`,
       );
-    if (!ufvVencimiento || !ufvLiquidacion)
+    if (vencido && (!ufvVencimiento || !ufvLiquidacion))
       throw new BadRequestException(
         'No se pudieron recuperar los valores UFV requeridos.',
       );
 
-    const ufvPagoAtrasada =
-      diferenciaDias(ufvLiquidacion.fecha, dto.fecha_liquidacion) >
-      MAX_DIAS_ANTIGUEDAD_UFV;
-    const ufvVencimientoAtrasada =
+    const ufvPagoAtrasada = Boolean(
       vencido &&
+      ufvLiquidacion &&
+      diferenciaDias(ufvLiquidacion.fecha, dto.fecha_liquidacion) >
+        MAX_DIAS_ANTIGUEDAD_UFV,
+    );
+    const ufvVencimientoAtrasada = Boolean(
+      vencido &&
+      ufvVencimiento &&
       diferenciaDias(ufvVencimiento.fecha, fechaLimite) >
-        MAX_DIAS_ANTIGUEDAD_UFV;
+        MAX_DIAS_ANTIGUEDAD_UFV,
+    );
     if (ufvPagoAtrasada || ufvVencimientoAtrasada) {
       const detalles = [
         ufvPagoAtrasada
-          ? `pago ${dto.fecha_liquidacion}: último valor ${ufvLiquidacion.valor} del ${ufvLiquidacion.fecha}`
+          ? `pago ${dto.fecha_liquidacion}: último valor ${ufvLiquidacion?.valor} del ${ufvLiquidacion?.fecha}`
           : null,
         ufvVencimientoAtrasada
-          ? `vencimiento ${fechaLimite}: último valor ${ufvVencimiento.valor} del ${ufvVencimiento.fecha}`
+          ? `vencimiento ${fechaLimite}: último valor ${ufvVencimiento?.valor} del ${ufvVencimiento?.fecha}`
           : null,
       ].filter((detalle): detalle is string => Boolean(detalle));
       throw new BadRequestException(
@@ -893,18 +476,19 @@ export class CalculoTributarioService {
       throw new BadRequestException(
         'La alícuota debe tener un porcentaje mayor que cero.',
       );
-    const ufvVencimientoValor = Number(ufvVencimiento.valor);
-    const ufvLiquidacionValor = Number(ufvLiquidacion.valor);
-    // En la hoja Excel, la base imponible actualizada es el dato de entrada.
-    // La variación UFV se aplica al tributo omitido mediante mantenimiento de valor.
+    const ufvVencimientoValor = Number(ufvVencimiento?.valor ?? 1);
+    const ufvLiquidacionValor = Number(ufvLiquidacion?.valor ?? 0);
+    // La base imponible de referencia es un dato de entrada. La guía define
+    // la actualización del tributo omitido directamente por el factor UFV.
     const baseActualizada = baseReferencia;
-    // En la planilla tributaria, el tributo omitido toma el valor numérico
-    // configurado en la alícuota (1, 10 o 20), sin multiplicarlo por la base.
-    const tributoOmitido = porcentaje;
-    const mantenimientoValor = enteroExcel(
-      tributoOmitido * (ufvLiquidacionValor / ufvVencimientoValor - 1),
-    );
-    const tributoActualizado = tributoOmitido + mantenimientoValor;
+    // El tributo omitido se determina aplicando la alícuota porcentual a la base.
+    const tributoOmitido = (baseReferencia * porcentaje) / 100;
+    // Antes del vencimiento no hay mantenimiento ni actualización por UFV.
+    const factorActualizacionUfv = vencido
+      ? ufvLiquidacionValor / ufvVencimientoValor
+      : 1;
+    const tributoActualizado = tributoOmitido * factorActualizacionUfv;
+    const mantenimientoValor = tributoActualizado - tributoOmitido;
     const corteCuatroAnios = sumarAnios(fechaLimite, 4);
     const corteSieteAnios = sumarAnios(fechaLimite, 7);
     const diasTramo4 = vencido
@@ -945,7 +529,7 @@ export class CalculoTributarioService {
     return {
       tipo_tramite_id: dto.tipo_tramite_id,
       alicuota_id: alicuota.id,
-      version_formula: 'UFV_LEY_812_INTERESES_ESCALONADOS_V3',
+      version_formula: 'UFV_LEY_812_INTERESES_ESCALONADOS_V5',
       parametros_aplicados: {
         simulacion: true,
         fecha_hecho_generador: fechaHecho,
@@ -957,10 +541,11 @@ export class CalculoTributarioService {
         fecha_corte_4: corteCuatroAnios,
         fecha_corte_7: corteSieteAnios,
         fecha_corte_10: dto.fecha_liquidacion,
-        ufv_fecha_vencimiento: ufvVencimiento.fecha,
-        ufv_valor_vencimiento: String(ufvVencimiento.valor),
-        ufv_fecha_liquidacion: ufvLiquidacion.fecha,
-        ufv_valor_liquidacion: String(ufvLiquidacion.valor),
+        ufv_fecha_vencimiento: ufvVencimiento?.fecha ?? null,
+        ufv_valor_vencimiento: String(ufvVencimiento?.valor ?? 0),
+        ufv_fecha_liquidacion: ufvLiquidacion?.fecha ?? null,
+        ufv_valor_liquidacion: String(ufvLiquidacion?.valor ?? 0),
+        factor_actualizacion_ufv: factorActualizacionUfv,
         base_declarada: monto2(baseDeclarada),
         base_documental: monto2(baseDocumental),
         base_referencia: monto2(baseReferencia),
@@ -1152,20 +737,6 @@ export class CalculoTributarioService {
       );
     }
 
-    const pago = await this.pagoRepository.findOne({
-      where: {
-        tramite_id: transmision.tramite_id,
-        estado: 'ACTIVO',
-        deleted_at: IsNull(),
-      },
-      relations: { cuenta_bancaria: true },
-      order: { created_at: 'DESC' },
-    });
-    if (!pago || pago.estado_pago !== 'PAGADO')
-      throw new BadRequestException(
-        'El formulario estará disponible cuando el pago figure como PAGADO.',
-      );
-
     const calculo = await this.calculoRepository.findOne({
       where: {
         transmision_id: transmisionId,
@@ -1177,7 +748,34 @@ export class CalculoTributarioService {
     });
     if (!calculo)
       throw new BadRequestException(
-        'No se encontró la liquidación tributaria asociada al trámite pagado.',
+        'No se encontró la liquidación tributaria asociada al trámite.',
+      );
+
+    const titularExento = transmision.tramite.personas?.some(
+      (persona) =>
+        persona.titular &&
+        persona.estado === 'ACTIVO' &&
+        !persona.deleted_at &&
+        Boolean(persona.persona_juridica_id),
+    );
+    const exencionValida =
+      titularExento &&
+      calculo.parametros_aplicados?.es_exencion === true &&
+      calculo.parametros_aplicados?.contribuyente === 'JURIDICA' &&
+      Number(calculo.exencion) === 100 &&
+      Number(calculo.total_pagar) === 0;
+    const pago = await this.pagoRepository.findOne({
+      where: {
+        tramite_id: transmision.tramite_id,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: { cuenta_bancaria: true },
+      order: { created_at: 'DESC' },
+    });
+    if ((!pago || pago.estado_pago !== 'PAGADO') && !exencionValida)
+      throw new BadRequestException(
+        'El formulario estará disponible cuando el pago figure como PAGADO o la exención jurídica esté registrada.',
       );
 
     const inmueble = transmision.inmueble;
@@ -1305,7 +903,7 @@ export class CalculoTributarioService {
     const alicuota = Number(
       calculo.alicuota_aplicada ?? calculo.alicuota?.porcentaje ?? 0,
     );
-    const calculoHtml = `<section><h3>V · Liquidación del impuesto a pagar</h3><table class="tax"><tbody><tr><td>Base imponible declarada</td><td>${dinero(transmision.base_imponible_dec)}</td></tr><tr><td>Base imponible documental</td><td>${dinero(transmision.base_imponible_doc)}</td></tr><tr><td>Base imponible actualizada</td><td>${dinero(parametro('base_actualizada', calculo.base_imponible))}</td></tr><tr><td>Impuesto determinado / tributo omitido</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Alícuota aplicada (${escapar(calculo.alicuota?.parentesco ?? '')} · ${escapar(alicuota)}%)</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Intereses</td><td>${dinero(calculo.intereses)}</td></tr><tr><td>Multa / sanción</td><td>${dinero(calculo.multa)}</td></tr><tr><td>Otros accesorios</td><td>${dinero(calculo.exencion)}</td></tr><tr><td>Pagos a cuenta</td><td>${dinero(calculo.pago_a_cuenta)}</td></tr><tr><td>Deuda tributaria</td><td>${escapar(calculo.deuda_tributaria)}</td></tr><tr class="sum"><td>TOTAL A PAGAR (Bs.)</td><td>${dinero(calculo.total_pagar)}</td></tr></tbody></table><div class="grid two compact"><div class="field"><label>Fecha de liquidación</label><b>${escapar(fecha(transmision.fecha_liquidacion ?? calculo.fecha_calculo))}</b></div><div class="field"><label>Fecha límite de pago</label><b>${escapar(fecha(calculo.fecha_limite_pago))}</b></div><div class="field"><label>Pago registrado</label><b>${dinero(pago.monto)} · PAGADO</b></div><div class="field"><label>Comprobante</label><b>${escapar(pago.nro_comprobante)}</b></div></div></section>`;
+    const calculoHtml = `<section><h3>V · Liquidación del impuesto a pagar</h3><table class="tax"><tbody><tr><td>Base imponible declarada</td><td>${dinero(transmision.base_imponible_dec)}</td></tr><tr><td>Base imponible documental</td><td>${dinero(transmision.base_imponible_doc)}</td></tr><tr><td>Base imponible actualizada</td><td>${dinero(parametro('base_actualizada', calculo.base_imponible))}</td></tr><tr><td>Impuesto determinado / tributo omitido</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Alícuota aplicada (${escapar(calculo.alicuota?.parentesco ?? '')} · ${escapar(alicuota)}%)</td><td>${dinero(calculo.tributo_omitido)}</td></tr><tr><td>Intereses</td><td>${dinero(calculo.intereses)}</td></tr><tr><td>Multa / sanción</td><td>${dinero(calculo.multa)}</td></tr><tr><td>Otros accesorios</td><td>${dinero(calculo.exencion)}</td></tr><tr><td>Pagos a cuenta</td><td>${dinero(calculo.pago_a_cuenta)}</td></tr><tr><td>Deuda tributaria</td><td>${escapar(calculo.deuda_tributaria)}</td></tr><tr class="sum"><td>TOTAL A PAGAR (Bs.)</td><td>${dinero(calculo.total_pagar)}</td></tr></tbody></table><div class="grid two compact"><div class="field"><label>Fecha de liquidación</label><b>${escapar(fecha(transmision.fecha_liquidacion ?? calculo.fecha_calculo))}</b></div><div class="field"><label>Fecha límite de pago</label><b>${escapar(fecha(calculo.fecha_limite_pago))}</b></div><div class="field"><label>${exencionValida ? 'Estado' : 'Pago registrado'}</label><b>${exencionValida ? 'EXENCIÓN · SIN PAGO' : `${dinero(pago?.monto)} · PAGADO`}</b></div><div class="field"><label>Comprobante</label><b>${escapar(exencionValida ? 'No aplica' : pago?.nro_comprobante)}</b></div></div></section>`;
     const tipoContribuyente =
       (beneficiarioNatural ?? (!beneficiarios.length && personaNatural))
         ? 'PERSONA NATURAL / EMPRESA UNIPERSONAL'
@@ -1321,8 +919,11 @@ export class CalculoTributarioService {
       personaNatural?.telefono ??
       personaJuridica?.telefono;
     const nombreArchivoTitulo = escapar(titulo.toLocaleUpperCase('es-BO'));
-    const cuentaBancaria =
-      `${pago.cuenta_bancaria?.nro_cuenta ?? ''} · ${pago.cuenta_bancaria?.nombre_cuenta ?? ''}`.trim();
+    const cuentaBancaria = exencionValida
+      ? 'No aplica · Exención tributaria'
+      : pago
+      ? `${pago.cuenta_bancaria?.nro_cuenta ?? ''} · ${pago.cuenta_bancaria?.nombre_cuenta ?? ''}`.trim()
+      : '';
     if (inmueble) {
       const actoresPorRol = (rol: 'cedente' | 'adquirente') =>
         sujetos
@@ -1345,8 +946,9 @@ export class CalculoTributarioService {
             participacion:
               sujeto.participacion == null ? '' : `${sujeto.participacion}%`,
           }));
-      return this.generarFormularioVectorial({
+      return await this.generarFormularioVectorial({
         nroTramite: transmision.tramite.nro_tramite,
+        transmisionId: transmision.id,
         fechaLiquidacion: fecha(
           transmision.fecha_liquidacion ?? calculo.fecha_calculo,
         ),
@@ -1428,8 +1030,9 @@ export class CalculoTributarioService {
           participacion:
             sujeto.participacion == null ? '' : `${sujeto.participacion}%`,
         }));
-    return this.generarFormularioVectorial({
+    return await this.generarFormularioVectorial({
       nroTramite: transmision.tramite.nro_tramite,
+      transmisionId: transmision.id,
       fechaLiquidacion: fecha(
         transmision.fecha_liquidacion ?? calculo.fecha_calculo,
       ),
@@ -1467,8 +1070,7 @@ export class CalculoTributarioService {
         materialConstruccion: mueble?.material_construccion ?? '',
         potenciaMotor:
           mueble?.potencia_motor == null ? '' : String(mueble.potencia_motor),
-        cilindrada:
-          mueble?.cilindrada == null ? '' : String(mueble.cilindrada),
+        cilindrada: mueble?.cilindrada == null ? '' : String(mueble.cilindrada),
         procedencia: mueble?.procedencia ?? '',
         fechaTransmision: fecha(transmision.fecha_hecho_generador),
       },
@@ -1490,8 +1092,9 @@ export class CalculoTributarioService {
     });
   }
 
-  private generarFormularioVectorial(datos: {
+  private async generarFormularioVectorial(datos: {
     nroTramite: string;
+    transmisionId: string;
     fechaLiquidacion: string;
     tipoTransmision: string;
     nombreBeneficiario: string;
@@ -1542,7 +1145,7 @@ export class CalculoTributarioService {
     deudaUfv: number;
     totalPagar: number;
     observaciones: string;
-  }): string {
+  }): Promise<string> {
     const esc = (valor: unknown) =>
       String(valor ?? '')
         .replace(/&/g, '&amp;')
@@ -1614,80 +1217,83 @@ export class CalculoTributarioService {
     const esMotonave = /MOTONAVE|EMBARCACION|BARCO/i.test(tipoBienMueble);
     const esAeronave = /AERONAVE|AVION|AEROPLANO/i.test(tipoBienMueble);
     const esVehiculo = /VEHICULO|AUTOMOVIL|CAMION|MOTO/i.test(tipoBienMueble);
- 
+
     const totalFilasActuantes = datos.esInmueble ? 6 : 5;
-    const filasActuantes = Array.from({ length: totalFilasActuantes }, (_, indice) => {
-      const esUltimaFila = indice === totalFilasActuantes - 1;
-      const cedentes = esUltimaFila
-        ? datos.cedentes.slice(indice)
-        : datos.cedentes.slice(indice, indice + 1);
-      const adquirentes = esUltimaFila
-        ? datos.adquirentes.slice(indice)
-        : datos.adquirentes.slice(indice, indice + 1);
-      const y = 251 + indice * 21;
-      return [
-        texto(
-          43,
-          y + 15,
-          314,
-          cedentes
-            .map((item) => item.nombre)
-            .filter(Boolean)
-            .join(' / '),
-          12,
-        ),
-        texto(
-          373,
-          y + 15,
-          174,
-          cedentes
-            .map((item) => item.domicilio)
-            .filter(Boolean)
-            .join(' / '),
-          11,
-        ),
-        texto(
-          563,
-          y + 15,
-          59,
-          cedentes
-            .map((item) => item.participacion)
-            .filter(Boolean)
-            .join(' / '),
-          10,
-        ),
-        texto(
-          638,
-          y + 15,
-          314,
-          adquirentes
-            .map((item) => item.nombre)
-            .filter(Boolean)
-            .join(' / '),
-          12,
-        ),
-        texto(
-          968,
-          y + 15,
-          174,
-          adquirentes
-            .map((item) => item.domicilio)
-            .filter(Boolean)
-            .join(' / '),
-          11,
-        ),
-        texto(
-          1158,
-          y + 15,
-          74,
-          adquirentes
-            .map((item) => item.participacion)
-            .filter(Boolean)
-            .join(' / '),
-          10,
-        ),
-      ].join('');
-    }).join('');
+    const filasActuantes = Array.from(
+      { length: totalFilasActuantes },
+      (_, indice) => {
+        const esUltimaFila = indice === totalFilasActuantes - 1;
+        const cedentes = esUltimaFila
+          ? datos.cedentes.slice(indice)
+          : datos.cedentes.slice(indice, indice + 1);
+        const adquirentes = esUltimaFila
+          ? datos.adquirentes.slice(indice)
+          : datos.adquirentes.slice(indice, indice + 1);
+        const y = 251 + indice * 21;
+        return [
+          texto(
+            43,
+            y + 15,
+            314,
+            cedentes
+              .map((item) => item.nombre)
+              .filter(Boolean)
+              .join(' / '),
+            12,
+          ),
+          texto(
+            373,
+            y + 15,
+            174,
+            cedentes
+              .map((item) => item.domicilio)
+              .filter(Boolean)
+              .join(' / '),
+            11,
+          ),
+          texto(
+            563,
+            y + 15,
+            59,
+            cedentes
+              .map((item) => item.participacion)
+              .filter(Boolean)
+              .join(' / '),
+            10,
+          ),
+          texto(
+            638,
+            y + 15,
+            314,
+            adquirentes
+              .map((item) => item.nombre)
+              .filter(Boolean)
+              .join(' / '),
+            12,
+          ),
+          texto(
+            968,
+            y + 15,
+            174,
+            adquirentes
+              .map((item) => item.domicilio)
+              .filter(Boolean)
+              .join(' / '),
+            11,
+          ),
+          texto(
+            1158,
+            y + 15,
+            74,
+            adquirentes
+              .map((item) => item.participacion)
+              .filter(Boolean)
+              .join(' / '),
+            10,
+          ),
+        ].join('');
+      },
+    ).join('');
     const lineasTabla = [
       {
         y: 439,
@@ -1738,14 +1344,23 @@ export class CalculoTributarioService {
         return `${texto(579, y, 230, fila.label, tamano, fila.negrita ? 700 : 400)}${texto(993, y, 176, fila.valor, 13, fila.negrita ? 700 : 400, 'end')}`;
       })
       .join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1277 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%">
+    // QR de verificación (mismo contenido que usan los servicios de PDF).
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
+    const urlVerificacion = `${frontendUrl}/verificacion/${datos.transmisionId}`;
+    let qrDataUri = '';
+    try {
+      const qrBuffer = await generarQrBuffer(urlVerificacion);
+      qrDataUri = `data:image/png;base64,${qrBuffer.toString('base64')}`;
+    } catch {
+      qrDataUri = '';
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1277 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"><g transform="translate(20, 0)">
       <rect width="1277" height="789" fill="#fff"/>
       ${caja(35, 24, 1205, 744)}
       ${caja(45, 28, 136, 66)}${texto(53, 48, 120, 'FORMULARIO Nº', 15, 700)}${texto(113, 91, 90, datos.esInmueble ? '01' : '02', 47, 500, 'middle')}
       ${texto(185, 43, 120, 'El presente formulario', 13)}${texto(185, 59, 120, 'se considera', 13)}${texto(185, 75, 120, 'Declaración Jurada', 13)}
       ${texto(672, 43, 700, 'IMPUESTO DEPARTAMENTAL A LAS SUCESIONES', 21, 700, 'middle')}${texto(672, 64, 840, 'HEREDITARIAS Y TRANSMISIONES GRATUITAS DE BIENES (IDTGB)', 21, 700, 'middle')}${texto(672, 87, 700, datos.esInmueble ? 'CESIÓN DE BIENES INMUEBLES' : 'CESIÓN DE BIENES MUEBLES, CUOTAS DE CAPITAL Y DERECHOS', 22, 700, 'middle')}
-      <circle cx="1181" cy="53" r="24" fill="none" stroke="#caa24c" stroke-width="2"/><path d="M1181 31 L1195 48 L1190 69 L1181 77 L1172 69 L1167 48 Z" fill="none" stroke="#caa24c" stroke-width="1.4"/><text x="1181" y="58" text-anchor="middle" font-family="Arial" font-size="10" fill="#a78131">GADLP</text>
-      ${texto(1179, 91, 140, 'Gobierno Autónomo Departamental de La Paz', 7, 400, 'middle')}
+      <image href="${this.getLogoDataUri()}" x="1128" y="16" width="104" height="104" preserveAspectRatio="xMidYMid meet"/>
       ${linea(35, 108, 1240, 108)}${linea(35, 132, 1240, 132)}${linea(35, 154, 1240, 154)}${linea(35, 176, 1240, 176)}
       <circle cx="23" cy="120" r="11" fill="#caa24c"/><text x="23" y="124" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">I</text>
       ${linea(210, 108, 210, 132)}${linea(294, 108, 294, 132)}${linea(405, 108, 405, 132)}${linea(520, 108, 520, 132)}${linea(748, 108, 748, 132)}${linea(884, 108, 884, 132)}
@@ -1762,9 +1377,11 @@ export class CalculoTributarioService {
       ${texto(200, 244, 320, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(460, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(592, 244, 70, 'Participación %', 11, 400, 'middle')}${texto(795, 244, 320, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1055, 244, 180, 'DOMICILIO', 12, 400, 'middle')}${texto(1195, 244, 80, 'Participación %', 11, 400, 'middle')}
       ${filasActuantes}
       ${banda(35, datos.esInmueble ? 375 : 354, 530, tituloSeccionIII, 'III')}${banda(573, datos.esInmueble ? 375 : 354, 667, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 'IV')}
-      ${datos.esInmueble ? `
+      ${
+        datos.esInmueble
+          ? `
       ${linea(35, 400, 565, 400)}${linea(35, 422, 565, 422)}${linea(35, 444, 565, 444)}${linea(35, 475, 565, 475)}${linea(35, 497, 565, 497)}${linea(35, 519, 565, 519)}${linea(35, 541, 565, 541)}
-      ${/* Cierres verticales de los campos de la sección III (inmueble) */''}
+      ${/* Cierres verticales de los campos de la sección III (inmueble) */ ''}
       ${linea(35, 400, 35, 541)}${linea(232, 400, 232, 422)}${linea(565, 400, 565, 541)}
       ${linea(148, 422, 148, 444)}${linea(261, 422, 261, 444)}${linea(432, 422, 432, 444)}
       ${linea(278, 497, 278, 541)}${linea(361, 497, 361, 519)}${linea(465, 497, 465, 519)}
@@ -1772,11 +1389,14 @@ export class CalculoTributarioService {
       ${texto(49, 439, 72, 'Terreno', 12)}${marca(105, 424, /TERRENO/i.test(datos.inmueble.tipo))}${texto(157, 439, 43, 'Casa', 12)}${marca(204, 424, /CASA|VIVIENDA/i.test(datos.inmueble.tipo))}${texto(261, 439, 97, 'Departamento:', 12)}${marca(365, 424, /DEPARTAMENTO/i.test(datos.inmueble.tipo))}${texto(432, 439, 50, 'Otros', 12)}${marca(496, 424, /OTRO/i.test(datos.inmueble.tipo))}
       ${texto(50, 461, 75, 'Dirección:', 12)}${texto(50, 491, 220, 'Folio Real/Tja.Prop./Testimonio:', 12)}${texto(50, 513, 220, 'Fecha de Transmisión o Enajenación', 12)}${texto(278, 513, 42, 'Día:', 12)}${texto(361, 513, 52, 'Mes:', 12)}${texto(465, 513, 52, 'Año:', 12)}${texto(50, 535, 120, 'Superficie Total:', 12)}${texto(278, 535, 160, 'Superficie Transferida:', 12)}
       ${texto(390, 417, 164, datos.inmueble.localidad, 13)}${texto(117, 461, 430, datos.inmueble.direccion, 13)}${texto(280, 491, 268, datos.inmueble.folioReal, 13)}${texto(329, 513, 30, diaHecho, 13)}${texto(415, 513, 42, mesHecho, 13)}${texto(515, 513, 45, anioHecho, 13)}${texto(180, 535, 88, datos.inmueble.superficieTotal, 12)}${texto(445, 535, 110, datos.inmueble.superficieTransferida, 12)}
-      ` : `
-        ${/* Formulario 02 (mueble): la tabla II tiene 5 filas, así que las
+      `
+          : `
+        ${
+          /* Formulario 02 (mueble): la tabla II tiene 5 filas, así que las
            bandas III/IV suben a y=354 y este bloque arranca en y=382,
            dejando espacio abajo para CUOTAS CAPITAL sin solaparse.
-           La casilla de CUOTAS CAPITAL queda VACÍA. */''}
+           La casilla de CUOTAS CAPITAL queda VACÍA. */ ''
+        }
       ${linea(35, 382, 565, 382)}
       ${texto(49, 396, 120, 'MOTONAVE: Tipo de Casco:', 11)}${texto(190, 396, 130, datos.mueble.materialConstruccion, 12)}${linea(330, 382, 330, 404)}${texto(340, 396, 60, 'Eslora:', 11)}${texto(410, 396, 120, datos.mueble.eslora, 12)}
       ${linea(35, 404, 565, 404)}
@@ -1794,38 +1414,44 @@ export class CalculoTributarioService {
       ${linea(35, 536, 565, 536)}
       ${texto(49, 550, 120, 'Procedencia:', 11)}${texto(150, 550, 160, datos.mueble.procedencia, 12)}${linea(330, 536, 330, 558)}${texto(340, 550, 90, 'N° de Placa:', 11)}${texto(440, 550, 110, datos.mueble.placa, 12)}
       ${banda(35, 558, 530, 'CUOTAS CAPITAL, OTROS BIENES MUEBLES Y DERECHOS (Sujeto a registro)')}
-      ${/* Casilla VACÍA: solo el recuadro. Queda justo debajo de la banda (que cierra en y=583) */caja(35, 586, 530, 20)}
+      ${/* Casilla VACÍA: solo el recuadro. Queda justo debajo de la banda (que cierra en y=583) */ caja(35, 586, 530, 20)}
       ${linea(35, 606, 565, 606)}
       ${texto(49, 618, 220, 'Fecha de Transmisión o Enajenación', 11)}${texto(278, 618, 42, 'Día:', 11)}${texto(361, 618, 52, 'Mes:', 11)}${texto(465, 618, 52, 'Año:', 11)}
       ${texto(329, 618, 30, diaHecho, 12)}${texto(415, 618, 42, mesHecho, 12)}${texto(515, 618, 45, anioHecho, 12)}
       ${linea(35, 624, 565, 624)}
-      ${/* Formulario 02: 3 alícuotas SIN título de banda. Se suben para quedar
-           a la altura de la zona baja del formulario (Son:/Observaciones). */''}
+      ${
+        /* Formulario 02: 3 alícuotas SIN título de banda. Se suben para quedar
+           a la altura de la zona baja del formulario (Son:/Observaciones). */ ''
+      }
       ${linea(35, 655, 565, 655)}${linea(211, 624, 211, 655)}${linea(378, 624, 378, 655)}
       ${texto(51, 634, 140, 'Ascendientes,', 12)}${texto(51, 648, 140, 'descendientes y cónyuges (1%)', 11)}${marca(183, 638, datos.alicuota <= 1)}
       ${texto(222, 634, 140, 'Hermanos y sus', 12)}${texto(222, 648, 140, 'descendientes (10%)', 11)}${marca(350, 638, datos.alicuota > 1 && datos.alicuota <= 10)}
       ${texto(389, 634, 140, 'Otros Colaterales y', 12)}${texto(389, 648, 140, 'Transmisiones Gratuitas (20%)', 10)}${marca(517, 638, datos.alicuota > 10)}
-      `}
-      ${/* Formulario 01 (inmueble): bloque ALÍCUOTAS DEL IMPUESTO con banda y 3 checks */''}
-      ${datos.esInmueble ? `
+      `
+      }
+      ${/* Formulario 01 (inmueble): bloque ALÍCUOTAS DEL IMPUESTO con banda y 3 checks */ ''}
+      ${
+        datos.esInmueble
+          ? `
       ${banda(35, 541, 530, 'ALÍCUOTAS DEL IMPUESTO')}
       ${linea(35, 565, 565, 565)}${linea(35, 618, 565, 618)}${linea(211, 565, 211, 618)}${linea(378, 565, 378, 618)}
       ${texto(51, 583, 145, 'Ascendientes,', 12)}${texto(51, 598, 145, 'descendientes y', 12)}${texto(51, 612, 145, 'cónyuges (1%)', 12)}${marca(185, 595, datos.alicuota <= 1)}
       ${texto(222, 583, 150, 'Hermanos y sus', 12)}${texto(222, 598, 150, 'descendientes (10%)', 12)}${marca(352, 595, datos.alicuota > 1 && datos.alicuota <= 10)}
       ${texto(389, 583, 160, 'Otros Colaterales y', 12)}${texto(389, 598, 160, 'Transmisiones Gratuitas', 12)}${texto(389, 612, 130, '(20%)', 12)}${marca(517, 595, datos.alicuota > 10)}
-      ` : ''}
+      `
+          : ''
+      }
       ${texto(48, datos.esInmueble ? 635 : 672, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? 707 : 727, 388, datos.esInmueble ? 707 : 727)}${texto(281, datos.esInmueble ? 722 : 737, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? 741 : 748, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? 743 : 750, 555, datos.esInmueble ? 743 : 750)}${texto(45, datos.esInmueble ? 762 : 761, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? 764 : 763, 555, datos.esInmueble ? 764 : 763)}
-      ${/* Bloque V: título con ancho suficiente para no cortar la "R", e IMPORTES más angosto. */''}
-      ${/* Título V: banda ancha hasta x=860 y texto con fuente 13 (banda usa 16 fijo, así que se dibuja aparte). */''}
+      ${/* Bloque V: título con ancho suficiente para no cortar la "R", e IMPORTES más angosto. */ ''}
+      ${/* Título V: banda ancha hasta x=860 y texto con fuente 13 (banda usa 16 fijo, así que se dibuja aparte). */ ''}
       ${caja(573, 400, 287, 25, '#caa24c')}
       <circle cx="561" cy="412.5" r="11" fill="#caa24c"/><text x="561" y="416" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">V</text>
       ${texto(716, 417, 280, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 13, 700, 'middle')}${caja(860, 400, 140, 25, '#caa24c')}${texto(930, 418, 130, 'IMPORTES', 14, 700, 'middle')}
-      ${linea(573, 421, 1000, 421)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 260, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${/* Línea vertical del importe solo en filas de datos. */''}${linea(860, 421, 860, 509)}${linea(860, 531, 860, 553)}${linea(860, 575, 860, 707)}
-      ${/* Cuadrante del sello: se alarga hacia abajo hasta la línea de Observaciones (y=765). */''}
+      ${linea(573, 421, 1000, 421)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 260, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${/* Línea vertical del importe solo en filas de datos. */ ''}${linea(860, 421, 860, 509)}${linea(860, 531, 860, 553)}${linea(860, 575, 860, 707)}
+      ${/* Cuadrante del sello: se alarga hacia abajo hasta la línea de Observaciones (y=765). */ ''}
       ${caja(1000, 400, 240, 365)}
       ${caja(1065, 415, 110, 110, '#fff')}
-      ${texto(1120, 460, 100, 'QR', 28, 700, 'middle')}
-      ${texto(1120, 480, 100, 'verificación', 9, 400, 'middle')}
+      ${qrDataUri ? `<image href="${qrDataUri}" x="1065" y="415" width="110" height="110" preserveAspectRatio="xMidYMid meet"/>` : `${texto(1120, 460, 100, 'QR', 28, 700, 'middle')}${texto(1120, 480, 100, 'verificación', 9, 400, 'middle')}`}
       ${texto(1120, 545, 200, 'Escanee para verificar', 10, 400, 'middle')}
       ${texto(1120, 557, 200, 'la autenticidad del formulario', 10, 400, 'middle')}
       ${texto(1120, 720, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}
@@ -1836,8 +1462,10 @@ export class CalculoTributarioService {
       ${linea(573, 421, 573, 707)}${linea(1000, 400, 1000, 707)}
     </svg>`;
     const numeroFormulario = datos.esInmueble ? '01' : '02';
-    const tituloFormulario = datos.esInmueble ? 'Formulario 01' : 'Formulario 02';
-return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tituloFormulario} · ${esc(datos.nroTramite)}</title><style id="page-size">@page{size:330mm 216mm;margin:0}</style><style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}svg{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;preserveAspectRatio:xMidYMid meet}@media print{html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.hoja svg{width:100%!important;height:100%!important;max-height:none!important}header,footer,nav{display:none!important}}</style></head><body><main class="hoja">${svg}</main></body></html>`;
+    const tituloFormulario = datos.esInmueble
+      ? 'Formulario 01'
+      : 'Formulario 02';
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tituloFormulario} · ${esc(datos.nroTramite)}</title><style id="page-size">@page{size:330mm 216mm;margin:0}</style><style>*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:Arial,Helvetica,sans-serif;width:100%;height:100%;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}svg{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;preserveAspectRatio:xMidYMid meet}@media print{html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden}.hoja{width:100%;height:100%;margin:0;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.hoja svg{width:100%!important;height:100%!important;max-height:none!important}header,footer,nav{display:none!important}}</style></head><body><main class="hoja">${svg}</main></body></html>`;
   }
 
   private async calcularFechaLimite(
@@ -2200,18 +1828,6 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
    * Autor: Missael Apaza
    */
 
-  /**
-   * Nombre del método: obtenerDatosFormularioDeclaracionPdf
-   * Descripción: Obtiene los datos reales del Formulario 01 (inmuebles)
-   *              aplicando las mismas reglas de titular, beneficiarios,
-   *              sujetos y cálculo utilizadas por generarFormularioDeclaracion.
-   * Parámetros:
-   *   - transmisionId: UUID de la transmisión tributaria.
-   * Respuestas:
-   *   - Datos estructurados para completar el Formulario 01 en PDF.
-   * Fecha: 2026-12-11
-   * Autor: Missael Apaza
-   */
   async obtenerDatosFormularioDeclaracionPdf(transmisionId: string) {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
@@ -2232,10 +1848,566 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
       throw new NotFoundException('No se encontró la transmisión tributaria.');
     }
 
-    // Esta plantilla corresponde exclusivamente al Formulario 01.
-    if (!transmision.inmueble) {
+    if (transmision.tramite.estado_tramite !== 'FINALIZADO') {
       throw new BadRequestException(
-        'El Formulario 01 solamente corresponde a transmisiones de bienes inmuebles.',
+        'El formulario estará disponible cuando el trámite esté FINALIZADO.',
+      );
+    }
+
+    // ✅ Ahora acepta inmueble o mueble; solo exige que haya un bien.
+    if (!transmision.inmueble && !transmision.mueble) {
+      throw new BadRequestException(
+        'Registre el bien transmitido antes de imprimir la declaración jurada.',
+      );
+    }
+
+    const calculo = await this.calculoRepository.findOne({
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: { alicuota: true },
+      order: { fecha_calculo: 'DESC' },
+    });
+
+    if (!calculo) {
+      throw new BadRequestException(
+        'No se encontró la liquidación tributaria asociada al trámite.',
+      );
+    }
+
+    const titularExento = transmision.tramite.personas?.some(
+      (persona) =>
+        persona.titular &&
+        persona.estado === 'ACTIVO' &&
+        !persona.deleted_at &&
+        Boolean(persona.persona_juridica_id),
+    );
+    const exencionValida =
+      titularExento &&
+      calculo.parametros_aplicados?.es_exencion === true &&
+      calculo.parametros_aplicados?.contribuyente === 'JURIDICA' &&
+      Number(calculo.exencion) === 100 &&
+      Number(calculo.total_pagar) === 0;
+    const pago = await this.pagoRepository.findOne({
+      where: {
+        tramite_id: transmision.tramite_id,
+        estado_pago: 'PAGADO',
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: { cuenta_bancaria: true },
+      order: { fecha_confirmacion: 'DESC' },
+    });
+
+    if (!pago && !exencionValida) {
+      throw new BadRequestException(
+        'El formulario estará disponible cuando el pago figure como PAGADO o la exención jurídica esté registrada.',
+      );
+    }
+
+    const sujetos = await this.sujetoRepository.find({
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: {
+        persona_natural: true,
+        persona_juridica: true,
+      },
+      order: { createdAt: 'ASC' },
+    });
+
+    const titular =
+      transmision.tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+
+    const personaNatural = titular?.persona_natural ?? null;
+    const personaJuridica = titular?.persona_juridica ?? null;
+
+    const nombrePersona = (
+      persona: typeof personaNatural,
+      juridica: typeof personaJuridica,
+    ): string =>
+      persona
+        ? [
+            persona.nombres,
+            persona.apellido_paterno,
+            persona.apellido_materno,
+            persona.apellido_casada,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : (juridica?.razon_social ?? '');
+
+    const documentoPersona = (
+      persona: typeof personaNatural,
+      juridica: typeof personaJuridica,
+    ): string =>
+      persona
+        ? `${persona.tipo_documento ?? 'CI'} ${persona.numero_documento ?? ''}${persona.complemento ? `-${persona.complemento}` : ''} ${persona.expedido ?? ''}`.trim()
+        : juridica?.nit
+          ? `NIT ${juridica.nit}`
+          : '';
+
+    const beneficiarios = sujetos.filter((sujeto) =>
+      /ADQUI|CESIONARIO|RECEPTOR|BENEFICIARIO|COMPRADOR/i.test(sujeto.rol),
+    );
+
+    const nombreBeneficiarios = beneficiarios.length
+      ? beneficiarios
+          .map((sujeto) =>
+            nombrePersona(sujeto.persona_natural, sujeto.persona_juridica),
+          )
+          .filter(Boolean)
+          .join(' / ')
+      : nombrePersona(personaNatural, personaJuridica);
+
+    const documentoBeneficiarios = beneficiarios.length
+      ? beneficiarios
+          .map((sujeto) =>
+            documentoPersona(sujeto.persona_natural, sujeto.persona_juridica),
+          )
+          .filter(Boolean)
+          .join(' / ')
+      : documentoPersona(personaNatural, personaJuridica);
+
+    const beneficiarioNatural = beneficiarios.find(
+      (sujeto) => sujeto.persona_natural,
+    )?.persona_natural;
+
+    const beneficiarioJuridico = beneficiarios.find(
+      (sujeto) => sujeto.persona_juridica,
+    )?.persona_juridica;
+
+    const tipoContribuyente =
+      (beneficiarioNatural ?? (!beneficiarios.length && personaNatural))
+        ? 'PERSONA NATURAL / EMPRESA UNIPERSONAL'
+        : 'PERSONA JURÍDICA';
+
+    const domicilioBeneficiario =
+      beneficiarioNatural?.domicilio ??
+      beneficiarioJuridico?.domicilio ??
+      personaNatural?.domicilio ??
+      personaJuridica?.domicilio ??
+      '';
+
+    const telefonoBeneficiario =
+      beneficiarioNatural?.telefono ??
+      beneficiarioJuridico?.telefono ??
+      personaNatural?.telefono ??
+      personaJuridica?.telefono ??
+      '';
+
+    const inmueble = transmision.inmueble;
+    const mueble = transmision.mueble;
+
+    const fechaLiquidacion =
+      transmision.fecha_liquidacion ?? calculo.fecha_calculo;
+    const fechaHechoGenerador = transmision.fecha_hecho_generador;
+
+    const partesFecha = (valor: string | Date | null | undefined) => {
+      if (!valor) return { dia: '', mes: '', anio: '' };
+      const fecha = fechaFormatoBoliviano(valor);
+      const [dia = '', mesNumero = '', anio = ''] = fecha.split('-');
+      const meses = [
+        'ENERO',
+        'FEBRERO',
+        'MARZO',
+        'ABRIL',
+        'MAYO',
+        'JUNIO',
+        'JULIO',
+        'AGOSTO',
+        'SEPTIEMBRE',
+        'OCTUBRE',
+        'NOVIEMBRE',
+        'DICIEMBRE',
+      ];
+      const mes = meses[Number(mesNumero) - 1] ?? mesNumero;
+      return { dia, mes, anio };
+    };
+
+    const dinero = (valor: unknown): string => {
+      const numero = Number(valor ?? 0);
+      const monto = Number.isFinite(numero) ? numero : 0;
+      return `Bs ${new Intl.NumberFormat('es-BO', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(monto)}`;
+    };
+
+    const parametro = (nombre: string, alternativo: unknown = 0) =>
+      calculo.parametros_aplicados[nombre] ?? alternativo;
+
+    const tipoTransmision = String(
+      calculo.parametros_aplicados.tipo_transmision ?? '',
+    );
+
+    const alicuota = Number(
+      calculo.alicuota_aplicada ?? calculo.alicuota?.porcentaje ?? 0,
+    );
+
+    const actores = (rol: 'ENAJENANTE' | 'ADQUIRIENTE') => {
+      const grupo = sujetos.filter((sujeto) =>
+        rol === 'ENAJENANTE'
+          ? /ENAJEN|CEDENTE|TRANSMITENTE|VENDEDOR/i.test(sujeto.rol)
+          : /ADQUI|CESIONARIO|RECEPTOR|BENEFICIARIO|COMPRADOR/i.test(
+              sujeto.rol,
+            ),
+      );
+      return grupo.slice(0, 6).map((sujeto) => ({
+        nombre: nombrePersona(sujeto.persona_natural, sujeto.persona_juridica),
+        domicilio:
+          sujeto.persona_natural?.domicilio ??
+          sujeto.persona_juridica?.domicilio ??
+          '',
+        participacion:
+          sujeto.participacion === null || sujeto.participacion === undefined
+            ? ''
+            : `${sujeto.participacion}%`,
+      }));
+    };
+
+    const fechaLiquidacionPartes = partesFecha(fechaLiquidacion);
+    const fechaHechoPartes = partesFecha(fechaHechoGenerador);
+
+    // ✅ Campos comunes a ambos formularios
+    const camposComunes: Record<string, string> = {
+      fecha_liquidacion_dia: fechaLiquidacionPartes.dia,
+      fecha_liquidacion_mes: fechaLiquidacionPartes.mes,
+      fecha_liquidacion_anio: fechaLiquidacionPartes.anio,
+
+      numero_tramite: transmision.tramite.nro_tramite ?? '',
+
+      beneficiario_nombre: nombreBeneficiarios,
+      beneficiario_domicilio: domicilioBeneficiario,
+      beneficiario_ci_nit: documentoBeneficiarios,
+      beneficiario_telefono: telefonoBeneficiario,
+
+      check_sucesion: /SUCESION/i.test(tipoTransmision) ? 'X' : '',
+      check_persona_natural: tipoContribuyente.startsWith('PERSONA NATURAL')
+        ? 'X'
+        : '',
+      check_persona_juridica:
+        tipoContribuyente === 'PERSONA JURÍDICA' ? 'X' : '',
+
+      pagos_a_cuenta_realizados_declaracion_jurada: dinero(
+        calculo.pago_a_cuenta,
+      ),
+      liquidacion_deuda_tributaria: dinero(calculo.deuda_tributaria),
+
+      qr: [
+        `TRAMITE: ${transmision.tramite.nro_tramite ?? ''}`,
+        `BENEFICIARIO: ${nombreBeneficiarios}`,
+        `DOCUMENTO: ${documentoBeneficiarios}`,
+        `FECHA: ${fechaFormatoBoliviano(fechaHechoGenerador)}`,
+        `TOTAL: ${dinero(calculo.total_pagar)}`,
+      ].join('\n'),
+
+      base_imponible_declarada: dinero(transmision.base_imponible_dec),
+      base_imponible_actualizada: dinero(
+        parametro('base_actualizada', calculo.base_imponible),
+      ),
+      impuesto_determinado: dinero(calculo.tributo_omitido),
+      exencion: dinero(calculo.exencion),
+      pago_a_cuenta: dinero(calculo.pago_a_cuenta),
+      tributo_omitido: dinero(calculo.tributo_omitido),
+      otros_accesorios: dinero(calculo.exencion),
+      intereses: dinero(calculo.intereses),
+      multa: dinero(calculo.multa),
+      total_deuda_tributaria: dinero(calculo.deuda_tributaria),
+      total_pagar_bolivianos: dinero(calculo.total_pagar),
+
+      transmisin_vivos: /ENTRE_VIVOS/i.test(tipoTransmision) ? 'X' : '',
+      observaciones: transmision.observaciones ?? '',
+
+      check_alicuota_20: alicuota > 10 ? 'X' : '',
+      check_alicuota_10: alicuota > 1 && alicuota <= 10 ? 'X' : '',
+      check_alicuota_1: alicuota <= 1 ? 'X' : '',
+
+      Qr: '',
+    };
+
+    // ✅ Campos específicos de inmueble
+    const camposInmueble: Record<string, string> = inmueble
+      ? {
+          check_urbano: /URBANO/.test((inmueble.zona ?? '').toUpperCase())
+            ? 'X'
+            : '',
+          check_rural: /RURAL/.test((inmueble.zona ?? '').toUpperCase())
+            ? 'X'
+            : '',
+          inmueble_ciudad_localidad: [
+            inmueble.municipio?.nombre,
+            inmueble.localidad,
+            inmueble.zona,
+          ]
+            .filter(Boolean)
+            .join(' / '),
+          check_terreno: /TERRENO/.test(
+            (inmueble.tipo_inmueble ?? '').toUpperCase(),
+          )
+            ? 'X'
+            : '',
+          check_casa: /CASA|VIVIENDA/.test(
+            (inmueble.tipo_inmueble ?? '').toUpperCase(),
+          )
+            ? 'X'
+            : '',
+          check_departamento: /DEPARTAMENTO/i.test(
+            (inmueble.tipo_inmueble ?? '').toUpperCase(),
+          )
+            ? 'X'
+            : '',
+          check_otros:
+            (inmueble.tipo_inmueble ?? '') &&
+            !/TERRENO|CASA|VIVIENDA|DEPARTAMENTO/i.test(
+              inmueble.tipo_inmueble ?? '',
+            )
+              ? 'X'
+              : '',
+          inmueble_direccion: inmueble.direccion ?? '',
+          inmueble_folio_real: inmueble.folio_real ?? '',
+          inmueble_fecha_dia: fechaHechoPartes.dia,
+          inmueble_fecha_mes: fechaHechoPartes.mes,
+          inmueble_fecha_anio: fechaHechoPartes.anio,
+          inmueble_superficie_total:
+            inmueble.superficie_total == null
+              ? ''
+              : `${inmueble.superficie_total} ${inmueble.unidad_medida ?? 'm²'}`,
+          inmueble_superficie_transferida:
+            (transmision.superficie_trans ?? inmueble.superficie_transferida) ==
+            null
+              ? ''
+              : `${transmision.superficie_trans ?? inmueble.superficie_transferida} ${inmueble.unidad_medida ?? 'm²'}`,
+          numero_rectificacion: transmision.tramite.nro_tramite ?? '',
+        }
+      : {};
+
+    // ✅ Campos específicos de mueble (ajusta los nombres a los que espera tu Formulario02PdfService)
+    const camposMueble: Record<string, string> = mueble
+      ? {
+          mueble_tipo: mueble.tipo_bien ?? '',
+          mueble_descripcion: mueble.descripcion ?? '',
+          mueble_marca: mueble.marca ?? '',
+          mueble_modelo: mueble.modelo ?? '',
+          mueble_placa: mueble.placa ?? '',
+          mueble_matricula: mueble.matricula ?? '',
+          mueble_numero_mueble: mueble.numero_mueble ?? '',
+        }
+      : {};
+
+    return {
+      esPersonaNatural: Boolean(
+        beneficiarioNatural ?? (!beneficiarios.length && personaNatural),
+      ),
+      esPersonaJuridica: Boolean(
+        beneficiarioJuridico ?? (!beneficiarios.length && personaJuridica),
+      ),
+      enajenantes: actores('ENAJENANTE'),
+      adquirientes: actores('ADQUIRIENTE'),
+      campos: {
+        ...camposComunes,
+        ...camposInmueble,
+        ...camposMueble,
+      },
+    };
+  }
+  async generarFormularioDeclaracionPdf(
+    transmisionId: string,
+  ): Promise<Buffer> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: { inmueble: true, mueble: true },
+    });
+
+    if (!transmision) {
+      throw new NotFoundException('No se encontró la transmisión tributaria.');
+    }
+
+    const esInmueble = Boolean(transmision.inmueble);
+
+    if (!esInmueble && !transmision.mueble) {
+      throw new BadRequestException(
+        'Registre el bien transmitido antes de imprimir la declaración jurada.',
+      );
+    }
+
+    const datos =
+      await this.obtenerDatosFormularioDeclaracionPdf(transmisionId);
+
+    if (esInmueble) {
+      return this.formulario01PdfService.generarFormularioDeclaracionPdf(
+        transmisionId,
+        datos,
+      );
+    }
+
+    return this.formulario02PdfService.generarFormularioDeclaracionPdf(
+      transmisionId,
+      datos,
+    );
+  }
+  async obtenerDatosPdfProforma(
+    transmisionId: string,
+    idUsuario: string,
+  ): Promise<DatosProformaPdf> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        tramite: {
+          personas: { persona_natural: true, persona_juridica: true },
+        },
+        subtipo_tramite: true,
+        inmueble: true,
+        mueble: true,
+      },
+    });
+    if (!transmision)
+      throw new NotFoundException('No se encontró la liquidación tributaria.');
+
+    const usuarioResponsable = await this.usuarioRepository.findOne({
+      where: { id: idUsuario, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+
+    const responsable = usuarioResponsable
+      ? [
+          usuarioResponsable.nombres,
+          usuarioResponsable.apellidoPaterno,
+          usuarioResponsable.apellidoMaterno,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '—';
+
+    const calculo = await this.calculoRepository.findOne({
+      where: {
+        transmision_id: transmisionId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: { usuario: true },
+      order: { fecha_calculo: 'DESC' },
+    });
+    if (!calculo)
+      throw new BadRequestException(
+        'Calcule la liquidación antes de generar la proforma.',
+      );
+
+    const titular =
+      transmision.tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+
+    const personaNatural = titular?.persona_natural ?? null;
+    const personaJuridica = titular?.persona_juridica ?? null;
+
+    const nombre = personaNatural
+      ? [
+          personaNatural.nombres,
+          personaNatural.apellido_paterno,
+          personaNatural.apellido_materno,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : (personaJuridica?.razon_social ?? '—');
+
+    const documento = personaNatural
+      ? `${personaNatural.tipo_documento} ${personaNatural.numero_documento}${personaNatural.complemento ? `-${personaNatural.complemento}` : ''} ${personaNatural.expedido ?? ''}`.trim()
+      : `NIT ${personaJuridica?.nit ?? '—'}`;
+
+    const domicilio =
+      personaNatural?.domicilio ?? personaJuridica?.domicilio ?? '—';
+
+    const bien = transmision.inmueble
+      ? {
+          area:
+            transmision.inmueble.zona ?? transmision.inmueble.localidad ?? '—',
+          tipo: transmision.inmueble.tipo_inmueble ?? 'Inmueble',
+          direccion: transmision.inmueble.direccion ?? '—',
+        }
+      : transmision.mueble
+        ? {
+            area: '—',
+            tipo: transmision.mueble.tipo_bien,
+            direccion:
+              [
+                transmision.mueble.marca,
+                transmision.mueble.modelo,
+                transmision.mueble.placa,
+              ]
+                .filter(Boolean)
+                .join(' · ') || transmision.mueble.descripcion,
+          }
+        : { area: '—', tipo: '—', direccion: '—' };
+
+    const total = Number(calculo.total_pagar) || 0;
+    const centavos = (Math.round(total * 100) % 100)
+      .toString()
+      .padStart(2, '0');
+    const valorUfv = String(
+      calculo.parametros_aplicados.ufv_valor_liquidacion ?? '—',
+    );
+    const titulo = /SUCES|HERENCIA|LEG[IÍ]TIMA/i.test(
+      transmision.subtipo_tramite.nombre,
+    )
+      ? 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS SUCESIONES GRATUITAS DE BIENES'
+      : 'PROFORMA DE IMPUESTO DEPARTAMENTAL A LAS TRANSFERENCIAS';
+
+    return {
+      numero: transmision.tramite.nro_tramite,
+      titulo,
+      fechaLiquidacion: fechaFormatoBoliviano(
+        transmision.fecha_liquidacion ?? calculo.fecha_calculo,
+      ),
+      fechaHecho: fechaFormatoBoliviano(transmision.fecha_hecho_generador),
+      valorUfv,
+      usuario: calculo.usuario?.username ?? '—',
+      titular: { nombre, documento, domicilio },
+      bien,
+      totalPagar: total,
+      totalEnLetras: numeroEnLetras(total),
+      centavos,
+      responsable,
+    };
+  }
+
+  // 3. Agrega el método que genera el Buffer
+  async generarPdfProforma(
+    transmisionId: string,
+    idUsuario: string,
+  ): Promise<{ numero: string; buffer: Buffer }> {
+    const datos = await this.obtenerDatosPdfProforma(transmisionId, idUsuario);
+    const buffer = await this.proformaPdfBuilder.construir(datos);
+    return { numero: datos.numero, buffer };
+  }
+
+  async obtenerDatosFormularioDeclaracion02Pdf(transmisionId: string) {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+      relations: {
+        tramite: {
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
+        subtipo_tramite: true,
+        mueble: true,
+      },
+    });
+
+    if (!transmision) {
+      throw new NotFoundException('No se encontró la transmisión tributaria.');
+    }
+
+    if (!transmision.mueble) {
+      throw new BadRequestException(
+        'El Formulario 02 solamente corresponde a transmisiones de bienes muebles.',
       );
     }
 
@@ -2367,7 +2539,7 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
       personaJuridica?.telefono ??
       '';
 
-    const inmueble = transmision.inmueble;
+    const mueble = transmision.mueble;
 
     const fechaLiquidacion =
       transmision.fecha_liquidacion ?? calculo.fecha_calculo;
@@ -2419,10 +2591,6 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
       calculo.parametros_aplicados.tipo_transmision ?? '',
     );
 
-    const tipoInmueble = String(inmueble.tipo_inmueble ?? '').toUpperCase();
-
-    const zonaInmueble = String(inmueble.zona ?? '').toUpperCase();
-
     const alicuota = Number(
       calculo.alicuota_aplicada ?? calculo.alicuota?.porcentaje ?? 0,
     );
@@ -2456,19 +2624,15 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
       esPersonaNatural: Boolean(
         beneficiarioNatural ?? (!beneficiarios.length && personaNatural),
       ),
-
       esPersonaJuridica: Boolean(
         beneficiarioJuridico ?? (!beneficiarios.length && personaJuridica),
       ),
-
       enajenantes: actores('ENAJENANTE'),
       adquirientes: actores('ADQUIRIENTE'),
-
       campos: {
         fecha_liquidacion_dia: fechaLiquidacionPartes.dia,
         fecha_liquidacion_mes: fechaLiquidacionPartes.mes,
         fecha_liquidacion_anio: fechaLiquidacionPartes.anio,
-
         numero_tramite: transmision.tramite.nro_tramite ?? '',
 
         beneficiario_nombre: nombreBeneficiarios,
@@ -2477,166 +2641,49 @@ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="v
         beneficiario_telefono: telefonoBeneficiario,
 
         check_sucesion: /SUCESION/i.test(tipoTransmision) ? 'X' : '',
-
         check_persona_natural: tipoContribuyente.startsWith('PERSONA NATURAL')
           ? 'X'
           : '',
-
         check_persona_juridica:
           tipoContribuyente === 'PERSONA JURÍDICA' ? 'X' : '',
 
-        check_urbano: /URBANO/.test(zonaInmueble) ? 'X' : '',
-        check_rural: /RURAL/.test(zonaInmueble) ? 'X' : '',
-
-        inmueble_ciudad_localidad: [
-          inmueble.municipio?.nombre,
-          inmueble.localidad,
-          inmueble.zona,
-        ]
-          .filter(Boolean)
-          .join(' / '),
-
-        check_terreno: /TERRENO/.test(tipoInmueble) ? 'X' : '',
-        check_casa: /CASA|VIVIENDA/.test(tipoInmueble) ? 'X' : '',
-        check_departamento: /DEPARTAMENTO/i.test(tipoInmueble) ? 'X' : '',
+        // Bien mueble
+        mueble_tipo: mueble.tipo_bien ?? '',
+        mueble_descripcion: mueble.descripcion ?? '',
+        mueble_marca: mueble.marca ?? '',
+        mueble_modelo: mueble.modelo ?? '',
+        mueble_placa: mueble.placa ?? '',
+        mueble_matricula: mueble.matricula ?? '',
+        mueble_numero_mueble: mueble.numero_mueble ?? '',
 
         pagos_a_cuenta_realizados_declaracion_jurada: dinero(
           calculo.pago_a_cuenta,
         ),
-
         liquidacion_deuda_tributaria: dinero(calculo.deuda_tributaria),
 
-        // Se conserva como información textual, no se imprime como QR.
-        qr: [
-          `TRAMITE: ${transmision.tramite.nro_tramite ?? ''}`,
-          `BENEFICIARIO: ${nombreBeneficiarios}`,
-          `DOCUMENTO: ${documentoBeneficiarios}`,
-          `INMUEBLE: ${inmueble.direccion ?? ''}`,
-          `FECHA: ${fechaFormatoBoliviano(fechaHechoGenerador)}`,
-          `TOTAL: ${dinero(calculo.total_pagar)}`,
-        ].join('\n'),
-
-        inmueble_departamento: '',
-
-        check_otros:
-          tipoInmueble && !/TERRENO|CASA|VIVIENDA/.test(tipoInmueble)
-            ? 'X'
-            : '',
-
-        inmueble_direccion: inmueble.direccion ?? '',
-        inmueble_folio_real: inmueble.folio_real ?? '',
-
-        inmueble_fecha_dia: fechaHechoPartes.dia,
-        inmueble_fecha_mes: fechaHechoPartes.mes,
-        inmueble_fecha_anio: fechaHechoPartes.anio,
-
-        inmueble_superficie_total:
-          inmueble.superficie_total == null
-            ? ''
-            : `${inmueble.superficie_total} ${inmueble.unidad_medida ?? 'm²'}`,
-
-        inmueble_superficie_transferida:
-          (transmision.superficie_trans ?? inmueble.superficie_transferida) ==
-          null
-            ? ''
-            : `${transmision.superficie_trans ?? inmueble.superficie_transferida} ${inmueble.unidad_medida ?? 'm²'}`,
-
-        check_alicuota_1: alicuota <= 1 ? 'X' : '',
-
-        numero_rectificacion: transmision.tramite.nro_tramite ?? '',
-
         base_imponible_declarada: dinero(transmision.base_imponible_dec),
-
         base_imponible_actualizada: dinero(
           parametro('base_actualizada', calculo.base_imponible),
         ),
-
         impuesto_determinado: dinero(calculo.tributo_omitido),
         exencion: dinero(calculo.exencion),
         pago_a_cuenta: dinero(calculo.pago_a_cuenta),
         tributo_omitido: dinero(calculo.tributo_omitido),
-
-        // Se conserva la correspondencia del HTML existente.
         otros_accesorios: dinero(calculo.exencion),
-
         intereses: dinero(calculo.intereses),
         multa: dinero(calculo.multa),
-
         total_deuda_tributaria: dinero(calculo.deuda_tributaria),
         total_pagar_bolivianos: dinero(calculo.total_pagar),
 
         transmisin_vivos: /ENTRE_VIVOS/i.test(tipoTransmision) ? 'X' : '',
-
         observaciones: transmision.observaciones ?? '',
 
         check_alicuota_20: alicuota > 10 ? 'X' : '',
         check_alicuota_10: alicuota > 1 && alicuota <= 10 ? 'X' : '',
+        check_alicuota_1: alicuota <= 1 ? 'X' : '',
 
-        // El QR real se inserta como imagen desde el método PDF.
         Qr: '',
       },
     };
   }
-
-async generarFormularioDeclaracionPdf(
-  transmisionId: string,
-): Promise<Buffer> {
-  const datos =
-    await this.obtenerDatosFormularioDeclaracionPdf(transmisionId);
-
-  const pdfDoc = await PDFDocument.create();
-
-  // Tamaño Oficio horizontal en puntos (1 mm = 2.83465 pt)
-  const OFICIO_WIDTH = 355.6 * 2.83465;  // ≈ 1008
-  const OFICIO_HEIGHT = 215.9 * 2.83465; // ≈ 612
-
-  // Factor de escala: el SVG base es 936×572, lo escalamos a Oficio.
-  const ESCALA_X = OFICIO_WIDTH / PAGE_WIDTH;   // ≈ 1.077
-  const ESCALA_Y = OFICIO_HEIGHT / PAGE_HEIGHT; // ≈ 1.070
-
-  const pagina = pdfDoc.addPage([OFICIO_WIDTH, OFICIO_HEIGHT]);
-
-  const fuente = await pdfDoc.embedFont(StandardFonts.Helvetica);
-
-  const informacionQr = {
-    sistema: 'GADLP - Recaudaciones',
-    formulario: '01',
-    transmision_id: transmisionId,
-  };
-
-  const qrBuffer = await QRCode.toBuffer(JSON.stringify(informacionQr), {
-    type: 'png',
-    errorCorrectionLevel: 'H',
-    width: 300,
-    margin: 2,
-  });
-
-  for (const [nombreCampo, valor] of Object.entries(datos.campos)) {
-    const coordenada = COORDENADAS_FORMULARIO[nombreCampo];
-    if (!coordenada || valor === null || valor === undefined) continue;
-    const texto = String(valor).trim();
-    if (!texto) continue;
-    if (nombreCampo === 'qr') continue;
-
-    pagina.drawText(texto, {
-      x: coordenada.x * ESCALA_X,
-      y: coordenada.y * ESCALA_Y,
-      size: TAMANIO_FUENTE * Math.min(ESCALA_X, ESCALA_Y),
-      font: fuente,
-      maxWidth: coordenada.width * ESCALA_X,
-    });
-  }
-
-  const qrImage = await pdfDoc.embedPng(qrBuffer);
-
-  pagina.drawImage(qrImage, {
-    x: 803 * ESCALA_X,
-    y: 233 * ESCALA_Y,
-    width: 54 * ESCALA_X,
-    height: 54 * ESCALA_Y,
-  });
-
-  const pdfBytes = await pdfDoc.save();
-  return Buffer.from(pdfBytes);
-}
 }

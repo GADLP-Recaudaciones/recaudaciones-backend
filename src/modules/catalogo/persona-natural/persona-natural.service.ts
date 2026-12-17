@@ -317,20 +317,52 @@ export class PersonaNaturalService {
                      declararse antes de `:id` para que la ruta literal no sea
                      capturada por el parámetro genérico.
 */
+
   async buscarPorDocumento(
     dto: BuscarPersonaNaturalDto,
   ): Promise<BuscarPersonaNaturalResponse> {
-    const where: FindOptionsWhere<PersonaNatural> = {
-      tipo_documento: normalizarTextoMayusculas(dto.tipo_documento)!,
-      numero_documento: normalizarTextoMayusculas(dto.numero_documento)!,
-    };
+    const where: FindOptionsWhere<PersonaNatural> = {};
 
-    if (dto.complemento !== undefined) {
+    // Documento
+    if (dto.tipo_documento?.trim()) {
+      where.tipo_documento = normalizarTextoMayusculas(dto.tipo_documento)!;
+    }
+
+    if (dto.numero_documento?.trim()) {
+      where.numero_documento = normalizarTextoMayusculas(dto.numero_documento)!;
+    }
+
+    // Complemento
+    if (dto.complemento?.trim()) {
       where.complemento = normalizarTextoMayusculas(dto.complemento)!;
     }
 
-    if (dto.expedido !== undefined) {
+    // Expedido
+    if (dto.expedido?.trim()) {
       where.expedido = normalizarTextoMayusculas(dto.expedido)!;
+    }
+
+    // Fecha de nacimiento
+    if (dto.fecha_nacimiento?.trim()) {
+      where.fecha_nacimiento = dto.fecha_nacimiento;
+    }
+
+    // Nombres y apellidos
+    if (dto.nombres?.trim()) {
+      where.nombres = ILike(`%${dto.nombres.trim()}%`);
+    }
+
+    if (dto.apellido_paterno?.trim()) {
+      where.apellido_paterno = ILike(`%${dto.apellido_paterno.trim()}%`);
+    }
+
+    if (dto.apellido_materno?.trim()) {
+      where.apellido_materno = ILike(`%${dto.apellido_materno.trim()}%`);
+    }
+
+    // Validar que exista al menos un criterio
+    if (Object.keys(where).length === 0) {
+      throw new BadRequestException('Envíe al menos un criterio de búsqueda.');
     }
 
     const personas = await this.personaNaturalRepository.find({
@@ -338,6 +370,12 @@ export class PersonaNaturalService {
       relations: {
         _user_created_relacion: true,
         _user_update_relacion: true,
+      },
+      take: 50,
+      order: {
+        apellido_paterno: 'ASC',
+        apellido_materno: 'ASC',
+        nombres: 'ASC',
       },
     });
 

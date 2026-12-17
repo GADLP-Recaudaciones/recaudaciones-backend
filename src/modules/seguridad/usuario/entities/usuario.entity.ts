@@ -79,8 +79,6 @@ export class Usuario {
     length: 30,
   })
   ci!: string;
-
-
   /**
    * Hash bcrypt de la contraseña local.
    *
@@ -97,10 +95,6 @@ export class Usuario {
     select: false,
   })
   passwordHash!: string | null;
-
-
-  
-
   /** Nombres del usuario. */
   @Column({
     name: 'nombres',
