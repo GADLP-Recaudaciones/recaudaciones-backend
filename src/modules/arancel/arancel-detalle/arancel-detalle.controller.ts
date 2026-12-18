@@ -19,6 +19,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -134,6 +135,31 @@ export class ArancelDetalleController {
   })
   listarValores(@Query('busqueda') busqueda?: string) {
     return this.arancelDetalleService.listarConceptosValoresVigentes(busqueda);
+  }
+
+  @Get('preview-nro/:arancelGeneralId')
+  @ApiOperation({
+    summary: 'Previsualizar el próximo nro_arancel para un arancel general',
+  })
+  @ApiParam({
+    name: 'arancelGeneralId',
+    description: 'UUID del arancel general',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Próximo nro_arancel sugerido',
+    schema: {
+      type: 'object',
+      properties: {
+        nro_arancel: { type: 'string', example: 'NG-1-00001' },
+      },
+    },
+  })
+  async previewNroArancel(
+    @Param('arancelGeneralId', ParseUUIDPipe) arancelGeneralId: string,
+  ) {
+    return this.arancelDetalleService.previewNroArancel(arancelGeneralId);
   }
 
   /**

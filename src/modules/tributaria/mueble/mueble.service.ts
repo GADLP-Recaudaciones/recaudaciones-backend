@@ -183,6 +183,32 @@ export class MuebleService {
     }
   }
 
+    /*
+  Nombre del método: obtenerSiguienteCodigoOtros
+  Descripción: Genera el siguiente correlativo con prefijo OTR- (ej. OTR-000001)
+  consultando el último numero_mueble con ese prefijo. No modifica la BD.
+  Fecha de creación: 2026-12-17
+  */
+  async obtenerSiguienteCodigoOtros(): Promise<{ codigo: string }> {
+    const prefijo = 'OTR-';
+    const ultimo = await this.muebleRepository
+      .createQueryBuilder('m')
+      .where('m.numero_mueble LIKE :prefijo', { prefijo: `${prefijo}%` })
+      .orderBy('m.numero_mueble', 'DESC')
+      .getOne();
+
+    let siguiente = 1;
+    if (ultimo?.numero_mueble) {
+      const partes = ultimo.numero_mueble.split('-');
+      const numero = Number(partes[1]);
+      if (Number.isFinite(numero)) {
+        siguiente = numero + 1;
+      }
+    }
+
+    return { codigo: `${prefijo}${String(siguiente).padStart(6, '0')}` };
+  }
+
   async buscarPorId(id: string): Promise<MuebleResponse> {
     const entidad = await this.muebleRepository.findOne({
       where: { id },

@@ -8,8 +8,17 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
+import {
+  EntityManager,
+  FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  Repository,
+} from 'typeorm';
+
 import { ArancelDetalle } from './entities/arancel-detalle.entity';
+import { ArancelGeneral } from '../arancel-general/entities/arancel-general.entity';
 import { CreateArancelDetalleDto } from './dto/create-arancel-detalle.dto';
 import { UpdateArancelDetalleDto } from './dto/update-arancel-detalle.dto';
 import { QueryArancelDetalleDto } from './dto/query-arancel-detalle.dto';
@@ -36,11 +45,15 @@ export class ArancelDetalleService {
   constructor(
     @InjectRepository(ArancelDetalle)
     private readonly arancelDetalleRepository: Repository<ArancelDetalle>,
+
     @InjectRepository(ArancelDetalleRelacion)
     private readonly relacionRepository: Repository<ArancelDetalleRelacion>,
 
     @InjectRepository(IngresoTramite)
     private readonly ingresoRepository: Repository<IngresoTramite>,
+
+    @InjectRepository(ArancelGeneral)
+    private readonly arancelGeneralRepository: Repository<ArancelGeneral>,
   ) {}
 
   /** Compatibilidad para los procesos de trámites que consultan el detalle vigente. */
@@ -96,45 +109,109 @@ export class ArancelDetalleService {
     }
   }
 
-  /*
-   * Registrar un nuevo arancel detalle.
+  // ============================================================
+  //  PREVIEW DEL NRO_ARANCEL
+  // ============================================================
+
+  /**
+   * Devuelve una previsualización del próximo nro_arancel que se asignaría
+   * al crear un detalle para el arancel general indicado.
+   *
+   * ⚠️ Es solo referencial: el valor real se calcula dentro de la
+   * transacción de creación con bloqueo pesimista.
    */
+  async previewNroArancel(
+    arancelGeneralId: string,
+  ): Promise<{ nro_arancel: string }> {
+    const arancelGeneral = await this.arancelGeneralRepository.findOne({
+      where: {
+        id: arancelGeneralId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!arancelGeneral) {
+      throw new NotFoundException(
+        'El arancel general no existe o está inactivo',
+      );
+    }
+
+    const nro = await this.generarNroArancelDetalle(
+      arancelGeneral,
+      this.arancelDetalleRepository.manager,
+    );
+
+    return { nro_arancel: nro };
+  }
+
+  // ============================================================
+  //  CREAR
+  // ============================================================
+
   async crear(
     dto: CreateArancelDetalleDto,
     idUsuario: string,
   ): Promise<ArancelDetalleMessageResponse> {
-    const existe = await this.arancelDetalleRepository.findOne({
-      where: {
-        arancel_general_id: dto.arancel_general_id,
-        nro_arancel: dto.nro_arancel,
-        descripcion: dto.descripcion,
-      },
-    });
-
-    if (existe) {
-      throw new ConflictException(
-        'Ya existe un arancel con ese número para esta unidad ejecutora',
-      );
-    }
-
-    const detalle = this.arancelDetalleRepository.create({
-      ...dto,
-      estado: 'ACTIVO',
-      _created_at: new Date(),
-      _updated_at: null,
-      _deleted_at: null,
-      _user_created: idUsuario,
-      _user_update: null,
-      _user_delete: null,
-    });
-
     try {
-      await this.arancelDetalleRepository.save(detalle);
+      await this.arancelDetalleRepository.manager.transaction(
+        async (manager) => {
+          // Bloquear el arancel general para serializar la generación del nro
+          const arancelGeneral = await manager
+            .createQueryBuilder(ArancelGeneral, 'ag')
+            .setLock('pessimistic_write')
+            .where('ag.id = :id', { id: dto.arancel_general_id })
+            .andWhere('ag.estado = :estado', { estado: 'ACTIVO' })
+            .andWhere('ag._deleted_at IS NULL')
+            .getOne();
+
+          if (!arancelGeneral) {
+            throw new NotFoundException(
+              'El arancel general no existe o está inactivo',
+            );
+          }
+
+          const nroArancel = await this.generarNroArancelDetalle(
+            arancelGeneral,
+            manager,
+          );
+
+          const detalle = manager.create(ArancelDetalle, {
+            arancel_general_id: dto.arancel_general_id,
+            nro_arancel: nroArancel,
+            grupo: dto.grupo,
+            descripcion: dto.descripcion,
+            codigo_anterior: dto.codigo_anterior ?? null,
+            estado: 'ACTIVO',
+
+            _created_at: new Date(),
+            _updated_at: null,
+            _deleted_at: null,
+
+            _user_created: idUsuario,
+            _user_created_relacion: { id: idUsuario } as Usuario,
+            _user_update: null,
+            _user_update_relacion: null,
+            _user_delete: null,
+            _user_delete_relacion: null,
+          });
+
+          await manager.save(detalle);
+        },
+      );
 
       return {
         message: 'Arancel detalle registrado correctamente',
       };
     } catch (error: unknown) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'El arancel detalle ya se encuentra registrado',
@@ -149,9 +226,10 @@ export class ArancelDetalleService {
       throw new InternalServerErrorException('No se pudo guardar el registro');
     }
   }
-  /*
-   * Listar aranceles detalle con paginación y filtros.
-   */
+
+  // ============================================================
+  //  LISTAR
+  // ============================================================
 
   async listar(
     query: QueryArancelDetalleDto,
@@ -206,7 +284,6 @@ export class ArancelDetalleService {
       filtroBase.id = id;
     }
 
-    // Filtro de jerarquía mediante la tabla intermedia.
     if (padre_id || tipo_relacion) {
       filtroBase.padres = {
         ...(padre_id
@@ -294,9 +371,10 @@ export class ArancelDetalleService {
     }
   }
 
-  /*
-   * Buscar un arancel detalle por su identificador.
-   */
+  // ============================================================
+  //  BUSCAR POR ID
+  // ============================================================
+
   async buscarPorId(id: string): Promise<ArancelDetalleResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
       where: {
@@ -308,11 +386,9 @@ export class ArancelDetalleService {
         padres: {
           padre: true,
         },
-
         hijos: {
           hijo: true,
         },
-
         _user_created_relacion: true,
         _user_update_relacion: true,
         _user_delete_relacion: true,
@@ -328,9 +404,9 @@ export class ArancelDetalleService {
     return mapearRespuesta(detalle);
   }
 
-  /*
-   * Actualizar un arancel detalle.
-   */
+  // ============================================================
+  //  ACTUALIZAR (codigo_anterior NUNCA se actualiza)
+  // ============================================================
 
   async actualizar(
     id: string,
@@ -356,32 +432,34 @@ export class ArancelDetalleService {
       );
     }
 
-    // Obtener los valores actuales o los nuevos valores del DTO.
+    // Valores finales (solo campos editables: grupo, descripcion)
     const arancelGeneralId =
       dto.arancel_general_id ?? detalle.arancel_general_id;
 
-    const nroArancel = dto.nro_arancel ?? detalle.nro_arancel;
+    const grupo = dto.grupo ?? detalle.grupo;
 
     const descripcion = dto.descripcion ?? detalle.descripcion;
 
-    // Validar duplicados utilizando TypeORM ORM.
+    // Validar duplicado (mismo general + nro_arancel, pero diferente id)
     const duplicado = await this.arancelDetalleRepository.findOne({
       where: {
         arancel_general_id: arancelGeneralId,
-        nro_arancel: nroArancel,
-        descripcion,
+        nro_arancel: detalle.nro_arancel,
         _deleted_at: IsNull(),
       },
     });
 
     if (duplicado && duplicado.id !== id) {
       throw new ConflictException(
-        'Ya existe otro arancel con ese número y descripción para esta unidad ejecutora',
+        'Ya existe otro arancel con ese número para esta unidad ejecutora',
       );
     }
 
-    // Aplicar actualización.
-    Object.assign(detalle, dto);
+    // Aplicar solo campos editables.
+    // ⚠️ nro_arancel y codigo_anterior NO se actualizan nunca.
+    detalle.arancel_general_id = arancelGeneralId;
+    detalle.grupo = grupo;
+    detalle.descripcion = descripcion;
 
     detalle._user_update = idUsuario;
     detalle._user_update_relacion = {
@@ -414,17 +492,16 @@ export class ArancelDetalleService {
     }
   }
 
-  /*
-   * Cambiar estado de un arancel detalle.
-   */
+  // ============================================================
+  //  CAMBIAR ESTADO
+  // ============================================================
+
   async cambiarEstado(
     id: string,
     idUsuario: string,
   ): Promise<ArancelDetalleMessageResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
-      where: {
-        id,
-      },
+      where: { id },
     });
 
     if (!detalle) {
@@ -435,14 +512,12 @@ export class ArancelDetalleService {
 
     const nuevoEstado = detalle.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
-    // Validar duplicados antes de reactivar.
     if (nuevoEstado === 'ACTIVO') {
       const duplicado = await this.arancelDetalleRepository
         .createQueryBuilder('detalle')
         .where('detalle.arancel_general_id = :arancelGeneralId', {
           arancelGeneralId: detalle.arancel_general_id,
         })
-
         .andWhere('detalle.nro_arancel = :nroArancel', {
           nroArancel: detalle.nro_arancel,
         })
@@ -460,7 +535,6 @@ export class ArancelDetalleService {
 
     if (nuevoEstado === 'INACTIVO') {
       detalle._user_delete = idUsuario;
-
       detalle._user_delete_relacion = {
         id: idUsuario,
       } as Usuario;
@@ -472,7 +546,6 @@ export class ArancelDetalleService {
       detalle._deleted_at = null;
 
       detalle._user_update = idUsuario;
-
       detalle._user_update_relacion = {
         id: idUsuario,
       } as Usuario;
@@ -506,11 +579,13 @@ export class ArancelDetalleService {
     }
   }
 
+  // ============================================================
+  //  FIND BY ID (con relaciones + tarifas + requisitos)
+  // ============================================================
+
   async findById(id: string): Promise<ArancelDetalleRelacionesResponse> {
     const detalle = await this.arancelDetalleRepository.findOne({
-      where: {
-        id,
-      },
+      where: { id },
       relations: {
         arancel_general: true,
         padres: {
@@ -518,15 +593,12 @@ export class ArancelDetalleService {
             tarifas: true,
           },
         },
-
         hijos: {
           hijo: {
             tarifas: true,
           },
         },
-
         requisitos: { requisito: true },
-
         tarifas: true,
       },
       order: {
@@ -545,6 +617,7 @@ export class ArancelDetalleService {
       nro_arancel: detalle.nro_arancel,
       grupo: detalle.grupo,
       descripcion: detalle.descripcion,
+      codigo_anterior: detalle.codigo_anterior ?? null,
       estado: detalle.estado,
       _created_at: detalle._created_at,
       _updated_at: detalle._updated_at,
@@ -552,6 +625,7 @@ export class ArancelDetalleService {
       _user_created: detalle._user_created,
       _user_update: detalle._user_update,
       _user_delete: detalle._user_delete,
+
       padres: (detalle.padres ?? []).map((relacion) => ({
         id: relacion.id,
         tipo_relacion: relacion.tipo_relacion,
@@ -561,12 +635,16 @@ export class ArancelDetalleService {
           nro_arancel: relacion.padre.nro_arancel,
           descripcion: relacion.padre.descripcion,
           grupo: relacion.padre.grupo,
+          codigo_anterior: relacion.padre.codigo_anterior ?? null,
           estado: relacion.padre.estado,
           tarifas: (relacion.padre.tarifas ?? []).map((t) => ({
             id: t.id,
             vigente_desde: t.vigente_desde,
             vigente_hasta: t.vigente_hasta,
             monto: t.monto,
+            tipo: t.tipo,
+            descripcion: t.descripcion,
+            tipo_moneda: t.tipo_moneda,
             estado: t.estado,
           })),
         },
@@ -581,16 +659,21 @@ export class ArancelDetalleService {
           nro_arancel: relacion.hijo.nro_arancel,
           descripcion: relacion.hijo.descripcion,
           grupo: relacion.hijo.grupo,
+          codigo_anterior: relacion.hijo.codigo_anterior ?? null,
           estado: relacion.hijo.estado,
           tarifas: (relacion.hijo.tarifas ?? []).map((t) => ({
             id: t.id,
             vigente_desde: t.vigente_desde,
             vigente_hasta: t.vigente_hasta,
             monto: t.monto,
+            tipo: t.tipo,
+            descripcion: t.descripcion,
+            tipo_moneda: t.tipo_moneda,
             estado: t.estado,
           })),
         },
       })),
+
       requisitos: (detalle.requisitos ?? [])
         .sort((a, b) => a.orden - b.orden)
         .map((item) => ({
@@ -604,21 +687,27 @@ export class ArancelDetalleService {
         })),
 
       tarifas: (detalle.tarifas ?? [])
-        .sort((a, b) => {
-          return (
+        .sort(
+          (a, b) =>
             new Date(b.vigente_desde).getTime() -
-            new Date(a.vigente_desde).getTime()
-          );
-        })
+            new Date(a.vigente_desde).getTime(),
+        )
         .map((t) => ({
           id: t.id,
           vigente_desde: t.vigente_desde,
           vigente_hasta: t.vigente_hasta,
           monto: t.monto,
+          tipo: t.tipo,
+          descripcion: t.descripcion,
+          tipo_moneda: t.tipo_moneda,
           estado: t.estado,
         })),
     };
   }
+
+  // ============================================================
+  //  HIJOS POR PADRE
+  // ============================================================
 
   async obtenerHijosPorPadre(
     padreId: string,
@@ -640,7 +729,6 @@ export class ArancelDetalleService {
       );
     }
 
-    // Normaliza: acepta undefined, 'VALORES', 'A,B' o ['A','B']
     const tipos = this.normalizarTiposRelacion(tipoRelacion);
 
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
@@ -655,7 +743,6 @@ export class ArancelDetalleService {
       order: { hijo: { nro_arancel: 'ASC' } },
     });
 
-    // Si no se proporciona trámite, todos están disponibles.
     let arancelesUtilizados = new Set<string>();
 
     if (tramiteId) {
@@ -684,6 +771,8 @@ export class ArancelDetalleService {
         arancel_detalle_id: hijo.id,
         nro_arancel: hijo.nro_arancel,
         descripcion: hijo.descripcion,
+        grupo: hijo.grupo,
+        codigo_anterior: hijo.codigo_anterior ?? null,
         tipo_relacion: relacion.tipo_relacion,
         estado: hijo.estado,
 
@@ -696,11 +785,18 @@ export class ArancelDetalleService {
             monto: t.monto,
             vigente_desde: t.vigente_desde,
             vigente_hasta: t.vigente_hasta,
+            tipo: t.tipo,
+            descripcion: t.descripcion,
+            tipo_moneda: t.tipo_moneda,
             estado: t.estado,
           })),
       };
     });
   }
+
+  // ============================================================
+  //  RELACIONES (crear / actualizar / estado)
+  // ============================================================
 
   async crearRelacion(
     dto: CreateArancelDetalleRelacionDto,
@@ -741,10 +837,8 @@ export class ArancelDetalleService {
       );
     }
 
-    // Validar relaciones circulares.
     await this.validarRelacionCircular(dto.padre_id, dto.hijo_id);
 
-    // Verificar si ya existe la relación.
     const existe = await this.relacionRepository.findOne({
       where: {
         padre_id: dto.padre_id,
@@ -897,7 +991,6 @@ export class ArancelDetalleService {
       );
     }
 
-    // Verificar que no exista otra relación con la misma combinación.
     const duplicado = await this.relacionRepository
       .createQueryBuilder('relacion')
       .where('relacion.padre_id = :padreId', {
@@ -915,7 +1008,6 @@ export class ArancelDetalleService {
       );
     }
 
-    // Validar ciclos excluyendo la relación actual.
     await this.validarRelacionCircular(dto.padre_id, dto.hijo_id, id);
 
     Object.assign(relacion, {
@@ -955,9 +1047,7 @@ export class ArancelDetalleService {
     idUsuario: string,
   ): Promise<ArancelDetalleMessageResponse> {
     const relacion = await this.relacionRepository.findOne({
-      where: {
-        id,
-      },
+      where: { id },
     });
 
     if (!relacion) {
@@ -968,7 +1058,6 @@ export class ArancelDetalleService {
 
     const nuevoEstado = relacion.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
-    // Validaciones antes de reactivar.
     if (nuevoEstado === 'ACTIVO') {
       const [padre, hijo] = await Promise.all([
         this.arancelDetalleRepository.findOne({
@@ -999,7 +1088,6 @@ export class ArancelDetalleService {
         );
       }
 
-      // Evitar duplicados.
       const duplicado = await this.relacionRepository
         .createQueryBuilder('relacion')
         .where('relacion.padre_id = :padreId', {
@@ -1017,7 +1105,6 @@ export class ArancelDetalleService {
         );
       }
 
-      // Evitar ciclos.
       await this.validarRelacionCircular(
         relacion.padre_id,
         relacion.hijo_id,
@@ -1069,9 +1156,7 @@ export class ArancelDetalleService {
     tipoRelacion?: string,
   ): Promise<ArancelDetalleRelacionItem[]> {
     const hijo = await this.arancelDetalleRepository.findOne({
-      where: {
-        id: hijoId,
-      },
+      where: { id: hijoId },
     });
 
     if (!hijo) {
@@ -1082,9 +1167,7 @@ export class ArancelDetalleService {
 
     const where: FindOptionsWhere<ArancelDetalleRelacion> = {
       hijo_id: hijoId,
-
       ...(tipoRelacion ? { tipo_relacion: tipoRelacion } : {}),
-
       padre: {},
     };
 
@@ -1099,10 +1182,13 @@ export class ArancelDetalleService {
       id: relacion.padre.id,
       nro_arancel: relacion.padre.nro_arancel,
       descripcion: relacion.padre.descripcion,
+      grupo: relacion.padre.grupo,
+      codigo_anterior: relacion.padre.codigo_anterior ?? null,
       tipo_relacion: relacion.tipo_relacion,
       estado: relacion.estado,
     }));
   }
+
   private normalizarTiposRelacion(input?: string | string[]): string[] {
     if (!input) return [];
 
@@ -1111,7 +1197,6 @@ export class ArancelDetalleService {
       .map((p) => p.trim())
       .filter((p) => p.length > 0);
 
-    // Normaliza a MAYÚSCULAS (asumiendo que en BD se guarda en UPPER)
     return partes.map((p) => p.toUpperCase());
   }
 
@@ -1202,11 +1287,61 @@ export class ArancelDetalleService {
               vigente_desde: tarifa.vigente_desde,
               vigente_hasta: tarifa.vigente_hasta,
               monto: tarifa.monto,
+              tipo: tarifa.tipo,
+              descripcion: tarifa.descripcion,
+              tipo_moneda: tarifa.tipo_moneda,
               estado: tarifa.estado,
             },
           };
         })
         .filter((detalle) => detalle !== null),
     };
+  }
+
+  // ============================================================
+  //  GENERAR NRO_ARANCEL
+  // ============================================================
+
+  /**
+   * Genera el nro_arancel del detalle con el formato:
+   *   {codigo_arancel_general}-{N:5 dígitos}
+   * Ejemplo: NG-1-00001
+   *
+   * El consecutivo N es por arancel general. Se consideran TODOS los
+   * registros (incluidos inactivos y eliminados lógicamente) para no
+   * reutilizar números ya emitidos.
+   *
+   * El consecutivo se extrae de lo que está después del ÚLTIMO guion,
+   * de modo que funciona aunque el código del arancel general
+   * contenga guiones (ej. "NG-1-00010" → 10).
+   */
+  private async generarNroArancelDetalle(
+    arancelGeneral: ArancelGeneral,
+    manager: EntityManager,
+  ): Promise<string> {
+    const prefijo = arancelGeneral.codigo;
+
+    // Escapar caracteres especiales de LIKE (% y _) en el prefijo
+    const prefijoEscapado = prefijo.replace(/[%_\\]/g, '\\$&');
+
+    const resultado = await manager
+      .createQueryBuilder(ArancelDetalle, 'detalle')
+      .select(
+        `MAX(CAST(REGEXP_REPLACE(detalle.nro_arancel, '^.*-', '') AS INTEGER))`,
+        'max',
+      )
+      .where('detalle.arancel_general_id = :id', {
+        id: arancelGeneral.id,
+      })
+      .andWhere(`detalle.nro_arancel LIKE :prefijo ESCAPE '\\'`, {
+        prefijo: `${prefijoEscapado}-%`,
+      })
+      .getRawOne<{ max: string | null }>();
+
+    const maxConsecutivo = resultado?.max ? Number(resultado.max) : 0;
+
+    const siguiente = maxConsecutivo + 1;
+
+    return `${prefijo}-${String(siguiente).padStart(5, '0')}`;
   }
 }

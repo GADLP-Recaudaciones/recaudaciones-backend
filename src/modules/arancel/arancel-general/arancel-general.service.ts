@@ -8,7 +8,14 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  FindOptionsWhere,
+  ILike,
+  IsNull,
+  Repository,
+} from 'typeorm';
 
 import { ArancelGeneral } from './entities/arancel-general.entity';
 
@@ -28,6 +35,7 @@ import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { mapearArancelCompleto } from './util/map-response-arancel-general-detalle.util';
 import { ArancelGeneralCompletoResponse } from './interface/arancel-general-detalle-response.interface';
+import { UnidadEjecutora } from '../unidad-ejecutora/entities/unidad-ejecutora.entity';
 
 @Injectable()
 export class ArancelGeneralService {
@@ -36,6 +44,9 @@ export class ArancelGeneralService {
   constructor(
     @InjectRepository(ArancelGeneral)
     private readonly arancelGeneralRepository: Repository<ArancelGeneral>,
+
+    @InjectRepository(UnidadEjecutora)
+    private readonly unidadEjecutoraRepository: Repository<UnidadEjecutora>,
   ) {}
 
   // REGISTRAR ARANCEL GENERAL
@@ -43,35 +54,64 @@ export class ArancelGeneralService {
     dto: CreateArancelGeneralDto,
     idUsuario: string,
   ): Promise<ArancelGeneralMessageResponse> {
-    const arancel = this.arancelGeneralRepository.create({
-      unidad_ejecutora_id: dto.unidad_ejecutora_id,
-
-      nombre: dto.nombre,
-      descripcion: dto.descripcion ?? null,
-      estado: 'ACTIVO',
-      codigo: dto.codigo,
-
-      _created_at: new Date(),
-      _updated_at: null,
-      _deleted_at: null,
-
-      _user_created: idUsuario,
-      _user_created_relacion: { id: idUsuario } as Usuario,
-
-      _user_update: null,
-      _user_update_relacion: null,
-
-      _user_delete: null,
-      _user_delete_relacion: null,
-    });
-
     try {
-      await this.arancelGeneralRepository.save(arancel);
+      await this.arancelGeneralRepository.manager.transaction(
+        async (manager) => {
+          // Bloquear la unidad ejecutora para serializar la generación de códigos
+          const unidadEjecutora = await manager
+            .createQueryBuilder(UnidadEjecutora, 'ue')
+            .setLock('pessimistic_write')
+            .where('ue.id = :id', { id: dto.unidad_ejecutora_id })
+            .andWhere('ue.estado = :estado', { estado: 'ACTIVO' })
+            .andWhere('ue._deleted_at IS NULL')
+            .getOne();
+
+          if (!unidadEjecutora) {
+            throw new NotFoundException(
+              'La unidad ejecutora no existe o está inactiva',
+            );
+          }
+
+          const codigoGenerado = await this.generarCodigoArancelGeneral(
+            unidadEjecutora,
+            manager,
+          );
+
+          const arancel = manager.create(ArancelGeneral, {
+            unidad_ejecutora_id: dto.unidad_ejecutora_id,
+            nombre: dto.nombre,
+            descripcion: dto.descripcion ?? null,
+            estado: 'ACTIVO',
+            codigo: codigoGenerado,
+
+            _created_at: new Date(),
+            _updated_at: null,
+            _deleted_at: null,
+
+            _user_created: idUsuario,
+            _user_created_relacion: { id: idUsuario } as Usuario,
+            _user_update: null,
+            _user_update_relacion: null,
+            _user_delete: null,
+            _user_delete_relacion: null,
+          });
+
+          await manager.save(arancel);
+        },
+      );
 
       return {
         message: 'Arancel general registrado correctamente',
       };
     } catch (error: unknown) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'Ya existe un registro con los datos proporcionados',
@@ -291,9 +331,7 @@ export class ArancelGeneralService {
         throw new NotFoundException('No se encontró el arancel general');
       }
 
-      let detalles = (arancel.detalles ?? []).filter(
-        (detalle) => detalle._deleted_at === null,
-      );
+      let detalles = arancel.detalles ?? [];
 
       // FILTRAR POR SEARCH
       if (search?.trim()) {
@@ -335,38 +373,93 @@ export class ArancelGeneralService {
     dto: UpdateArancelGeneralDto,
     idUsuario: string,
   ): Promise<ArancelGeneralMessageResponse> {
-    const arancel = await this.arancelGeneralRepository.findOne({
-      where: { id },
-    });
-
-    if (!arancel) {
-      throw new NotFoundException(
-        'No existe un arancel general con ese identificador',
-      );
-    }
-
-    if (arancel.estado !== 'ACTIVO' || arancel._deleted_at) {
-      throw new ConflictException(
-        'No se puede actualizar un arancel general inactivo',
-      );
-    }
-
-    Object.assign(arancel, dto);
-
-    arancel._user_update = idUsuario;
-    arancel._user_update_relacion = {
-      id: idUsuario,
-    } as Usuario;
-
-    arancel._updated_at = new Date();
-
     try {
-      await this.arancelGeneralRepository.save(arancel);
+      await this.arancelGeneralRepository.manager.transaction(
+        async (manager) => {
+          const arancel = await manager.findOne(ArancelGeneral, {
+            where: { id },
+            relations: {
+              unidad_ejecutora: true,
+            },
+          });
+
+          if (!arancel) {
+            throw new NotFoundException(
+              'No existe un arancel general con ese identificador',
+            );
+          }
+
+          if (arancel.estado !== 'ACTIVO' || arancel._deleted_at) {
+            throw new ConflictException(
+              'No se puede actualizar un arancel general inactivo',
+            );
+          }
+
+          // Determinar si cambia la unidad ejecutora
+          const nuevaUnidadEjecutoraId =
+            dto.unidad_ejecutora_id ?? arancel.unidad_ejecutora_id;
+
+          const cambiaUnidadEjecutora =
+            nuevaUnidadEjecutoraId !== arancel.unidad_ejecutora_id;
+
+          // Si cambia la unidad ejecutora, recalcular el código
+          if (cambiaUnidadEjecutora) {
+            // Bloquear la NUEVA unidad ejecutora para serializar la generación
+            const nuevaUnidadEjecutora = await manager
+              .createQueryBuilder(UnidadEjecutora, 'ue')
+              .setLock('pessimistic_write')
+              .where('ue.id = :id', { id: nuevaUnidadEjecutoraId })
+              .andWhere('ue.estado = :estado', { estado: 'ACTIVO' })
+              .andWhere('ue._deleted_at IS NULL')
+              .getOne();
+
+            if (!nuevaUnidadEjecutora) {
+              throw new NotFoundException(
+                'La unidad ejecutora no existe o está inactiva',
+              );
+            }
+
+            const codigoGenerado = await this.generarCodigoArancelGeneral(
+              nuevaUnidadEjecutora,
+              manager,
+            );
+
+            arancel.unidad_ejecutora_id = nuevaUnidadEjecutoraId;
+            arancel.codigo = codigoGenerado;
+          }
+
+          // Aplicar el resto de campos editables
+          if (dto.nombre !== undefined) {
+            arancel.nombre = dto.nombre;
+          }
+
+          if (dto.descripcion !== undefined) {
+            arancel.descripcion = dto.descripcion;
+          }
+
+          arancel._user_update = idUsuario;
+          arancel._user_update_relacion = {
+            id: idUsuario,
+          } as Usuario;
+
+          arancel._updated_at = new Date();
+
+          await manager.save(arancel);
+        },
+      );
 
       return {
         message: 'Arancel general actualizado correctamente',
       };
     } catch (error: unknown) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+
       if (esErrorDuplicado(error)) {
         throw new ConflictException(
           'Ya existe un registro con los datos proporcionados',
@@ -442,6 +535,7 @@ export class ArancelGeneralService {
       );
     }
   }
+
   async listarPorUnidadesOrganizacionales(
     unidadesOrganizacionalesIds: string[],
   ): Promise<ArancelGeneral[]> {
@@ -461,5 +555,65 @@ export class ArancelGeneralService {
       .andWhere('arancel._deleted_at IS NULL')
       .orderBy('arancel.nombre', 'ASC')
       .getMany();
+  }
+
+  /**
+   * Genera el código del arancel general con el formato:
+   *   {codigo_unidad_ejecutora}-{N}
+   * donde N es un consecutivo por unidad ejecutora (1, 2, 3, ...).
+   *
+   * Se consideran TODOS los registros (incluidos inactivos y eliminados
+   * lógicamente) para no reutilizar códigos ya emitidos.
+   *
+   * El consecutivo se extrae de lo que está después del ÚLTIMO guion,
+   * de modo que funciona aunque el código de la unidad ejecutora
+   * contenga guiones (ej. "UE-01-10" → 10).
+   */
+  private async generarCodigoArancelGeneral(
+    unidadEjecutora: UnidadEjecutora,
+    manager: EntityManager,
+  ): Promise<string> {
+    const prefijo = unidadEjecutora.codigo;
+
+    // Escapar caracteres especiales de LIKE (% y _) en el prefijo
+    const prefijoEscapado = prefijo.replace(/[%_\\]/g, '\\$&');
+
+    const resultado = await manager
+      .createQueryBuilder(ArancelGeneral, 'arancel')
+      .select(
+        `MAX(CAST(REGEXP_REPLACE(arancel.codigo, '^.*-', '') AS INTEGER))`,
+        'max',
+      )
+      .where('arancel.unidad_ejecutora_id = :id', {
+        id: unidadEjecutora.id,
+      })
+      .andWhere(`arancel.codigo LIKE :prefijo ESCAPE '\\'`, {
+        prefijo: `${prefijoEscapado}-%`,
+      })
+      .getRawOne<{ max: string | null }>();
+
+    const maxConsecutivo = resultado?.max ? Number(resultado.max) : 0;
+
+    return `${prefijo}-${maxConsecutivo + 1}`;
+  }
+
+  // arancel-general.service.ts
+  async previewCodigo(unidadEjecutoraId: string): Promise<{ codigo: string }> {
+    const unidadEjecutora = await this.unidadEjecutoraRepository.findOne({
+      where: { id: unidadEjecutoraId, estado: 'ACTIVO', _deleted_at: IsNull() },
+    });
+
+    if (!unidadEjecutora) {
+      throw new NotFoundException(
+        'La unidad ejecutora no existe o está inactiva',
+      );
+    }
+
+    const codigo = await this.generarCodigoArancelGeneral(
+      unidadEjecutora,
+      this.arancelGeneralRepository.manager,
+    );
+
+    return { codigo };
   }
 }

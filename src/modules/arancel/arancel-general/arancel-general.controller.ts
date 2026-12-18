@@ -18,6 +18,7 @@ import {
   Query,
   UseGuards,
   ParseArrayPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -208,6 +209,14 @@ export class ArancelGeneralController {
   })
   obtenerPorId(@Param('id') id: string) {
     return this.arancelGeneralService.BuscarPorId(id);
+  }
+
+  // arancel-general.controller.ts
+  @Get('preview-codigo/:unidadEjecutoraId')
+  async previewCodigo(
+    @Param('unidadEjecutoraId', ParseUUIDPipe) unidadEjecutoraId: string,
+  ) {
+    return this.arancelGeneralService.previewCodigo(unidadEjecutoraId);
   }
 
   /*

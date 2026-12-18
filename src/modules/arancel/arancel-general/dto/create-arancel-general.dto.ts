@@ -24,15 +24,6 @@ export class CreateArancelGeneralDto {
   })
   nombre!: string;
 
-  @ApiProperty({
-    description: 'Código del arancel general.',
-    example: 'ARG-001',
-    maxLength: 150,
-  })
-  @IsNotEmpty({ message: 'El código no puede estar vacío' })
-  @IsString({ message: 'El código debe ser un texto' })
-  codigo!: string;
-
   @ApiPropertyOptional({
     description: 'Descripción general del arancel.',
     example: 'ARANCEL CORRESPONDIENTE A SERVICIOS ADMINISTRATIVOS.',

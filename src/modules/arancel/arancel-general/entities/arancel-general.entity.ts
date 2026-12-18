@@ -48,19 +48,16 @@ export class ArancelGeneral {
    */
   @Column({
     type: 'uuid',
-    name: 'organizacion_id',
+    name: 'id_unidad_ejecutora',
   })
   unidad_ejecutora_id!: string;
 
-  /*
-   * Relación con la unidad ejecutora.
-   */
   @ManyToOne(() => UnidadEjecutora, {
     nullable: false,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({
-    name: 'organizacion_id',
+    name: 'id_unidad_ejecutora',
     referencedColumnName: 'id',
   })
   unidad_ejecutora!: UnidadEjecutora;

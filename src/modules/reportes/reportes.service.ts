@@ -277,7 +277,7 @@ export class ReportesService {
           LEFT JOIN catalogo.persona_juridica pj ON pj.id = tp.persona_juridica_id
           LEFT JOIN arancel.arancel_detalle ad ON ad.id = i.arancel_detalle_id
           LEFT JOIN arancel.arancel_general ag ON ag.id = ad.arancel_general_id
-          LEFT JOIN arancel.unidad_ejecutora ue ON ue.id = ag.organizacion_id
+          LEFT JOIN arancel.unidad_ejecutora ue ON ue.id = ag.id_unidad_ejecutora
           LEFT JOIN LATERAL (
             SELECT l0.* FROM tramite_vut.liquidacion l0
             WHERE l0.ingreso_tramite_id = i.id AND l0.estado = 'ACTIVO' AND l0._deleted_at IS NULL
@@ -413,7 +413,7 @@ export class ReportesService {
         JOIN tramite_vut.liquidacion_detalle ld ON ld.liquidacion_id = l.id
         JOIN arancel.arancel_detalle ad ON ad.id = ld.arancel_detalle_id
         LEFT JOIN arancel.arancel_general ag ON ag.id = ad.arancel_general_id
-        LEFT JOIN arancel.unidad_ejecutora ue ON ue.id = ag.organizacion_id
+        LEFT JOIN arancel.unidad_ejecutora ue ON ue.id = ag.id_unidad_ejecutora
         WHERE i.estado = 'ACTIVO' AND i._deleted_at IS NULL
           AND t._deleted_at IS NULL AND l.estado = 'ACTIVO' AND l._deleted_at IS NULL
           AND ld.estado = 'ACTIVO' AND ld._deleted_at IS NULL
@@ -436,35 +436,22 @@ export class ReportesService {
     );
   }
 
+  /**
+   * Condición común de cuentas bancarias válidas para un módulo:
+   * la cuenta debe pertenecer a una unidad organizacional que tenga
+   * al menos un tipo de trámite activo del grupo del módulo
+   * (ARANCEL para tramite-aranceles, TRIBUTARIO para tributaria).
+   */
   private condicionCuentaModulo(modulo: ReporteId) {
-    const tienePagosModulo =
-      modulo === 'tramite-aranceles'
-        ? `EXISTS (
-            SELECT 1 FROM pago.pago p
-            WHERE p.cuenta_bancaria_id = cb.id
-              AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
-              AND EXISTS (
-                SELECT 1 FROM tramite_vut.ingreso_tramite i
-                WHERE i.tramite_id = p.tramite_id
-                  AND i.estado = 'ACTIVO' AND i._deleted_at IS NULL
-              )
-          )`
-        : `EXISTS (
-            SELECT 1 FROM pago.pago p
-            WHERE p.cuenta_bancaria_id = cb.id
-              AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
-              AND EXISTS (
-                SELECT 1 FROM tributaria.liquidacion l
-                WHERE l.tramite_id = p.tramite_id
-                  AND l.estado = 'ACTIVO' AND l._deleted_at IS NULL
-              )
-          )`;
-    const tienePagosAlgunModulo = `EXISTS (
-      SELECT 1 FROM pago.pago p
-      WHERE p.cuenta_bancaria_id = cb.id
-        AND p.estado = 'ACTIVO' AND p._deleted_at IS NULL
+    const grupo =
+      modulo === 'tramite-aranceles' ? 'ARANCEL' : 'TRIBUTARIO';
+    return `EXISTS (
+      SELECT 1 FROM tramite.tipo_tramite tt
+      WHERE tt.unidad_organizacional_id = cb.unidad_organizacional_id
+        AND upper(tt.grupo) = '${grupo}'
+        AND tt.estado = 'ACTIVO'
+        AND tt._deleted_at IS NULL
     )`;
-    return `(${tienePagosModulo} OR NOT ${tienePagosAlgunModulo})`;
   }
 
   async listarCuentasBancariasPorModulo(modulo: ReporteId) {

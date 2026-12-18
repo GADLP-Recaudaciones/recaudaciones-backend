@@ -31,6 +31,7 @@ export function mapearArancelCompleto(
       nro_arancel: detalle.nro_arancel,
       grupo: detalle.grupo,
       descripcion: detalle.descripcion,
+      codigo_anterior: detalle.codigo_anterior ?? null,
       estado: detalle.estado,
 
       tarifas: (detalle.tarifas ?? []).map((tarifa) => ({
@@ -38,6 +39,9 @@ export function mapearArancelCompleto(
         vigente_desde: tarifa.vigente_desde,
         vigente_hasta: tarifa.vigente_hasta,
         monto: tarifa.monto,
+        tipo: tarifa.tipo,
+        descripcion: tarifa.descripcion ?? null,
+        tipo_moneda: tarifa.tipo_moneda,
         estado: tarifa.estado,
       })),
 
@@ -68,6 +72,7 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.padre.nro_arancel,
             descripcion: relacion.padre.descripcion,
             grupo: relacion.padre.grupo,
+            codigo_anterior: relacion.padre.codigo_anterior ?? null,
             estado: relacion.padre.estado,
             tarifas: (relacion.padre.tarifas ?? [])
               .filter((t) => t._deleted_at === null)
@@ -81,6 +86,9 @@ export function mapearArancelCompleto(
                 vigente_desde: t.vigente_desde,
                 vigente_hasta: t.vigente_hasta,
                 monto: t.monto,
+                tipo: t.tipo,
+                descripcion: t.descripcion,
+                tipo_moneda: t.tipo_moneda,
                 estado: t.estado,
               })),
           },
@@ -102,6 +110,7 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.hijo.nro_arancel,
             descripcion: relacion.hijo.descripcion,
             grupo: relacion.hijo.grupo,
+            codigo_anterior: relacion.hijo.codigo_anterior ?? null,
             estado: relacion.hijo.estado,
             tarifas: (relacion.hijo.tarifas ?? [])
               .filter((t) => t._deleted_at === null)
@@ -115,6 +124,9 @@ export function mapearArancelCompleto(
                 vigente_desde: t.vigente_desde,
                 vigente_hasta: t.vigente_hasta,
                 monto: t.monto,
+                tipo: t.tipo,
+                descripcion: t.descripcion,
+                tipo_moneda: t.tipo_moneda,
                 estado: t.estado,
               })),
           },

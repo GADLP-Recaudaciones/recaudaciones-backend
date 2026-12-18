@@ -86,6 +86,18 @@ export class ArancelDetalle {
     name: 'descripcion',
   })
   descripcion!: string;
+
+  /*
+   * Código anterior del arancel.
+   * Puede ser nulo cuando no existe un código histórico.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'codigo_anterior',
+    length: 50,
+    nullable: true,
+  })
+  codigo_anterior!: string | null;
   /*
    * Estado del registro: ACTIVO / INACTIVO.
    */

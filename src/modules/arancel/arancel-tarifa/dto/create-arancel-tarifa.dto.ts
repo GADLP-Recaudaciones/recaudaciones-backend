@@ -1,13 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsPositive,
+  IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class CreateArancelTarifaDto {
   @ApiProperty({
@@ -59,4 +62,46 @@ export class CreateArancelTarifaDto {
   )
   @IsPositive({ message: 'El monto debe ser mayor que cero.' })
   monto!: number;
+
+  @ApiPropertyOptional({
+    description: 'Tipo de tarifa: FIJO o PORCENTAJE.',
+    example: 'FIJO',
+    enum: ['FIJO', 'PORCENTAJE'],
+    default: 'FIJO',
+  })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'El tipo debe ser un texto.' })
+  @IsIn(['FIJO', 'PORCENTAJE'], {
+    message: 'El tipo debe ser FIJO o PORCENTAJE.',
+  })
+  tipo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Descripción de la tarifa.',
+    example: 'Tarifa base para certificación de documentos.',
+    nullable: true,
+  })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'La descripción debe ser un texto.' })
+  descripcion?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Tipo de moneda: Bs o $us.',
+    example: 'Bs',
+    enum: ['Bs', '$us'],
+    default: 'Bs',
+  })
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @IsString({ message: 'El tipo de moneda debe ser un texto.' })
+  @MaxLength(10)
+  tipo_moneda?: string;
 }

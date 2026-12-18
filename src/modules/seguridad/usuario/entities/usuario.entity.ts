@@ -79,6 +79,16 @@ export class Usuario {
     length: 30,
   })
   ci!: string;
+
+  /** Nombres del usuario. */
+  @Column({
+    name: 'nombres',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  nombres!: string | null;
+  
   /**
    * Hash bcrypt de la contraseña local.
    *
@@ -95,14 +105,7 @@ export class Usuario {
     select: false,
   })
   passwordHash!: string | null;
-  /** Nombres del usuario. */
-  @Column({
-    name: 'nombres',
-    type: 'varchar',
-    length: 100,
-    nullable: true,
-  })
-  nombres!: string | null;
+
 
   /** Apellido paterno del usuario. */
   @Column({

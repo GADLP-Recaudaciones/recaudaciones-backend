@@ -7,12 +7,16 @@ export function mapearRespuesta(tarifa: ArancelTarifa): ArancelTarifaResponse {
     arancel_detalle_id: tarifa.arancel_detalle_id,
 
     nro_arancel: tarifa.arancel_detalle?.nro_arancel ?? null,
-    descripcion: tarifa.arancel_detalle?.descripcion ?? null,
+    descripcion_detalle: tarifa.arancel_detalle?.descripcion ?? null,
 
     vigente_desde: tarifa.vigente_desde,
     vigente_hasta: tarifa.vigente_hasta,
     monto: String(tarifa.monto),
+    tipo: tarifa.tipo,
+    descripcion: tarifa.descripcion ?? null,
+    tipo_moneda: tarifa.tipo_moneda,
     estado: tarifa.estado,
+
     _created_at: tarifa._created_at,
     _updated_at: tarifa._updated_at,
     _deleted_at: tarifa._deleted_at,

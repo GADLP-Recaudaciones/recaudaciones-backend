@@ -727,8 +727,8 @@ export class CalculoTributarioService {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: {
-        // ✅ CAMBIO: el titular ahora cuelga de tramite.personas (tramite_persona)
         tramite: {
+          tipo_tramite: true,
           personas: {
             persona_natural: true,
             persona_juridica: true,
@@ -967,6 +967,7 @@ export class CalculoTributarioService {
           }));
       return await this.generarFormularioVectorial({
         nroTramite: transmision.tramite.nro_tramite,
+        tipoTramite: transmision.tramite.tipo_tramite.nombre,
         transmisionId: transmision.id,
         fechaLiquidacion: fecha(
           transmision.fecha_liquidacion ?? calculo.fecha_calculo,
@@ -1054,6 +1055,7 @@ export class CalculoTributarioService {
         }));
     return await this.generarFormularioVectorial({
       nroTramite: transmision.tramite.nro_tramite,
+      tipoTramite: transmision.tramite.tipo_tramite.nombre,
       transmisionId: transmision.id,
       fechaLiquidacion: fecha(
         transmision.fecha_liquidacion ?? calculo.fecha_calculo,
@@ -1119,6 +1121,7 @@ export class CalculoTributarioService {
 
   private async generarFormularioVectorial(datos: {
     nroTramite: string;
+    tipoTramite: string;
     transmisionId: string;
     fechaLiquidacion: string;
     tipoTransmision: string;
@@ -1398,14 +1401,14 @@ export class CalculoTributarioService {
       ${texto(50, 192, 70, 'C.I./NIT:', 12)}${texto(303, 192, 145, 'TELÉFONO/CELULAR:', 12)}${texto(626, 192, 330, 'PERSONA NATURAL / EMPRESA UNIPERSONAL', 12)}${texto(1009, 192, 150, 'PERSONA JURÍDICA:', 12)}
       ${linea(297, 176, 297, 196)}${linea(622, 176, 622, 196)}${linea(999, 176, 999, 196)}
       ${texto(249, 126, 38, diaLiquidacion, 13, 600)}${texto(343, 126, 54, mesLiquidacion, 13, 600)}${texto(455, 126, 52, anioLiquidacion, 13, 600)}
-      ${marca(715, 111, /ENTRE_VIVOS/i.test(datos.tipoTransmision))}${texto(530, 126, 176, 'TRANSMISIÓN ENTRE VIVOS', 12)}${marca(840, 111, /SUCESION/i.test(datos.tipoTransmision))}${texto(759, 126, 76, 'SUCESIÓN', 12)}${texto(892, 126, 260, `NÚMERO DE TRÁMITE: ${datos.nroTramite}`, 12)}
+      ${marca(715, 111, /ENTRE_VIVOS/i.test(datos.tipoTransmision))}${texto(530, 126, 176, 'TRANSMISIÓN ENTRE VIVOS', 12)}${marca(840, 111, /SUCESION/i.test(datos.tipoTransmision))}${texto(759, 126, 76, 'SUCESIÓN', 12)}      ${texto(892, 126, 260, `NÚMERO DE TRÁMITE: ${datos.nroTramite}`, 12)}${texto(892, 148, 260, `TIPO DE TRÁMITE: ${datos.tipoTramite}`, 12)}${texto(892, 126, 260, `NÚMERO DE TRÁMITE: ${datos.nroTramite}`, 12)}${texto(892, 148, 260, `TIPO DE TRÁMITE: ${datos.tipoTramite}`, 12)}${texto(892, 148, 260, `TIPO DE TRÁMITE: ${datos.tipoTramite}`, 12)}
       ${texto(400, 149, 805, datos.nombreBeneficiario, 13, 500)}${texto(285, 171, 920, datos.domicilioBeneficiario, 12)}${texto(125, 192, 165, datos.documentoBeneficiario, 12)}${texto(454, 192, 160, datos.telefonoBeneficiario, 12)}${marca(965, 180, datos.beneficiarioNatural)}${marca(1180, 180, !datos.beneficiarioNatural)}
       ${banda(35, 196, 1205, 'DATOS DE LOS ACTUANTES EN LA OPERACIÓN', 'II')}
       ${linea(35, 226, 1240, 226)}${linea(35, 249, 1240, 249)}${linea(35, 271, 1240, 271)}${linea(35, 293, 1240, 293)}${linea(35, 315, 1240, 315)}${linea(35, 337, 1240, 337)}${linea(35, 359, 1240, 359)}${datos.esInmueble ? linea(35, 375, 1240, 375) : ''}
       ${linea(327, 226, 327, 375)}${linea(555, 226, 555, 375)}${linea(630, 226, 630, 375)}${linea(922, 226, 922, 375)}${linea(1150, 226, 1150, 375)}
       ${texto(181, 244, 282, 'ENAJENANTE O CEDENTE', 12, 400, 'middle')}${texto(441, 244, 218, 'DOMICILIO', 12, 400, 'middle')}${texto(592, 244, 70, 'Participación %', 11, 400, 'middle')}${texto(776, 244, 282, 'ADQUIRIENTES O CESIONARIOS', 12, 400, 'middle')}${texto(1036, 244, 218, 'DOMICILIO', 12, 400, 'middle')}${texto(1195, 244, 80, 'Participación %', 11, 400, 'middle')}
       ${filasActuantes}
-      ${banda(35, datos.esInmueble ? 375 : 354, 530, tituloSeccionIII, 'III')}${banda(573, datos.esInmueble ? 375 : 354, 667, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 'IV')}
+      ${banda(35, datos.esInmueble ? 375 : 354, 530, tituloSeccionIII, 'III')}${caja(607, datos.esInmueble ? 375 : 354, 633, 25, '#fff')}<circle cx="593" cy="${(datos.esInmueble ? 375 : 354) + 12.5}" r="11" fill="#caa24c"/><text x="593" y="${(datos.esInmueble ? 375 : 354) + 16}" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">IV</text>${texto(615, (datos.esInmueble ? 375 : 354) + 18, 620, 'NÚMERO DE ORDEN Y/O TRÁMITE EN CASO DE RECTIFICACIÓN:', 13, 700, 'start')}
       ${
         datos.esInmueble
           ? `
@@ -1474,9 +1477,9 @@ export class CalculoTributarioService {
       ${/* Bloque V: título con ancho suficiente para no cortar la "R", e IMPORTES más angosto. */ ''}
       ${/* Título V: banda ancha hasta x=860 y texto con fuente 13 (banda usa 16 fijo, así que se dibuja aparte). */ ''}
       ${caja(573, 400, 287, 25, '#caa24c')}
-      <circle cx="561" cy="412.5" r="11" fill="#caa24c"/><text x="561" y="416" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">V</text>
-      ${texto(716, 417, 280, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 13, 700, 'middle')}${caja(860, 400, 140, 25, '#caa24c')}${texto(930, 418, 130, 'IMPORTES', 14, 700, 'middle')}
-      ${linea(573, 421, 1000, 421)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 260, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${/* Línea vertical del importe solo en filas de datos. */ ''}${linea(860, 421, 860, 509)}${linea(860, 531, 860, 553)}${linea(860, 575, 860, 707)}
+      <circle cx="590" cy="412.5" r="11" fill="#caa24c" stroke="#fff" stroke-width="2"/><text x="590" y="416" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">V</text>
+      ${texto(730, 417, 270, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 13, 700, 'middle')}${caja(860, 400, 140, 25, '#caa24c')}${texto(930, 418, 130, 'IMPORTES', 14, 700, 'middle')}
+      ${linea(573, 425, 1000, 425)}${linea(573, 443, 1000, 443)}${linea(573, 465, 1000, 465)}${linea(573, 487, 1000, 487)}${linea(573, 509, 1000, 509)}${texto(579, 526, 260, 'PAGOS A CUENTA', 13, 700)}${linea(573, 531, 1000, 531)}${linea(573, 553, 1000, 553)}${texto(579, 570, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 13, 700)}${linea(573, 575, 1000, 575)}${linea(573, 597, 1000, 597)}${linea(573, 619, 1000, 619)}${linea(573, 641, 1000, 641)}${linea(573, 663, 1000, 663)}${linea(573, 685, 1000, 685)}${linea(573, 707, 1000, 707)}${/* Línea vertical del importe solo en filas de datos. */ ''}${linea(860, 421, 860, 509)}${linea(860, 531, 860, 553)}${linea(860, 575, 860, 707)}
       ${/* Cuadrante del sello: se alarga hacia abajo hasta la línea de Observaciones (y=765). */ ''}
       ${caja(1000, 400, 240, 365)}
       ${caja(1065, 415, 110, 110, '#fff')}
@@ -1489,7 +1492,7 @@ export class CalculoTributarioService {
       ${texto(579, 741, 70, 'Son:', 12)}${linea(611, 743, 998, 743)}${texto(1000, 741, 60, 'Bolivianos.', 12, 400, 'end')}${texto(615, 738, 380, `${numeroEnLetras(datos.totalPagar)} ${String(Math.round((Math.abs(datos.totalPagar) % 1) * 100)).padStart(2, '0')}/100`, 10)}
       ${texto(579, 761, 110, 'Observaciones:', 12)}${linea(668, 763, 1230, 763)}${texto(670, 761, 552, datos.observaciones, 11)}${linea(573, 765, 1240, 765)}
       ${linea(573, 421, 573, 707)}${linea(1000, 400, 1000, 707)}
-      ${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}
+      ${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}${texto(1230, 783, 150, fechaFormatoBoliviano(new Date()), 7, 400, 'end')}
     </svg>`;
     const numeroFormulario = datos.esInmueble ? '01' : '02';
     const tituloFormulario = datos.esInmueble
@@ -1863,6 +1866,7 @@ export class CalculoTributarioService {
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: {
         tramite: {
+          tipo_tramite: true,
           personas: {
             persona_natural: true,
             persona_juridica: true,
@@ -2430,6 +2434,7 @@ export class CalculoTributarioService {
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: {
         tramite: {
+          tipo_tramite: true,
           personas: {
             persona_natural: true,
             persona_juridica: true,
