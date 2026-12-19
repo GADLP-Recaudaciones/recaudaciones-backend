@@ -314,6 +314,10 @@ export class ArancelDetalleService {
         },
         {
           ...filtroBase,
+          codigo_anterior: busqueda,
+        },
+        {
+          ...filtroBase,
           arancel_general: {
             nombre: busqueda,
           },
@@ -370,7 +374,6 @@ export class ArancelDetalleService {
       throw error;
     }
   }
-
   // ============================================================
   //  BUSCAR POR ID
   // ============================================================

@@ -16,6 +16,8 @@ import { RequisitoTributario } from '../requisito-tributario/entities/requisito-
 import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 import { CalculoTributarioModule } from '../calculo-tributario/calculo-tributario.module';
 import { CalculoTributario } from '../calculo-tributario/entities/calculo-tributario.entity';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -40,6 +42,8 @@ import { CalculoTributario } from '../calculo-tributario/entities/calculo-tribut
       RequisitoTributario,
       RequisitoTransmision,
       CalculoTributario,
+      Pago,
+      SujetoTransmision,
     ]),
     CalculoTributarioModule,
   ],

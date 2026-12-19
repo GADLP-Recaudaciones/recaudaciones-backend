@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
-import { generarQrBuffer } from '../util/qr.util';
+import { generarQrBuffer } from '../../util/qr.util';
 
 interface CoordenadaFormulario {
   page: number;
@@ -13,6 +13,29 @@ interface CoordenadaFormulario {
 const PAGE_WIDTH = 936;
 const PAGE_HEIGHT = 572;
 const TAMANIO_FUENTE = 8;
+
+const MESES_NUMERO: Record<string, string> = {
+  ENERO: '01',
+  FEBRERO: '02',
+  MARZO: '03',
+  ABRIL: '04',
+  MAYO: '05',
+  JUNIO: '06',
+  JULIO: '07',
+  AGOSTO: '08',
+  SEPTIEMBRE: '09',
+  OCTUBRE: '10',
+  NOVIEMBRE: '11',
+  DICIEMBRE: '12',
+};
+
+function mesANumero(valor: string): string {
+  const limpio = valor.trim().toUpperCase();
+  if (/^\d{1,2}$/.test(limpio)) {
+    return limpio.padStart(2, '0');
+  }
+  return MESES_NUMERO[limpio] ?? valor;
+}
 
 const COORDENADAS_FORMULARIO: Record<string, CoordenadaFormulario> = {
   fecha_liquidacion_dia: { page: 1, x: 198, y: 516, width: 24, height: 9 },
@@ -114,7 +137,6 @@ export class Formulario01PdfService {
     transmisionId: string,
     datos: { campos: Record<string, any> },
   ): Promise<Buffer> {
-    // Generamos el QR antes de la promesa para evitar callbacks async.
     const urlVerificacion = `${this.frontendUrl}/verificacion/${transmisionId}`;
     const qrBuffer = await generarQrBuffer(urlVerificacion);
 
@@ -132,14 +154,20 @@ export class Formulario01PdfService {
         doc.on('end', () => resolve(Buffer.concat(chunks)));
         doc.on('error', reject);
 
-        // Solo datos pintados en sus coordenadas.
         for (const [nombreCampo, valor] of Object.entries(datos.campos)) {
           const coordenada = COORDENADAS_FORMULARIO[nombreCampo];
           if (!coordenada || valor === null || valor === undefined) continue;
 
-          const texto = String(valor).trim();
+          let texto = String(valor).trim();
           if (!texto) continue;
           if (nombreCampo === 'qr') continue;
+
+          if (
+            nombreCampo === 'fecha_liquidacion_mes' ||
+            nombreCampo === 'inmueble_fecha_mes'
+          ) {
+            texto = mesANumero(texto);
+          }
 
           doc
             .font('Helvetica')
@@ -151,7 +179,6 @@ export class Formulario01PdfService {
             });
         }
 
-        // QR.
         const qrCoordenada = COORDENADAS_FORMULARIO.qr;
         doc.image(qrBuffer, qrCoordenada.x, PAGE_HEIGHT - qrCoordenada.y, {
           width: 54,

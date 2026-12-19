@@ -9,6 +9,7 @@ import { LiquidacionDetalle } from '../liquidicacion-detalle/entities/liquidicac
 import { LiquidicacionDetalleModule } from '../liquidicacion-detalle/liquidicacion-detalle.module';
 import { ArancelTarifaModule } from 'src/modules/arancel/arancel-tarifa/arancel-tarifa.module';
 import { ArancelDetalleModule } from 'src/modules/arancel/arancel-detalle/arancel-detalle.module';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { ArancelDetalleModule } from 'src/modules/arancel/arancel-detalle/arance
       Tramite,
       Usuario,
       LiquidacionDetalle,
+      Pago,
     ]),
     LiquidicacionDetalleModule,
     ArancelTarifaModule,

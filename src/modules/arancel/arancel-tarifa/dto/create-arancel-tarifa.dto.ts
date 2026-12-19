@@ -9,6 +9,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -53,20 +54,19 @@ export class CreateArancelTarifaDto {
   @ApiProperty({
     description: 'Monto económico de la tarifa.',
     example: 150.5,
-    minimum: 0.01,
+    minimum: 0,
   })
   @Type(() => Number)
   @IsNumber(
     { maxDecimalPlaces: 2 },
     { message: 'El monto debe ser un número válido con máximo 2 decimales.' },
   )
-  @IsPositive({ message: 'El monto debe ser mayor que cero.' })
+  @Min(0, { message: 'El monto debe ser mayor o igual a cero.' })
   monto!: number;
 
   @ApiPropertyOptional({
     description: 'Tipo de tarifa: FIJO o PORCENTAJE.',
     example: 'FIJO',
-    enum: ['FIJO', 'PORCENTAJE'],
     default: 'FIJO',
   })
   @Transform(({ value }: { value: unknown }): unknown =>
@@ -74,9 +74,6 @@ export class CreateArancelTarifaDto {
   )
   @IsOptional()
   @IsString({ message: 'El tipo debe ser un texto.' })
-  @IsIn(['FIJO', 'PORCENTAJE'], {
-    message: 'El tipo debe ser FIJO o PORCENTAJE.',
-  })
   tipo?: string;
 
   @ApiPropertyOptional({

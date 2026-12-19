@@ -14,6 +14,8 @@ export interface DetalleLiquidacionPdf {
 export interface DatosLiquidacionPdf {
   numero: string;
   fecha: string; // YYYY-MM-DD
+  numeroCuenta: string;
+  nombreCuenta: string;
   nroTramite: string;
   titulares: PersonaLiquidacionPdf[];
   representantes: PersonaLiquidacionPdf[];

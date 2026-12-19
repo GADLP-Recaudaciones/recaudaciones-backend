@@ -152,21 +152,59 @@ export class TramiteAdjuntoService {
     return { message: 'Descripción del adjunto actualizada correctamente.' };
   }
 
-  async cambiarEstado(id: string, userId: string) {
-    const adjunto = await this.repository.findOne({ where: { id } });
-    if (!adjunto)
-      throw new NotFoundException('No se encontró el archivo adjunto.');
-    adjunto.estado = adjunto.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    const ahora = new Date();
-    adjunto.deleted_at = adjunto.estado === 'INACTIVO' ? ahora : null;
-    adjunto.user_delete = adjunto.estado === 'INACTIVO' ? userId : null;
-    adjunto.user_update = userId;
-    adjunto.updated_at = ahora;
-    await this.repository.save(adjunto);
-    return {
-      message: `Adjunto ${adjunto.estado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente.`,
-    };
+
+async cambiarEstado(id: string, userId: string) {
+  const adjunto = await this.repository.findOne({ where: { id } });
+
+  if (!adjunto)
+    throw new NotFoundException('No se encontró el archivo adjunto.');
+
+  adjunto.estado =
+    adjunto.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+
+  const ahora = new Date();
+
+  adjunto.deleted_at =
+    adjunto.estado === 'INACTIVO' ? ahora : null;
+
+  adjunto.user_delete =
+    adjunto.estado === 'INACTIVO' ? userId : null;
+
+  adjunto.user_update = userId;
+  adjunto.updated_at = ahora;
+
+  await this.repository.save(adjunto);
+
+  if (adjunto.estado === 'INACTIVO') {
+    try {
+      const rutaAbsoluta = resolve(process.cwd(), adjunto.ruta);
+
+      const rutaRelativa = relative(
+        resolve(this.carpetaBase),
+        rutaAbsoluta,
+      );
+
+      if (
+        rutaRelativa &&
+        rutaRelativa !== '..' &&
+        !rutaRelativa.startsWith(`..${sep}`) &&
+        !isAbsolute(rutaRelativa)
+      ) {
+        await unlink(rutaAbsoluta);
+      }
+    } catch {
+      // Si el archivo físico ya no existe,
+      // no se interrumpe la inactivación.
+    }
   }
+
+  return {
+    message: `Adjunto ${
+      adjunto.estado === 'ACTIVO' ? 'activado' : 'inactivado'
+    } correctamente.`,
+  };
+}
+
 
   private respuesta(adjunto: TramiteAdjunto) {
     return {

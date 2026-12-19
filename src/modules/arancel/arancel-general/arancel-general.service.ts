@@ -348,6 +348,17 @@ export class ArancelGeneralService {
         });
       }
 
+      // 👇 ORDENAR POR nro_arancel (00001, 00002, ..., 00040)
+      detalles.sort((a, b) => {
+        const nroA = a.nro_arancel ?? '';
+        const nroB = b.nro_arancel ?? '';
+
+        return nroA.localeCompare(nroB, undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        });
+      });
+
       arancel.detalles = detalles;
 
       return mapearArancelCompleto(arancel);

@@ -2,13 +2,11 @@ import {
   Entity,
   Column,
   ManyToOne,
-  OneToMany,
   JoinColumn,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { ArancelDetalle } from '../../arancel-detalle/entities/arancel-detalle.entity';
-import { ArancelCalculoDetalle } from '../../arancel-calculo-detalles/entities/arancel-calculo-detalle.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 @Entity({ schema: 'arancel', name: 'arancel_calculo' })
@@ -48,6 +46,47 @@ export class ArancelCalculo {
     nullable: true,
   })
   vigencia_hasta!: Date | null;
+
+  /*
+   * Tipo de origen del cálculo:
+   *  - SISTEMA: el valor se calcula automáticamente
+   *  - USUARIO: el valor lo ingresa el usuario
+   */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'origen_calculo',
+  })
+  origen_calculo!: string;
+
+  /*
+   * Tipo de cálculo (discriminador para el switch).
+   * Ej: 'FIJO', 'PORCENTAJE', 'RANGO', 'FORMULA', 'INPUT_USUARIO', etc.
+   */
+  @Column({
+    type: 'varchar',
+    length: 50,
+    name: 'tipo_calculo',
+  })
+  tipo_calculo!: string;
+
+  /*
+   * Configuración completa del cálculo en JSONB.
+   * Estructura común:
+   * {
+   *   version: 1,
+   *   origen: 'SISTEMA' | 'USUARIO',
+   *   tipo: 'FIJO' | 'PORCENTAJE' | 'RANGO' | 'FORMULA' | 'INPUT_USUARIO',
+   *   parametros: { ... },        // común / metadatos
+   *   calculo: { ... }            // varía según tipo -> switch
+   * }
+   */
+  @Column({
+    type: 'jsonb',
+    name: 'configuracion',
+    default: () => "'{}'::jsonb",
+  })
+  configuracion!: Record<string, any>;
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
@@ -156,7 +195,4 @@ export class ArancelCalculo {
     referencedColumnName: 'id',
   })
   _user_delete_relacion!: Usuario | null;
-
-  @OneToMany(() => ArancelCalculoDetalle, (detalle) => detalle.arancel_calculo)
-  detalles!: ArancelCalculoDetalle[];
 }

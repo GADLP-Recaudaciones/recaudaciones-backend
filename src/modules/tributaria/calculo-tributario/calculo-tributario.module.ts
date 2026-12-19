@@ -12,9 +12,15 @@ import { Ufv } from 'src/modules/catalogo/ufv/entities/ufv.entity';
 import { Calendario } from 'src/modules/catalogo/calendario/entities/calendario.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
-import { ProformaTributariaPdfBuilder } from './pdf/proforma-tributaria-pdf.builder';
-import { Formulario01PdfService } from './pdf/formulario-01-pdf.service';
-import { Formulario02PdfService } from './pdf/formulario-02-pdf.service';
+import { ProformaTributariaPdfBuilder } from './proforma/proforma-tributaria-pdf.builder';
+import { ProformaHtmlBuilder } from './proforma/proforma-html.builder';
+import { ProformaService } from './proforma/proforma.service';
+import { Formulario01PdfService } from './formulario/puntos/formulario-01-pdf.service';
+import { Formulario02PdfService } from './formulario/puntos/formulario-02-pdf.service';
+import { FormularioDeclaracionHtmlBuilder } from './formulario/dibujo/formulario-declaracion-html.builder';
+import { FormularioDeclaracionPdfBuilder } from './formulario/dibujo/formulario-declaracion-pdf.builder';
+import { FormularioDeclaracionService } from './formulario/formulario-declaracion.service';
+import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -36,14 +42,20 @@ import { Formulario02PdfService } from './pdf/formulario-02-pdf.service';
       Calendario,
       Pago,
       SujetoTransmision,
+      CuentaBancaria,
     ]),
   ],
   controllers: [CalculoTributarioController],
   providers: [
     CalculoTributarioService,
     ProformaTributariaPdfBuilder,
+    ProformaHtmlBuilder,
+    ProformaService,
     Formulario01PdfService,
     Formulario02PdfService,
+    FormularioDeclaracionHtmlBuilder,
+    FormularioDeclaracionPdfBuilder,
+    FormularioDeclaracionService,
   ],
   exports: [CalculoTributarioService],
 })

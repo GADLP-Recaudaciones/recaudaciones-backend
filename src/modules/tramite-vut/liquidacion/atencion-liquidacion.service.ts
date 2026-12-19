@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, ILike, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { ArancelDetalle } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle.entity';
 import { ArancelTarifa } from 'src/modules/arancel/arancel-tarifa/entities/arancel-tarifa.entity';
 import { DetalleLiquidacion } from '../detalle-liquidacion/entities/detalle-liquidacion.entity';
@@ -27,6 +27,7 @@ import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import * as path from 'path';
 import * as fs from 'fs';
+import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -55,6 +56,9 @@ export class AtencionLiquidacionService {
     private readonly liquidacionPdfBuilder: LiquidacionPdfBuilder,
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
+
+    @InjectRepository(CuentaBancaria)
+    private readonly cuentaBancariaRepository: Repository<CuentaBancaria>,
   ) {}
   private readonly rutaLogoSimple = path.join(
     process.cwd(),
@@ -338,7 +342,9 @@ export class AtencionLiquidacionService {
 
     // Logos embebidos como data URI para que la impresión no dependa de rutas HTTP.
     const logoSimpleDataUri = this.leerLogoComoDataUri(this.rutaLogoSimple);
-    const logoMarcaAguaDataUri = this.leerLogoComoDataUri(this.rutaLogoMarcaAgua);
+    const logoMarcaAguaDataUri = this.leerLogoComoDataUri(
+      this.rutaLogoMarcaAgua,
+    );
 
     // Contenido de cada copia.
     const comprobanteHtml = `
@@ -515,9 +521,7 @@ export class AtencionLiquidacionService {
       position: absolute;
       inset: 0;
       background-image: ${
-        logoMarcaAguaDataUri
-          ? `url("${logoMarcaAguaDataUri}")`
-          : 'none'
+        logoMarcaAguaDataUri ? `url("${logoMarcaAguaDataUri}")` : 'none'
       };
       background-repeat: no-repeat;
       background-position: center center;
@@ -909,19 +913,33 @@ export class AtencionLiquidacionService {
             'Uno de los aranceles seleccionados ya no está activo.',
           );
         }
-        const { permite_calculo: permiteCalculo } =
-          await this.arancelCalculoService.tieneConfiguracion(arancel.id);
-        const montoBase = concepto.monto_base ?? 0;
+
+        const {
+          permite_calculo: permiteCalculo,
+          campo_input: campoInput,
+          valor_referencia: valorReferencia,
+        } = await this.arancelCalculoService.tieneConfiguracion(arancel.id);
+
+        let montoBase = concepto.monto_base ?? 0;
         let montoUnitario: number;
+
         if (permiteCalculo) {
-          if (!Number.isFinite(montoBase) || montoBase < 0) {
-            throw new BadRequestException(
-              `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
-            );
+          let input: Record<string, unknown> = {};
+
+          if (campoInput) {
+            if (!Number.isFinite(montoBase) || montoBase < 0) {
+              throw new BadRequestException(
+                `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
+              );
+            }
+            input = { [campoInput]: montoBase };
+          } else if (valorReferencia !== undefined) {
+            montoBase = valorReferencia;
           }
-          const calculo = await this.arancelCalculoService.calcular(
+
+          const calculo = await this.arancelCalculoService.calcularSwitch(
             arancel.id,
-            montoBase,
+            input,
           );
           montoUnitario = calculo.monto_a_pagar;
         } else {
@@ -955,6 +973,7 @@ export class AtencionLiquidacionService {
           }
           montoUnitario = Number(tarifas[0].monto);
         }
+
         const precioCentavos = Math.round(montoUnitario * 100);
         const subtotalCentavos = precioCentavos * concepto.cantidad;
         if (
@@ -966,10 +985,7 @@ export class AtencionLiquidacionService {
             `El importe de ${arancel.nro_arancel} está fuera del rango permitido.`,
           );
         }
-        // precio_unitario y sub_total del cliente son solo valores de vista
-        // previa: la tarifa puede cambiar mientras el formulario está abierto.
-        // Siempre se persisten los importes recalculados con la configuración
-        // vigente del backend para evitar guardar precios manipulados u obsoletos.
+
         return {
           arancel,
           cantidad: concepto.cantidad,
@@ -980,6 +996,7 @@ export class AtencionLiquidacionService {
         };
       }),
     );
+
     const totalCentavos = conceptosPreparados.reduce(
       (total, concepto) => total + concepto.subtotalCentavos,
       0,
@@ -1005,11 +1022,11 @@ export class AtencionLiquidacionService {
       if (yaGenerada) {
         const pagosRegistrados: { id: string }[] = await manager.query(
           `SELECT id
-           FROM pago.pago
-           WHERE tramite_id = $1
-             AND estado = 'ACTIVO'
-             AND _deleted_at IS NULL
-           LIMIT 1`,
+         FROM pago.pago
+         WHERE tramite_id = $1
+           AND estado = 'ACTIVO'
+           AND _deleted_at IS NULL
+         LIMIT 1`,
           [ingreso.tramite_id],
         );
         if (
@@ -1213,6 +1230,11 @@ export class AtencionLiquidacionService {
       where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
       relations: {
         tramite: true,
+        arancel_detalle: {
+          arancel_general: {
+            unidad_ejecutora: true,
+          },
+        },
       },
     });
     if (!ingreso) {
@@ -1224,6 +1246,24 @@ export class AtencionLiquidacionService {
     const usuario = await this.usuarioRepository.findOne({
       where: { id: userId, estado: 'ACTIVO', deletedAt: IsNull() },
     });
+
+    const unidadOrganizacionalId =
+      ingreso.arancel_detalle?.arancel_general?.unidad_ejecutora
+        ?.unidad_organizacional_id ?? null;
+
+    const cuentaBancaria = unidadOrganizacionalId
+      ? await this.cuentaBancariaRepository.findOne({
+          where: {
+            unidad_organizacional_id: unidadOrganizacionalId,
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+          order: { createdAt: 'ASC' },
+        })
+      : null;
+
+    const numeroCuenta = cuentaBancaria?.nro_cuenta ?? '—';
+    const nombreCuenta = cuentaBancaria?.nombre_cuenta ?? '—';
 
     const responsable = usuario
       ? [usuario.nombres, usuario.apellidoPaterno, usuario.apellidoMaterno]
@@ -1300,6 +1340,8 @@ export class AtencionLiquidacionService {
       numero: liquidacion.nro_liquidacion,
       fecha: liquidacion.fecha,
       nroTramite: ingreso.tramite.nro_tramite,
+      numeroCuenta,
+      nombreCuenta,
       titulares,
       representantes,
       detalles: liquidacion.detalles.map((detalle) => ({

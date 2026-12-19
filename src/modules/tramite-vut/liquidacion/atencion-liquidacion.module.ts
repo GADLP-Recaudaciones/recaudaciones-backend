@@ -14,6 +14,8 @@ import { ArancelCalculoModule } from 'src/modules/arancel/arancel-calculo/arance
 import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
 import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
       TramitePersona,
       ArancelDetalleRelacion,
       Usuario,
+      CuentaBancaria,
+      Pago,
     ]),
   ],
   controllers: [AtencionLiquidacionController],

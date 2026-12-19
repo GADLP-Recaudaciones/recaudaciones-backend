@@ -330,7 +330,7 @@ export class TributarioAdjuntoService {
     };
   }
 
-  async cambiarEstado(
+async cambiarEstado(
     id: string,
     idUsuario: string,
   ): Promise<TributarioAdjuntoMessageResponse> {
@@ -357,6 +357,19 @@ export class TributarioAdjuntoService {
     entidad.usuario_actualizador = { id: idUsuario } as Usuario;
 
     await this.adjuntoRepository.save(entidad);
+
+    if (nuevoEstado === 'INACTIVO') {
+      try {
+        const rutaArchivo = resolverRutaAdjunto(entidad.ruta);
+        await unlink(rutaArchivo);
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo eliminar el archivo físico del adjunto ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
 
     return {
       message: `Adjunto ${

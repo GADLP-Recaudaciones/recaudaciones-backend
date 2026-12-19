@@ -178,6 +178,15 @@ export class LiquidacionPdfBuilder {
       ancho3,
     );
     y += 16;
+    campo('N.º de cuenta', datos.numeroCuenta, xIzq, y, ancho3, true);
+    campo(
+      'Titular de la cuenta',
+      datos.nombreCuenta,
+      xIzq + (ancho3 + 8) * 2,
+      y,
+      ancho3,
+    );
+    y += 16;
 
     // ── Personas ──
     const dibujarGrupoPersonas = (

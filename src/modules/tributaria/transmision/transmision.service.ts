@@ -37,6 +37,7 @@ import { AtencionTributariaCreateResponse } from './interface/transmision-respon
 // ✅ CAMBIO: se importa TramitePersona para registrar el titular
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { VerificacionFormularioResponse } from './interface/transmision-verificacion.interface';
+import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -71,6 +72,10 @@ export class TransmisionService {
     @InjectRepository(Mueble)
     private readonly muebleRepository: Repository<Mueble>,
     private readonly dataSource: DataSource,
+    @InjectRepository(Pago)
+    private readonly pagoRepository: Repository<Pago>,
+    @InjectRepository(SujetoTransmision)
+    private readonly sujetoTransmisionRepository: Repository<SujetoTransmision>,
   ) {}
 
   async iniciarAtencion(
@@ -764,7 +769,7 @@ export class TransmisionService {
   async verificarFormulario(
     idTransmision: string,
   ): Promise<VerificacionFormularioResponse> {
-    // ✅ Validación defensiva: evita pasar 'undefined'/'null' a TypeORM
+    // ✅ Validación defensiva
     if (
       !idTransmision ||
       idTransmision === 'undefined' ||
@@ -849,7 +854,7 @@ export class TransmisionService {
       telefono = pj.telefono ?? '—';
     }
 
-    // 7) Formatear fecha de liquidación (es string ISO: "2026-12-14" o "2026-12-14T...")
+    // 7) Formatear fecha de liquidación
     let fechaLiquidacion: string | null = null;
 
     if (transmision.fecha_liquidacion) {
@@ -858,7 +863,121 @@ export class TransmisionService {
       fechaLiquidacion = d && m && a ? `${d}/${m}/${a}` : iso;
     }
 
-    // 8) Respuesta final
+    // 8) Formatear fecha de hecho generador
+    let fechaHechoGenerador: string | null = null;
+
+    if (transmision.fecha_hecho_generador) {
+      const iso = String(transmision.fecha_hecho_generador).slice(0, 10);
+      const [a, m, d] = iso.split('-');
+      fechaHechoGenerador = d && m && a ? `${d}/${m}/${a}` : iso;
+    }
+
+    // 9) Buscar pago asociado al trámite
+    const pago = await this.pagoRepository.findOne({
+      where: {
+        tramite_id: transmision.tramite_id,
+        estado: 'ACTIVO',
+      },
+    });
+
+    // 10) Buscar actuantes (sujetos de transmisión)
+    const actuantes = await this.sujetoTransmisionRepository.find({
+      where: {
+        transmision_id: transmision.id,
+        estado: 'ACTIVO',
+      },
+      relations: {
+        persona_natural: true,
+        persona_juridica: true,
+      },
+    });
+
+    // 11) Mapear actuantes a formato de respuesta
+    const actuantesRespuesta = actuantes.map((actuante) => {
+      let nombre = '—';
+      let documento = '—';
+
+      if (actuante.persona_natural) {
+        const pn = actuante.persona_natural;
+        nombre = [pn.nombres, pn.apellido_paterno, pn.apellido_materno]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+        documento = pn.numero_documento ?? '—';
+      } else if (actuante.persona_juridica) {
+        const pj = actuante.persona_juridica;
+        nombre = pj.razon_social ?? '—';
+        documento = pj.nit ?? '—';
+      }
+
+      return {
+        rol: actuante.rol,
+        nombre: nombre || '—',
+        documento: documento || '—',
+        participacion: actuante.participacion,
+        parentesco: actuante.parentesco,
+      };
+    });
+
+    // 12) Construir información del bien
+    let bien: VerificacionFormularioResponse['bien'];
+
+    if (esInmueble && transmision.inmueble) {
+      const inm = transmision.inmueble;
+      bien = {
+        tipo: 'INMUEBLE',
+        numeroInmueble: inm.numero_inmueble,
+        codigoCatastral: inm.codigo_catastral,
+        superficieTotal: inm.superficie_total,
+        superficieTransferida: inm.superficie_transferida,
+        folioReal: inm.folio_real,
+        direccion: inm.direccion,
+        localidad: inm.localidad,
+        zona: inm.zona,
+        ambito: inm.ambito,
+        tipoInmueble: inm.tipo_inmueble,
+        valorCatastral: inm.valor_catastral,
+        gestionCatastro: inm.gestion_catastro,
+      };
+    } else if (esMueble && transmision.mueble) {
+      const mue = transmision.mueble;
+      bien = {
+        tipo: 'MUEBLE',
+        numeroMueble: mue.numero_mueble,
+        tipoBien: mue.tipo_bien,
+        descripcionMueble: mue.descripcion,
+        matricula: mue.matricula,
+        placa: mue.placa,
+        marca: mue.marca,
+        modelo: mue.modelo,
+        anio: mue.anio,
+        valorMueble: mue.valor,
+      };
+    } else {
+      bien = { tipo: 'INMUEBLE' };
+    }
+
+    // 13) Construir información de pago
+    let pagoRespuesta: VerificacionFormularioResponse['pago'] = null;
+
+    if (pago) {
+      pagoRespuesta = {
+        monto: pago.monto,
+        moneda: pago.moneda,
+        fecha: pago.fecha,
+        referenciaPago: pago.referencia_pago,
+        nroComprobante: pago.nro_comprobante,
+        nroTransaccion: pago.nro_transaccion,
+        tipoPago: pago.tipo_pago,
+        estadoPago: pago.estado_pago,
+        fechaConfirmacion: pago.fecha_confirmacion
+          ? new Date(pago.fecha_confirmacion).toLocaleString('es-BO')
+          : null,
+        nombrePagador: pago.nombre_pagador,
+      };
+    }
+
+    // 14) Respuesta final
     return {
       mensaje: 'VERIFICADO',
       tipoFormulario,
@@ -868,6 +987,25 @@ export class TransmisionService {
       beneficiario: beneficiario || '—',
       ci: ci || '—',
       telefono: telefono || '—',
+
+      // Información tributaria
+      fechaHechoGenerador,
+      baseImponibleDocumental: transmision.base_imponible_doc,
+      baseImponibleDeclarada: transmision.base_imponible_dec,
+      ufvActual: transmision.ufv_actual,
+      ufvHechoGenerador: transmision.ufv_hecho_generador,
+      superficieTransferencia: transmision.superficie_trans,
+      estadoTransmision: transmision.estado_transmision,
+      observaciones: transmision.observaciones,
+
+      // Bien
+      bien,
+
+      // Pago
+      pago: pagoRespuesta,
+
+      // Actuantes
+      actuantes: actuantesRespuesta,
     };
   }
 }

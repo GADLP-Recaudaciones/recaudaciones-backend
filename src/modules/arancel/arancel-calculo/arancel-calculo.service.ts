@@ -29,12 +29,26 @@ import { QueryArancelCalculoDto } from './dto/query-arancel-calculo.dto';
 import {
   ArancelCalculoResponse,
   ArancelCalculoMessageResponse,
+  TieneConfiguracionResponse,
 } from './interface/arancel-calculo-response.interface';
 
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 import { mapearRespuesta } from './util/map-response-arancel-calculo.util';
+import {
+  ArancelCalculoConfig,
+  CalculoFactorSalarioMinimoConfig,
+  CalculoPorcentajeIngresosConfig,
+  CalculoProtocolizacionConfig,
+  CalculoValorEntreFactoresConfig,
+} from './types/arancel-calculo-config.type';
+import {
+  calcularFactorSalarioMinimo,
+  calcularPorcentajeIngresos,
+  calcularProtocolizacion,
+  calcularValorEntreFactores,
+} from './calculos';
 
 @Injectable()
 export class ArancelCalculoService {
@@ -79,6 +93,7 @@ export class ArancelCalculoService {
 
     const calculo = this.arancelCalculoRepository.create({
       ...dto,
+      origen_calculo: dto.origen_calculo,
       vigencia_desde: new Date(dto.vigencia_desde),
       vigencia_hasta: dto.vigencia_hasta ? new Date(dto.vigencia_hasta) : null,
       estado: 'ACTIVO',
@@ -220,7 +235,6 @@ export class ArancelCalculoService {
       },
       relations: {
         arancel_detalle: true,
-        detalles: true,
         _user_created_relacion: true,
         _user_update_relacion: true,
         _user_delete_relacion: true,
@@ -395,128 +409,13 @@ export class ArancelCalculoService {
    * el monto del contrato y los rangos configurados.
    */
 
-  async calcular(
-    arancelDetalleId: string,
-    montoContrato: number,
-  ): Promise<{ monto_a_pagar: number }> {
-    // 2. Buscar el arancel por su identificador.
-    const arancelDetalle = await this.arancelDetalleRepository.findOne({
-      where: {
-        id: arancelDetalleId,
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
-      },
-    });
-
-    if (!arancelDetalle) {
-      throw new NotFoundException(
-        'El arancel no existe o se encuentra inactivo',
-      );
-    }
-
-    // 3. Buscar la configuración de cálculo activa.
-    const calculo = await this.arancelCalculoRepository.findOne({
-      where: {
-        arancel_detalle_id: arancelDetalle.id,
-        estado: 'ACTIVO',
-        _deleted_at: IsNull(),
-      },
-      relations: {
-        detalles: true,
-      },
-      order: {
-        vigencia_desde: 'DESC',
-      },
-    });
-
-    if (!calculo) {
-      throw new NotFoundException(
-        'No existe una configuración de cálculo activa para este arancel',
-      );
-    }
-
-    // 4. Obtener rangos activos.
-    const detalles = calculo.detalles
-      .filter(
-        (detalle) =>
-          detalle.estado === 'ACTIVO' && detalle._deleted_at === null,
-      )
-      .sort((a, b) => a.orden - b.orden);
-
-    if (detalles.length === 0) {
-      throw new NotFoundException(
-        'La configuración no tiene rangos de cálculo activos',
-      );
-    }
-
-    // 5. Validar parámetros numéricos de los rangos.
-    for (const detalle of detalles) {
-      const valores = [
-        detalle.desde,
-        detalle.monto_base,
-        detalle.porcentaje_excedente,
-      ];
-
-      if (
-        valores.some(
-          (valor) => !Number.isFinite(Number(valor)) || Number(valor) < 0,
-        )
-      ) {
-        throw new BadRequestException(
-          'La configuración contiene parámetros de cálculo inválidos',
-        );
-      }
-
-      if (
-        detalle.hasta !== null &&
-        (!Number.isFinite(Number(detalle.hasta)) ||
-          Number(detalle.hasta) < Number(detalle.desde))
-      ) {
-        throw new BadRequestException(
-          'La configuración contiene límites de rango inválidos',
-        );
-      }
-    }
-
-    // 6. Identificar el rango correspondiente.
-    const rango = detalles.find((detalle) => {
-      const desde = Number(detalle.desde);
-      const hasta = detalle.hasta !== null ? Number(detalle.hasta) : null;
-
-      return (
-        montoContrato >= desde && (hasta === null || montoContrato <= hasta)
-      );
-    });
-
-    if (!rango) {
-      throw new BadRequestException(
-        'El monto del contrato no corresponde a ningún rango configurado',
-      );
-    }
-
-    // 7. Aplicar fórmula:
-    // ((Monto contrato - Desde) * % excedente) + Monto base
-
-    const desde = Number(rango.desde);
-    const montoBase = Number(rango.monto_base);
-
-    const porcentajeExcedente = Number(rango.porcentaje_excedente) / 100;
-
-    const excedente = montoContrato - desde;
-
-    const montoPagar = montoBase + excedente * porcentajeExcedente;
-
-    // 8. Redondear a dos decimales.
-    const montoFinal = Math.round((montoPagar + Number.EPSILON) * 100) / 100;
-
-    // 9. Devolver resultado.
-    return {
-      monto_a_pagar: montoFinal,
-    };
-  }
-  async tieneConfiguracion(
-    arancelDetalleId: string,
-  ): Promise<{ permite_calculo: boolean }> {
+  async tieneConfiguracion(arancelDetalleId: string): Promise<{
+    permite_calculo: boolean;
+    tipo_calculo?: string;
+    campo_input?: string;
+    etiqueta_campo?: string;
+    valor_referencia?: number;
+  }> {
     const calculo = await this.arancelCalculoRepository.findOne({
       where: {
         arancel_detalle_id: arancelDetalleId,
@@ -525,10 +424,53 @@ export class ArancelCalculoService {
       },
     });
 
+    if (!calculo) {
+      return { permite_calculo: false };
+    }
+
+    const config = calculo.configuracion as ArancelCalculoConfig;
+
+    let campoInput: string | undefined;
+    let etiquetaCampo: string | undefined;
+    let valorReferencia: number | undefined;
+
+    switch (config.TIPO) {
+      case 'PROTOCOLIZACION': {
+        const c = config.calculo as CalculoProtocolizacionConfig;
+        campoInput = c.campo_input ?? 'monto_contrato';
+        etiquetaCampo = 'Monto del contrato';
+        break;
+      }
+      case 'PORCENTAJE_INGRESOS': {
+        const c = config.calculo as CalculoPorcentajeIngresosConfig;
+        campoInput = c.campo_input ?? 'ingresos_estados_financieros';
+        etiquetaCampo = 'Ingresos según Estados Financieros';
+        break;
+      }
+      case 'VALOR_ENTRE_FACTORES': {
+        const c = config.calculo as CalculoValorEntreFactoresConfig;
+        campoInput = c.campo_input ?? 'valor_input_usuario';
+        etiquetaCampo = 'Valor ingresado';
+        break;
+      }
+      case 'FACTOR_SALARIO_MINIMO': {
+        const c = config.calculo as CalculoFactorSalarioMinimoConfig;
+        campoInput = undefined;
+        etiquetaCampo = undefined;
+        valorReferencia = c.salario_minimo;
+        break;
+      }
+    }
+
     return {
-      permite_calculo: !!calculo,
+      permite_calculo: true,
+      tipo_calculo: config.TIPO,
+      campo_input: campoInput,
+      etiqueta_campo: etiquetaCampo,
+      valor_referencia: valorReferencia,
     };
   }
+
   async buscarPorArancelDetalle(
     arancelDetalleId: string,
   ): Promise<ArancelCalculoResponse> {
@@ -546,5 +488,63 @@ export class ArancelCalculoService {
     }
 
     return configuracion;
+  }
+  async calcularSwitch(
+    arancelDetalleId: string,
+    input: Record<string, unknown> = {},
+  ): Promise<{ monto_a_pagar: number }> {
+    const arancelDetalle = await this.arancelDetalleRepository.findOne({
+      where: {
+        id: arancelDetalleId,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+    });
+
+    if (!arancelDetalle) {
+      throw new NotFoundException(
+        'El arancel no existe o se encuentra inactivo',
+      );
+    }
+
+    const calculo = await this.arancelCalculoRepository.findOne({
+      where: {
+        arancel_detalle_id: arancelDetalle.id,
+        estado: 'ACTIVO',
+        _deleted_at: IsNull(),
+      },
+      order: { vigencia_desde: 'DESC' },
+    });
+
+    if (!calculo) {
+      throw new NotFoundException(
+        'No existe una configuración de cálculo activa para este arancel',
+      );
+    }
+
+    const config = calculo.configuracion as ArancelCalculoConfig;
+
+    if (!config || config.version !== 1 || !config.TIPO || !config.calculo) {
+      throw new BadRequestException('Configuración de cálculo inválida');
+    }
+
+    switch (config.TIPO) {
+      case 'PROTOCOLIZACION':
+        return calcularProtocolizacion(config, input);
+
+      case 'PORCENTAJE_INGRESOS':
+        return calcularPorcentajeIngresos(config, input);
+
+      case 'FACTOR_SALARIO_MINIMO':
+        return calcularFactorSalarioMinimo(config, input);
+
+      case 'VALOR_ENTRE_FACTORES':
+        return calcularValorEntreFactores(config, input);
+
+      default:
+        throw new BadRequestException(
+          `Tipo de cálculo no soportado: ${String(config.TIPO)}`,
+        );
+    }
   }
 }

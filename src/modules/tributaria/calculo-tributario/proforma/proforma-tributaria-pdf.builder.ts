@@ -11,7 +11,6 @@ interface ImagenAbierta {
 
 type TipoCopia = 'ORIGINAL' | 'COPIA';
 
-// Paleta mínima, pensada para imprimir (una tinta + grises, sin rellenos)
 const C = {
   tinta: '#153b52',
   texto: '#1f1f1f',
@@ -57,7 +56,6 @@ export class ProformaTributariaPdfBuilder {
 
       this.dibujarCopia(doc, datos, doc.page.margins.top, mitad, 'ORIGINAL');
 
-      // Línea segmentada separadora
       doc
         .moveTo(xIzq, mitad)
         .lineTo(xDer, mitad)
@@ -93,10 +91,8 @@ export class ProformaTributariaPdfBuilder {
     const anchoUtil = xDer - xIzq;
     let y = yInicio + (tipoCopia === 'COPIA' ? 10 : 3);
 
-    // ── Logo ──
     this.dibujarLogoSimple(doc, xIzq, y - 2, 44);
 
-    // ── Encabezado ──
     doc
       .font('Helvetica-Bold')
       .fontSize(8.5)
@@ -134,7 +130,6 @@ export class ProformaTributariaPdfBuilder {
       .stroke();
     y += 6;
 
-    // ── Campo etiqueta + valor ──
     const campo = (
       label: string,
       valor: string,
@@ -155,10 +150,9 @@ export class ProformaTributariaPdfBuilder {
         .text(valor ?? '', x, yAct + 6.5, { width: ancho });
     };
 
-    // ── Datos generales (4 columnas) ──
     const ancho4 = (anchoUtil - 24) / 4;
     const paso = ancho4 + 8;
-    campo('N.º de proforma', datos.numero, xIzq, y, ancho4, true);
+    campo('N.º de tramite', datos.numero, xIzq, y, ancho4, true);
     campo(
       'Fecha de liquidación',
       datos.fechaLiquidacion,
@@ -170,7 +164,6 @@ export class ProformaTributariaPdfBuilder {
     campo('Cotización UFV', datos.valorUfv, xIzq + paso * 3, y, ancho4);
     y += 16;
 
-    // ── Contribuyente y bien (2 columnas) ──
     const anchoCol = (anchoUtil - 16) / 2;
     const xCol2 = xIzq + anchoCol + 16;
 
@@ -198,7 +191,6 @@ export class ProformaTributariaPdfBuilder {
     campo('Dirección del bien', datos.bien.direccion, xCol2, y, anchoCol);
     y += 20;
 
-    // ── Total: dos líneas, sin fondo ──
     const totalFormateado = new Intl.NumberFormat('es-BO', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -238,7 +230,6 @@ export class ProformaTributariaPdfBuilder {
       .stroke();
     y += 5;
 
-    // ── Son en letras ──
     doc
       .font('Helvetica-Bold')
       .fontSize(5.5)
@@ -258,8 +249,14 @@ export class ProformaTributariaPdfBuilder {
 
     // ── Notas ──
     doc.font('Helvetica').fontSize(5.5).fillColor(C.gris);
+
+    const bancoTexto = datos.cuentaBancaria?.banco ?? 'Banco Unión';
+    const cuentaTexto = datos.cuentaBancaria?.nro_cuenta
+      ? ` N.º de cuenta: ${datos.cuentaBancaria.nro_cuenta}.`
+      : '';
+
     doc.text(
-      '• Esta proforma debe ser cancelada dentro del plazo establecido en el Banco Unión. Vencido el plazo, el monto deberá ser recalculado.',
+      `• Esta proforma debe ser cancelada al día en el ${bancoTexto}.${cuentaTexto} Vencido el plazo, el monto deberá ser recalculado.`,
       xIzq,
       y,
       { width: anchoUtil },
@@ -272,7 +269,6 @@ export class ProformaTributariaPdfBuilder {
       { width: anchoUtil },
     );
 
-    // ── Firma + N.º + [ ORIGINAL / COPIA ] ──
     const yFirma = yFin - 28;
 
     doc
