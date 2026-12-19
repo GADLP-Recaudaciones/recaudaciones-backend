@@ -27,7 +27,10 @@ export class FormularioDeclaracionHtmlBuilder {
     return this.escudoDataUriCache;
   }
 
-  async construir(datos: DatosFormularioDeclaracionPdf): Promise<string> {
+  async construirSvg(
+    datos: DatosFormularioDeclaracionPdf,
+    esVerificacion = false,
+  ): Promise<string> {
     const esc = (valor: unknown) =>
       String(valor ?? '')
         .replace(/&/g, '&amp;')
@@ -246,6 +249,26 @@ export class FormularioDeclaracionHtmlBuilder {
     } catch {
       qrDataUri = '';
     }
+    const bloqueQr = esVerificacion
+      ? `${caja(1000, 425, 240, 340)}
+      <circle cx="1120" cy="510" r="46" fill="none" stroke="#1b7f3a" stroke-width="7"/>
+      <path d="M1097 510 L1113 527 L1144 492" fill="none" stroke="#1b7f3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="1120" y="595" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="18" font-weight="700" letter-spacing="1.2" fill="#1b7f3a">FORMULARIO VÁLIDO</text>
+      <text x="1120" y="617" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="13" font-weight="700" fill="#1b7f3a">Registrado en el GADLP</text>
+      <text x="1120" y="637" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#1b7f3a">Documento verificado</text>`
+      : `${caja(1000, 425, 240, 340)}
+      ${caja(1065, 440, 110, 110, '#fff')}
+      ${qrDataUri ? `<image href="${qrDataUri}" x="1065" y="440" width="110" height="110" preserveAspectRatio="xMidYMid meet"/>` : `${texto(1120, 485, 100, 'QR', 28, 700, 'middle')}${texto(1120, 505, 100, 'verificación', 9, 400, 'middle')}`}
+      ${texto(1120, 570, 200, 'Escanee para verificar', 10, 400, 'middle')}
+      ${texto(1120, 582, 200, 'la autenticidad del formulario', 10, 400, 'middle')}
+      ${texto(1120, 715, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}
+      ${texto(1120, 729, 220, 'Departamental de La Paz', 12, 400, 'middle')}`;
+    const bloqueFirma = esVerificacion
+      ? `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 600, 'LOS DATOS CONTENIDOS EN ESTE FORMULARIO DEBEN COINCIDIR', 12, 800, 'start')}${texto(48, datos.esInmueble ? yFinActuantes + 258 : yFinActuantes + 317, 600, 'CON LOS DEL EXPEDIENTE FÍSICO; CASO CONTRARIO, QUEDA INVALIDADO.', 12, 800, 'start')}${linea(48, datos.esInmueble ? yFinActuantes + 272 : yFinActuantes + 331, 668, datos.esInmueble ? yFinActuantes + 272 : yFinActuantes + 331)}<text x="48" y="${datos.esInmueble ? yFinActuantes + 294 : yFinActuantes + 353}" font-family="Georgia,'Times New Roman',serif" font-size="14" font-weight="700" fill="#b71c1c">Documento verificado emitido por el Sistema de Recaudaciones.</text><text x="48" y="${datos.esInmueble ? yFinActuantes + 315 : yFinActuantes + 374}" font-family="Georgia,'Times New Roman',serif" font-size="13" font-weight="700" fill="#b71c1c">Copia válida para consulta; no reemplaza al formulario original firmado.</text>`
+      : `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362, 388, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 372 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? yFinActuantes + 387 : yFinActuantes + 385, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387, 555, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387)}${texto(45, datos.esInmueble ? yFinActuantes + 399 : yFinActuantes + 397, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399, 555, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399)}`;
+    const bloquePie = esVerificacion
+      ? `${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}`
+      : `${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}${texto(1230, 778, 150, fechaFormatoBoliviano(new Date()), 7, 400, 'end')}${texto(1230, 787, 150, new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/La_Paz' }).format(new Date()), 7, 400, 'end')}`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"><g transform="translate(43, 0)">
       <rect width="1320" height="789" fill="#fff"/>
       ${caja(35, 24, 1205, 744)}
@@ -278,7 +301,7 @@ export class FormularioDeclaracionHtmlBuilder {
       ${linea(35, yFinActuantes + 29, 35, yFinActuantes + 149)}${linea(232, yFinActuantes + 29, 232, yFinActuantes + 49)}${linea(565, yFinActuantes + 29, 565, yFinActuantes + 149)}
       ${linea(148, yFinActuantes + 49, 148, yFinActuantes + 69)}${linea(261, yFinActuantes + 49, 261, yFinActuantes + 69)}${linea(432, yFinActuantes + 49, 432, yFinActuantes + 69)}
       ${linea(278, yFinActuantes + 109, 278, yFinActuantes + 149)}${linea(361, yFinActuantes + 109, 361, yFinActuantes + 129)}${linea(465, yFinActuantes + 109, 465, yFinActuantes + 129)}
-      ${texto(49, yFinActuantes + 44, 65, 'URBANO', 12)}${marca(104, yFinActuantes + 31, /URBANO/i.test(datos.inmueble.zona))}${texto(148, yFinActuantes + 44, 55, 'RURAL', 12)}${marca(193, yFinActuantes + 31, /RURAL/i.test(datos.inmueble.zona))}${texto(240, yFinActuantes + 44, 151, 'Ciudad o Localidad:', 12)}
+      ${texto(49, yFinActuantes + 44, 65, 'URBANO', 12)}${marca(104, yFinActuantes + 31, /URBANO/i.test(datos.inmueble.zona))}${texto(148, yFinActuantes + 44, 55, 'RURAL', 12)}${marca(193, yFinActuantes + 31, /RURAL/i.test(datos.inmueble.zona))}${texto(240, yFinActuantes + 44, 151, 'Ciudad o Localidad:', 12)}${texto(390, yFinActuantes + 44, 164, datos.inmueble.localidad, 13)}
       ${texto(49, yFinActuantes + 64, 72, 'Terreno', 12)}${marca(105, yFinActuantes + 51, /TERRENO/i.test(datos.inmueble.tipo))}${texto(157, yFinActuantes + 64, 43, 'Casa', 12)}${marca(204, yFinActuantes + 51, /CASA|VIVIENDA/i.test(datos.inmueble.tipo))}${texto(269, yFinActuantes + 64, 97, 'Departamento:', 12)}${marca(365, yFinActuantes + 51, /DEPARTAMENTO/i.test(datos.inmueble.tipo))}${texto(440, yFinActuantes + 64, 50, 'Otros', 12)}${marca(496, yFinActuantes + 51, /OTRO/i.test(datos.inmueble.tipo))}
       ${texto(50, yFinActuantes + 84, 75, 'Dirección:', 12)}${texto(50, yFinActuantes + 104, 220, 'Folio Real/Tja.Prop./Testimonio:', 12)}${texto(50, yFinActuantes + 124, 220, 'Fecha de Transmisión o Enajenación', 12)}${texto(286, yFinActuantes + 124, 42, 'Día:', 12)}${texto(369, yFinActuantes + 124, 52, 'Mes:', 12)}${texto(473, yFinActuantes + 124, 52, 'Año:', 12)}${texto(50, yFinActuantes + 144, 120, 'Superficie Total:', 12)}${texto(286, yFinActuantes + 144, 160, 'Superficie Transferida:', 12)}
       ${texto(390, yFinActuantes + 44, 164, datos.inmueble.localidad, 13)}${texto(117, yFinActuantes + 84, 430, datos.inmueble.direccion, 13)}${texto(280, yFinActuantes + 104, 268, datos.inmueble.folioReal, 13)}${texto(329, yFinActuantes + 124, 30, diaHecho, 13)}${texto(415, yFinActuantes + 124, 42, mesHecho, 13)}${texto(515, yFinActuantes + 124, 45, anioHecho, 13)}${texto(180, yFinActuantes + 144, 88, datos.inmueble.superficieTotal, 12)}${texto(445, yFinActuantes + 144, 110, datos.inmueble.superficieTransferida, 12)}
@@ -323,25 +346,34 @@ export class FormularioDeclaracionHtmlBuilder {
       `
           : ''
       }
-${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? yFinActuantes + 322 : yFinActuantes + 362, 388, datos.esInmueble ? yFinActuantes + 322 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 337 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}mueble ? yFinActuantes + 322 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 337 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? yFinActuantes + 345 : yFinActuantes + 385, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? yFinActuantes + 347 : yFinActuantes + 387, 555, datos.esInmueble ? yFinActuantes + 347 : yFinActuantes + 387)}${texto(45, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 397, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? yFinActuantes + 359 : yFinActuantes + 399, 555, datos.esInmueble ? yFinActuantes + 359 : yFinActuantes + 399)}
+${bloqueFirma}
       ${caja(573, 425, 287, 25, '#caa24c')}
       <circle cx="590" cy="437.5" r="11" fill="#caa24c" stroke="#fff" stroke-width="2"/><text x="590" y="440" text-anchor="middle" font-family="Arial" font-size="12" font-weight="700" fill="#fff">V</text>
       ${texto(730, 441, 270, 'LIQUIDACIÓN DEL IMPUESTO A PAGAR', 13, 700, 'middle')}${caja(860, 425, 140, 25, '#caa24c')}${texto(930, 442, 130, 'IMPORTES', 14, 700, 'middle')}
       ${texto(579, 542, 260, 'PAGOS A CUENTA', 11, 700)}${texto(579, 582, 280, 'LIQUIDACIÓN DE LA DEUDA TRIBUTARIA (*)', 11, 700)}
       ${Array.from({ length: 14 }, (_, i) => linea(573, 450 + i * 19.76, 1000, 450 + i * 19.76)).join('')}${linea(860, 450, 860, 510)}${linea(860, 530, 860, 550)}${linea(860, 570, 860, 707)}      ${linea(573, 450, 573, 707)}${''}
-      ${caja(1000, 425, 240, 340)}
-      ${caja(1065, 440, 110, 110, '#fff')}
-      ${qrDataUri ? `<image href="${qrDataUri}" x="1065" y="440" width="110" height="110" preserveAspectRatio="xMidYMid meet"/>` : `${texto(1120, 485, 100, 'QR', 28, 700, 'middle')}${texto(1120, 505, 100, 'verificación', 9, 400, 'middle')}`}
-      ${texto(1120, 570, 200, 'Escanee para verificar', 10, 400, 'middle')}
-      ${texto(1120, 582, 200, 'la autenticidad del formulario', 10, 400, 'middle')}
-      ${texto(1120, 715, 220, 'Sello del Gobierno Autónomo', 12, 400, 'middle')}
-      ${texto(1120, 729, 220, 'Departamental de La Paz', 12, 400, 'middle')}
+      ${bloqueQr}
       ${cuerpoTabla}
       ${texto(579, 738, 70, 'Son:', 12)}${linea(611, 740, 998, 740)}${texto(1000, 738, 60, 'Bolivianos.', 12, 400, 'end')}${texto(615, 735, 380, `${numeroEnLetras(datos.totalPagar)} ${String(Math.round((Math.abs(datos.totalPagar) % 1) * 100)).padStart(2, '0')}/100`, 10)}
       ${texto(579, 761, 110, 'Observaciones:', 12)}${linea(668, 763, 1000, 763)}${texto(670, 761, 322, datos.observaciones, 11)}
             ${linea(573, 421, 573, 707)}
-      ${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}${texto(1230, 778, 150, fechaFormatoBoliviano(new Date()), 7, 400, 'end')}${texto(1230, 787, 150, new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/La_Paz' }).format(new Date()), 7, 400, 'end')}
-    </svg>`;
+      ${bloquePie}
+    </g></svg>`;
+    return svg;
+  }
+
+  async construir(
+    datos: DatosFormularioDeclaracionPdf,
+    esVerificacion = false,
+  ): Promise<string> {
+    const esc = (valor: unknown) =>
+      String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    const svg = await this.construirSvg(datos, esVerificacion);
     const numeroFormulario = datos.esInmueble ? '01' : '02';
     const tituloFormulario = datos.esInmueble
       ? 'Formulario 01'

@@ -57,6 +57,6 @@ import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cu
     FormularioDeclaracionPdfBuilder,
     FormularioDeclaracionService,
   ],
-  exports: [CalculoTributarioService],
+  exports: [CalculoTributarioService, FormularioDeclaracionService],
 })
 export class CalculoTributarioModule {}

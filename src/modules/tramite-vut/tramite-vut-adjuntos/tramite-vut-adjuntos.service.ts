@@ -159,49 +159,34 @@ async cambiarEstado(id: string, userId: string) {
   if (!adjunto)
     throw new NotFoundException('No se encontró el archivo adjunto.');
 
-  adjunto.estado =
-    adjunto.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+  let rutaAbsoluta: string | null = null;
+  try {
+    const candidata = resolve(process.cwd(), adjunto.ruta);
+    const rutaRelativa = relative(resolve(this.carpetaBase), candidata);
+    if (
+      rutaRelativa &&
+      rutaRelativa !== '..' &&
+      !rutaRelativa.startsWith(`..${sep}`) &&
+      !isAbsolute(rutaRelativa)
+    ) {
+      rutaAbsoluta = candidata;
+    }
+  } catch {
+    rutaAbsoluta = null;
+  }
 
-  const ahora = new Date();
+  await this.repository.delete({ id: adjunto.id });
 
-  adjunto.deleted_at =
-    adjunto.estado === 'INACTIVO' ? ahora : null;
-
-  adjunto.user_delete =
-    adjunto.estado === 'INACTIVO' ? userId : null;
-
-  adjunto.user_update = userId;
-  adjunto.updated_at = ahora;
-
-  await this.repository.save(adjunto);
-
-  if (adjunto.estado === 'INACTIVO') {
+  if (rutaAbsoluta) {
     try {
-      const rutaAbsoluta = resolve(process.cwd(), adjunto.ruta);
-
-      const rutaRelativa = relative(
-        resolve(this.carpetaBase),
-        rutaAbsoluta,
-      );
-
-      if (
-        rutaRelativa &&
-        rutaRelativa !== '..' &&
-        !rutaRelativa.startsWith(`..${sep}`) &&
-        !isAbsolute(rutaRelativa)
-      ) {
-        await unlink(rutaAbsoluta);
-      }
+      await unlink(rutaAbsoluta);
     } catch {
-      // Si el archivo físico ya no existe,
-      // no se interrumpe la inactivación.
+      // Si el archivo físico ya no existe, no se interrumpe la eliminación.
     }
   }
 
   return {
-    message: `Adjunto ${
-      adjunto.estado === 'ACTIVO' ? 'activado' : 'inactivado'
-    } correctamente.`,
+    message: 'Adjunto eliminado correctamente.',
   };
 }
 

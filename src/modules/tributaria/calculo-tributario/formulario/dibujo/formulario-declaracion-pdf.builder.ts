@@ -12,8 +12,8 @@ export class FormularioDeclaracionPdfBuilder {
     recursos: RecursosFormularioPdf,
   ): Promise<Buffer> {
     const doc = new PDFDocument({
-      size: 'A4',
-      margin: 24,
+      size: [935.43, 612.28],
+      margin: 0,
       autoFirstPage: true,
     });
 

@@ -340,27 +340,17 @@ async cambiarEstado(
       throw new NotFoundException('No se encontró el adjunto solicitado.');
     }
 
-    const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    entidad.estado = nuevoEstado;
-
-    if (nuevoEstado === 'INACTIVO') {
-      entidad.deletedAt = new Date();
-      entidad._user_delete = idUsuario;
-      entidad.usuario_eliminador = { id: idUsuario } as Usuario;
-    } else {
-      entidad.deletedAt = null;
-      entidad._user_delete = null;
-      entidad.usuario_eliminador = null;
+    let rutaArchivo: string | null = null;
+    try {
+      rutaArchivo = resolverRutaAdjunto(entidad.ruta);
+    } catch {
+      rutaArchivo = null;
     }
 
-    entidad._user_update = idUsuario;
-    entidad.usuario_actualizador = { id: idUsuario } as Usuario;
+    await this.adjuntoRepository.delete({ id: entidad.id });
 
-    await this.adjuntoRepository.save(entidad);
-
-    if (nuevoEstado === 'INACTIVO') {
+    if (rutaArchivo) {
       try {
-        const rutaArchivo = resolverRutaAdjunto(entidad.ruta);
         await unlink(rutaArchivo);
       } catch (error) {
         this.logger.warn(
@@ -372,9 +362,7 @@ async cambiarEstado(
     }
 
     return {
-      message: `Adjunto ${
-        nuevoEstado === 'ACTIVO' ? 'activado' : 'inactivado'
-      } correctamente.`,
+      message: 'Adjunto eliminado correctamente.',
     };
   }
 }

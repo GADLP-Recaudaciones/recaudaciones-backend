@@ -18,7 +18,15 @@ import { DatosFormularioDeclaracionPdf } from './formulario-declaracion.types';
 import { generarQrBuffer } from '../util/qr.util';
 import { fechaFormatoBoliviano } from '../util/formulario-fechas.util';
 import { readFileSync } from 'fs';
+import { mkdir, writeFile } from 'fs/promises';
 import { join } from 'path';
+import PDFDocument from 'pdfkit';
+import SVGtoPDF from 'svg-to-pdfkit';
+import {
+  nombreArchivoFormulario,
+  obtenerCarpetaFormularios,
+  obtenerRutaRelativaFormulario,
+} from './util/formulario-declaracion-path.util';
 
 @Injectable()
 export class FormularioDeclaracionService {
@@ -39,9 +47,12 @@ export class FormularioDeclaracionService {
     private readonly pdfBuilder: FormularioDeclaracionPdfBuilder,
   ) {}
 
-  async generarHtml(transmisionId: string): Promise<string> {
+  async generarHtml(
+    transmisionId: string,
+    esVerificacion = false,
+  ): Promise<string> {
     const datos = await this.armarDatos(transmisionId);
-    return this.htmlBuilder.construir(datos);
+    return this.htmlBuilder.construir(datos, esVerificacion);
   }
 
   async generarPdfOficio(
@@ -64,6 +75,50 @@ export class FormularioDeclaracionService {
       fechaImpresion: fechaFormatoBoliviano(new Date()),
     });
     return { numero: datos.nroTramite, buffer };
+  }
+  async generarYGuardarPdfOficio(
+    transmisionId: string,
+  ): Promise<{ rutaRelativa: string; numero: string }> {
+    const datos = await this.armarDatos(transmisionId);
+    const svg = await this.htmlBuilder.construirSvg(datos);
+    const ancho = 330 * (72 / 25.4);
+    const alto = 216 * (72 / 25.4);
+    const doc = new PDFDocument({
+      size: [ancho, alto],
+      margin: 0,
+      autoFirstPage: true,
+    });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    const buffer = await new Promise<Buffer>((resolve, reject) => {
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+      try {
+        SVGtoPDF(doc, svg, 0, 0, {
+          width: ancho,
+          height: alto,
+          preserveAspectRatio: 'xMidYMid meet',
+        });
+        doc.end();
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+    const nombreArchivo = nombreArchivoFormulario(
+      datos.esInmueble,
+      datos.transmisionId,
+    );
+    const carpeta = obtenerCarpetaFormularios(datos.nroTramite);
+    await mkdir(carpeta, { recursive: true });
+    const rutaAbsoluta = join(carpeta, nombreArchivo);
+    await writeFile(rutaAbsoluta, buffer, { flag: 'w' });
+    return {
+      rutaRelativa: obtenerRutaRelativaFormulario(
+        datos.nroTramite,
+        nombreArchivo,
+      ),
+      numero: datos.nroTramite,
+    };
   }
 
   async generarPdfPuntos(transmisionId: string): Promise<Buffer> {
@@ -296,9 +351,9 @@ export class FormularioDeclaracionService {
       adquirentes: actores('adquirente'),
       esInmueble: Boolean(inmueble),
       inmueble: {
-        zona: inmueble?.zona ?? '',
+        zona: (inmueble?.ambito ?? inmueble?.zona ?? '').toUpperCase(),
         localidad: inmueble?.localidad ?? inmueble?.municipio?.nombre ?? '',
-        tipo: inmueble?.tipo_inmueble ?? '',
+        tipo: (inmueble?.tipo_inmueble ?? '').toUpperCase(),
         direccion: inmueble?.direccion ?? '',
         folioReal: inmueble?.folio_real ?? '',
         fechaTransmision: fecha(transmision.fecha_hecho_generador),

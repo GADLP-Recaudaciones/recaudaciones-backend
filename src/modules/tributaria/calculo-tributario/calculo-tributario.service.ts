@@ -787,8 +787,14 @@ export class CalculoTributarioService {
     return this.proformaService.generarHtml(transmisionId);
   }
 
-  async generarFormularioDeclaracion(transmisionId: string): Promise<string> {
-    return this.formularioDeclaracionService.generarHtml(transmisionId);
+  async generarFormularioDeclaracion(
+    transmisionId: string,
+    esVerificacion = false,
+  ): Promise<string> {
+    return this.formularioDeclaracionService.generarHtml(
+      transmisionId,
+      esVerificacion,
+    );
   }
 
   async obtenerDatosFormularioDeclaracionPdf(transmisionId: string) {

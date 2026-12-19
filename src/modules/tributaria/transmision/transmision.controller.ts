@@ -158,6 +158,28 @@ export class TransmisionController {
   ): Promise<VerificacionFormularioResponse> {
     return this.transmisionService.verificarFormulario(idTransmision);
   }
+
+  @Public()
+  @Get('verificacion/:idTransmision/formulario')
+  @ApiOperation({
+    summary: 'Formulario de trámite en modo verificación (público)',
+    description:
+      'Endpoint público sin autenticación. Devuelve el HTML del formulario 01/02 sin QR, firma ni pie.',
+  })
+  @ApiParam({
+    name: 'idTransmision',
+    description: 'UUID de la transmisión',
+  })
+  @ApiResponse({ status: 200, description: 'Formulario generado.' })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'No existe el formulario.' })
+  async generarFormularioVerificacion(
+    @Param('idTransmision', ParseUUIDPipe) idTransmision: string,
+  ): Promise<{ html: string }> {
+    return this.transmisionService.generarFormularioVerificacion(
+      idTransmision,
+    );
+  }
   /*
   Nombre de la ruta: tributaria/transmision/:id
   Método HTTP: PATCH

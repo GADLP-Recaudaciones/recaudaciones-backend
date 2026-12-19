@@ -34,10 +34,10 @@ import { RequisitoTributario } from '../requisito-tributario/entities/requisito-
 import { RequisitoTransmision } from '../requisito-transmision/entities/requisito-transmision.entity';
 import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.dto';
 import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
-// ✅ CAMBIO: se importa TramitePersona para registrar el titular
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { VerificacionFormularioResponse } from './interface/transmision-verificacion.interface';
 import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
+import { FormularioDeclaracionService } from '../calculo-tributario/formulario/formulario-declaracion.service';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -76,6 +76,7 @@ export class TransmisionService {
     private readonly pagoRepository: Repository<Pago>,
     @InjectRepository(SujetoTransmision)
     private readonly sujetoTransmisionRepository: Repository<SujetoTransmision>,
+    private readonly formularioDeclaracionService: FormularioDeclaracionService,
   ) {}
 
   async iniciarAtencion(
@@ -728,6 +729,21 @@ export class TransmisionService {
       await transmisionRepository.save(entidad);
       await tramiteRepository.save(tramite);
     });
+    if (estadoTramite === 'FINALIZADO') {
+      try {
+        const { rutaRelativa } =
+          await this.formularioDeclaracionService.generarYGuardarPdfOficio(id);
+        await this.transmisionRepository.update(id, {
+          archivo_pdf: rutaRelativa,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `No se pudo guardar el PDF del formulario para la transmisión ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
     return this.buscarPorId(id);
   }
 
@@ -1007,5 +1023,33 @@ export class TransmisionService {
       // Actuantes
       actuantes: actuantesRespuesta,
     };
+  }
+
+  async generarFormularioVerificacion(
+    idTransmision: string,
+  ): Promise<{ html: string }> {
+    if (
+      !idTransmision ||
+      idTransmision === 'undefined' ||
+      idTransmision === 'null'
+    ) {
+      throw new BadRequestException(
+        'El identificador de transmisión es inválido.',
+      );
+    }
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: idTransmision, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!transmision) {
+      throw new NotFoundException(
+        'No existe su formulario de trámite para el identificador proporcionado.',
+      );
+    }
+    const html =
+      await this.formularioDeclaracionService.generarHtml(
+        idTransmision,
+        true,
+      );
+    return { html };
   }
 }

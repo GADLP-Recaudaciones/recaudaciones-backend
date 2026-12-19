@@ -138,10 +138,13 @@ export class CalculoTributarioController {
   })
   async imprimirFormulario(
     @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Query('verificacion') verificacion?: string,
   ): Promise<{ html: string }> {
+    const esVerificacion = verificacion === '1' || verificacion === 'true';
     return {
       html: await this.calculoTributarioService.generarFormularioDeclaracion(
         transmisionId,
+        esVerificacion,
       ),
     };
   }
