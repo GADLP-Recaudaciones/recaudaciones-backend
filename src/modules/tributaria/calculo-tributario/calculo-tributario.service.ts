@@ -212,6 +212,22 @@ export class CalculoTributarioService {
       _user_update: idUsuario,
       updatedAt: new Date(),
     });
+    try {
+      const { rutaRelativa } =
+        await this.formularioDeclaracionService.generarYGuardarPdfOficio(
+          dto.transmision_id,
+          true,
+        );
+      await this.transmisionRepository.update(dto.transmision_id, {
+        archivo_pdf: rutaRelativa,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo guardar el PDF borrador del formulario para la transmisión ${dto.transmision_id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
     return mapearRespuesta(guardada);
   }
 

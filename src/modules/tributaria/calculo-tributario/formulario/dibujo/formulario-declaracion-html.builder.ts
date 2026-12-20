@@ -29,8 +29,10 @@ export class FormularioDeclaracionHtmlBuilder {
 
   async construirSvg(
     datos: DatosFormularioDeclaracionPdf,
-    esVerificacion = false,
+    modo: 'normal' | 'verificacion' | 'borrador' = 'normal',
   ): Promise<string> {
+    const esVerificacion = modo === 'verificacion';
+    const esBorrador = modo === 'borrador';
     const esc = (valor: unknown) =>
       String(valor ?? '')
         .replace(/&/g, '&amp;')
@@ -256,7 +258,9 @@ export class FormularioDeclaracionHtmlBuilder {
       <text x="1120" y="595" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="18" font-weight="700" letter-spacing="1.2" fill="#1b7f3a">FORMULARIO VÁLIDO</text>
       <text x="1120" y="617" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="13" font-weight="700" fill="#1b7f3a">Registrado en el GADLP</text>
       <text x="1120" y="637" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="11" fill="#1b7f3a">Documento verificado</text>`
-      : `${caja(1000, 425, 240, 340)}
+      : esBorrador
+        ? `${caja(1000, 425, 240, 340)}`
+        : `${caja(1000, 425, 240, 340)}
       ${caja(1065, 440, 110, 110, '#fff')}
       ${qrDataUri ? `<image href="${qrDataUri}" x="1065" y="440" width="110" height="110" preserveAspectRatio="xMidYMid meet"/>` : `${texto(1120, 485, 100, 'QR', 28, 700, 'middle')}${texto(1120, 505, 100, 'verificación', 9, 400, 'middle')}`}
       ${texto(1120, 570, 200, 'Escanee para verificar', 10, 400, 'middle')}
@@ -265,13 +269,22 @@ export class FormularioDeclaracionHtmlBuilder {
       ${texto(1120, 729, 220, 'Departamental de La Paz', 12, 400, 'middle')}`;
     const bloqueFirma = esVerificacion
       ? `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 600, 'LOS DATOS CONTENIDOS EN ESTE FORMULARIO DEBEN COINCIDIR', 12, 800, 'start')}${texto(48, datos.esInmueble ? yFinActuantes + 258 : yFinActuantes + 317, 600, 'CON LOS DEL EXPEDIENTE FÍSICO; CASO CONTRARIO, QUEDA INVALIDADO.', 12, 800, 'start')}${linea(48, datos.esInmueble ? yFinActuantes + 272 : yFinActuantes + 331, 668, datos.esInmueble ? yFinActuantes + 272 : yFinActuantes + 331)}<text x="48" y="${datos.esInmueble ? yFinActuantes + 294 : yFinActuantes + 353}" font-family="Georgia,'Times New Roman',serif" font-size="14" font-weight="700" fill="#b71c1c">Documento verificado emitido por el Sistema de Recaudaciones.</text><text x="48" y="${datos.esInmueble ? yFinActuantes + 315 : yFinActuantes + 374}" font-family="Georgia,'Times New Roman',serif" font-size="13" font-weight="700" fill="#b71c1c">Copia válida para consulta; no reemplaza al formulario original firmado.</text>`
-      : `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362, 388, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 372 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? yFinActuantes + 387 : yFinActuantes + 385, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387, 555, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387)}${texto(45, datos.esInmueble ? yFinActuantes + 399 : yFinActuantes + 397, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399, 555, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399)}`;
+      : esBorrador
+        ? `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362, 388, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 372 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? yFinActuantes + 387 : yFinActuantes + 385, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387, 555, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387)}${texto(45, datos.esInmueble ? yFinActuantes + 399 : yFinActuantes + 397, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399, 555, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399)}`
+        : `${texto(48, datos.esInmueble ? yFinActuantes + 243 : yFinActuantes + 302, 500, 'JURO LA EXACTITUD DE LA PRESENTE DECLARACIÓN (Parágrafo I, Art. 78 Ley Nº 2492)', 11)}${linea(175, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362, 388, datos.esInmueble ? yFinActuantes + 357 : yFinActuantes + 362)}${texto(281, datos.esInmueble ? yFinActuantes + 372 : yFinActuantes + 377, 230, 'Firma del sujeto pasivo o tercer responsable', 12, 400, 'middle')}${texto(45, datos.esInmueble ? yFinActuantes + 387 : yFinActuantes + 385, 100, 'Aclaración de Firma:', 11)}${linea(140, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387, 555, datos.esInmueble ? yFinActuantes + 389 : yFinActuantes + 387)}${texto(45, datos.esInmueble ? yFinActuantes + 399 : yFinActuantes + 397, 35, 'C.I.:', 11)}${linea(82, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399, 555, datos.esInmueble ? yFinActuantes + 401 : yFinActuantes + 399)}`;
     const bloquePie = esVerificacion
       ? `${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}`
       : `${texto(40, 778, 420, '(*) La deuda tributaria será determinada posterior a la fecha de vencimiento.', 7, 400, 'start')}${texto(40, 787, 420, '(**) Se determinarán los accesorios correspondientes de acuerdo a la ley vigente en el que se dio el Hecho Generador.', 7, 400, 'start')}${texto(637.5, 783, 400, datos.usuarioGenerador || '—', 7, 400, 'middle')}${texto(1230, 778, 150, fechaFormatoBoliviano(new Date()), 7, 400, 'end')}${texto(1230, 787, 150, new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/La_Paz' }).format(new Date()), 7, 400, 'end')}`;
+    const marcaAguaBorrador = esBorrador
+      ? `<g transform="translate(660, 394) rotate(-30)" opacity="0.15" pointer-events="none">
+      <text x="0" y="-40" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="120" font-weight="900" fill="#c62828" letter-spacing="4">NO VÁLIDO</text>
+      <text x="0" y="80" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="72" font-weight="900" fill="#c62828" letter-spacing="4">PENDIENTE DE PAGO</text>
+    </g>`
+      : '';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 789" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%"><g transform="translate(43, 0)">
       <rect width="1320" height="789" fill="#fff"/>
       ${caja(35, 24, 1205, 744)}
+      ${marcaAguaBorrador}
       <image href="${this.getEscudoDataUri()}" x="308" y="116" width="660" height="640" preserveAspectRatio="xMidYMid meet" style="opacity:0.06"/>
       ${caja(45, 28, 136, 66)}${texto(53, 48, 120, 'FORMULARIO Nº', 15, 700)}${texto(113, 91, 90, datos.esInmueble ? '01' : '02', 47, 500, 'middle')}
       ${texto(185, 43, 120, 'El presente formulario', 13)}${texto(185, 59, 120, 'se considera', 13)}${texto(185, 75, 120, 'Declaración Jurada', 13)}
@@ -364,7 +377,7 @@ ${bloqueFirma}
 
   async construir(
     datos: DatosFormularioDeclaracionPdf,
-    esVerificacion = false,
+    modo: 'normal' | 'verificacion' | 'borrador' = 'normal',
   ): Promise<string> {
     const esc = (valor: unknown) =>
       String(valor ?? '')
@@ -373,7 +386,7 @@ ${bloqueFirma}
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&apos;');
-    const svg = await this.construirSvg(datos, esVerificacion);
+    const svg = await this.construirSvg(datos, modo);
     const numeroFormulario = datos.esInmueble ? '01' : '02';
     const tituloFormulario = datos.esInmueble
       ? 'Formulario 01'

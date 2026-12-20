@@ -52,7 +52,10 @@ export class FormularioDeclaracionService {
     esVerificacion = false,
   ): Promise<string> {
     const datos = await this.armarDatos(transmisionId);
-    return this.htmlBuilder.construir(datos, esVerificacion);
+    return this.htmlBuilder.construir(
+      datos,
+      esVerificacion ? 'verificacion' : 'normal',
+    );
   }
 
   async generarPdfOficio(
@@ -78,9 +81,13 @@ export class FormularioDeclaracionService {
   }
   async generarYGuardarPdfOficio(
     transmisionId: string,
+    borrador = false,
   ): Promise<{ rutaRelativa: string; numero: string }> {
-    const datos = await this.armarDatos(transmisionId);
-    const svg = await this.htmlBuilder.construirSvg(datos);
+    const datos = await this.armarDatos(transmisionId, borrador);
+    const svg = await this.htmlBuilder.construirSvg(
+      datos,
+      borrador ? 'borrador' : 'normal',
+    );
     const ancho = 330 * (72 / 25.4);
     const alto = 216 * (72 / 25.4);
     const doc = new PDFDocument({
@@ -147,7 +154,10 @@ export class FormularioDeclaracionService {
     );
   }
 
-  private async cargarTransmision(transmisionId: string): Promise<Transmision> {
+  private async cargarTransmision(
+    transmisionId: string,
+    permitirBorrador = false,
+  ): Promise<Transmision> {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
       relations: {
@@ -165,7 +175,10 @@ export class FormularioDeclaracionService {
     });
     if (!transmision)
       throw new NotFoundException('No se encontró la transmisión tributaria.');
-    if (transmision.tramite.estado_tramite !== 'FINALIZADO')
+    if (
+      !permitirBorrador &&
+      transmision.tramite.estado_tramite !== 'FINALIZADO'
+    )
       throw new BadRequestException(
         'El formulario estará disponible cuando el trámite esté FINALIZADO.',
       );
@@ -202,6 +215,7 @@ export class FormularioDeclaracionService {
   private async validarPagoOExencion(
     transmision: Transmision,
     calculo: CalculoTributario,
+    permitirBorrador = false,
   ): Promise<{ exencionValida: boolean; pago: Pago | null }> {
     const titularExento = transmision.tramite.personas?.some(
       (persona) =>
@@ -225,7 +239,11 @@ export class FormularioDeclaracionService {
       relations: { cuenta_bancaria: true },
       order: { created_at: 'DESC' },
     });
-    if ((!pago || pago.estado_pago !== 'PAGADO') && !exencionValida)
+    if (
+      !permitirBorrador &&
+      (!pago || pago.estado_pago !== 'PAGADO') &&
+      !exencionValida
+    )
       throw new BadRequestException(
         'El formulario estará disponible cuando el pago figure como PAGADO o la exención jurídica esté registrada.',
       );
@@ -234,10 +252,18 @@ export class FormularioDeclaracionService {
 
   private async armarDatos(
     transmisionId: string,
+    permitirBorrador = false,
   ): Promise<DatosFormularioDeclaracionPdf> {
-    const transmision = await this.cargarTransmision(transmisionId);
+    const transmision = await this.cargarTransmision(
+      transmisionId,
+      permitirBorrador,
+    );
     const calculo = await this.cargarCalculo(transmisionId);
-    await this.validarPagoOExencion(transmision, calculo);
+    await this.validarPagoOExencion(
+      transmision,
+      calculo,
+      permitirBorrador,
+    );
 
     const sujetos = await this.sujetoRepository.find({
       where: {
