@@ -8,7 +8,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { UnidadOrganizacional } from '../../unidad-organizacional/entities/unidad-organizacional.entity';
+import { Sucursal } from 'src/modules/catalogo/sucursal/entities/sucursal.entity';
 
 /**
  * Módulo: Seguridad / Usuario
@@ -30,22 +30,32 @@ export class Usuario {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  /** Unidad organizacional a la que pertenece el usuario. */
+  /** Sucursal a la que pertenece el usuario (opcional). */
   @Column({
     type: 'uuid',
-    name: 'unidad_organizacional_id',
+    name: 'sucursal_id',
     nullable: true,
   })
-  unidad_organizacional_id!: string | null;
+  sucursal_id!: string | null;
 
-  @ManyToOne(() => UnidadOrganizacional, (unidad) => unidad.usuarios, {
-    nullable: true,
-  })
+  @ManyToOne(() => Sucursal, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({
-    name: 'unidad_organizacional_id',
+    name: 'sucursal_id',
     referencedColumnName: 'id',
   })
-  unidad_organizacional!: UnidadOrganizacional | null;
+  sucursal!: Sucursal | null;
+
+  /**
+   * Ventanilla asignada al usuario dentro de su sucursal.
+   * Es un atributo simple (texto corto), no una tabla.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'ventanilla',
+    length: 20,
+    nullable: true,
+  })
+  ventanilla!: string | null;
 
   /** Nombre de usuario utilizado para identificarlo. */
   @Column({
@@ -78,6 +88,24 @@ export class Usuario {
     nullable: true,
   })
   nombres!: string | null;
+  
+  /**
+   * Hash bcrypt de la contraseña local.
+   *
+   * Solo se usa cuando AUTH_MODE=local o AUTH_MODE=hybrid y LDAP no está
+   * disponible. `select: false` evita que la columna se incluya en las
+   * consultas normales; para leerla hay que pedirla explícitamente con
+   * addSelect('usuario.passwordHash').
+   */
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  passwordHash!: string | null;
+
 
   /** Apellido paterno del usuario. */
   @Column({

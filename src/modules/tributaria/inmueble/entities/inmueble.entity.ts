@@ -1,4 +1,5 @@
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Municipio } from 'src/modules/catalogo/municipio/entities/municipio.entity';
 import {
   Column,
   Entity,
@@ -23,6 +24,14 @@ export class Inmueble {
   /** Identificador UUID del inmueble. */
   @PrimaryGeneratedColumn('uuid', { name: 'id' })
   id!: string;
+
+  /** Municipio seleccionado como referencia geográfica. */
+  @Column({ type: 'uuid', name: 'municipio_id', nullable: true })
+  municipio_id!: string | null;
+
+  @ManyToOne(() => Municipio, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'municipio_id', referencedColumnName: 'id' })
+  municipio!: Municipio | null;
 
   /** Número único utilizado para identificar y buscar el inmueble. */
   @Column({ type: 'varchar', length: 50, name: 'numero_inmueble' })
@@ -53,6 +62,13 @@ export class Inmueble {
   /** Dirección del inmueble. */
   @Column({ type: 'varchar', length: 250 })
   direccion!: string;
+
+  /** Coordenadas geográficas WGS84 del inmueble. */
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  latitud!: string | null;
+
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  longitud!: string | null;
 
   /** Localidad del inmueble. */
   @Column({ type: 'varchar', length: 150, nullable: true })
@@ -85,6 +101,15 @@ export class Inmueble {
     nullable: true,
   })
   unidad_medida!: string | null;
+
+  /** Ámbito del inmueble: URBANO o RURAL. */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    name: 'ambito',
+    nullable: true,
+  })
+  ambito!: string | null;
 
   /** Valor catastral del inmueble. */
   @Column({

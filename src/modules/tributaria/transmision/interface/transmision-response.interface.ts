@@ -21,10 +21,13 @@ export interface TransmisionResponse {
   ufv_actual: string | null;
   ufv_hecho_generador: string | null;
   estado_transmision: string;
+  archivo_pdf: string | null;
   observaciones: string | null;
   estado: string;
   responsable_creacion: string | null;
   responsable_actualizacion: string | null;
+  fecha_creacion: Date | null;
+  fecha_actualizacion: Date | null;
   tipo_tramite_id?: string | null;
   nro_tramite?: string | null;
   fecha_ingreso?: string | null;
@@ -34,12 +37,19 @@ export interface TransmisionResponse {
   persona_documento?: string | null;
   tipo_tramite_nombre?: string | null;
   estado_tramite: string;
+  estado_pago?: string | null;
   bien_descripcion?: string | null;
   inmueble_datos?: {
     numero_inmueble: string;
+    municipio_id: string | null;
+    municipio_nombre?: string | null;
+    provincia_id: string | null;
+    provincia_nombre?: string | null;
     codigo_catastral: string | null;
     folio_real: string | null;
     direccion: string;
+    latitud: string | null;
+    longitud: string | null;
     superficie_transferida: string | null;
     localidad: string | null;
     zona: string | null;
@@ -47,6 +57,7 @@ export interface TransmisionResponse {
     tipo_inmueble: string | null;
     valor_catastral: string | null;
     unidad_medida: string | null;
+    ambito: string | null;
     gestion_catastro: number;
   } | null;
   mueble_datos?: {

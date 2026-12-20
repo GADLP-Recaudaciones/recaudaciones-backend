@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseArrayPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -52,12 +53,19 @@ export class TipoTramiteController {
     return this.service.listar(query);
   }
 
-  @Get('por-unidad/:unidadOrganizacionalId')
+  @Get('por-unidad/:unidadesIds')
   listarPorUnidad(
-    @Param('unidadOrganizacionalId', ParseUUIDPipe)
-    unidadOrganizacionalId: string,
+    @Param(
+      'unidadesIds',
+      new ParseArrayPipe({
+        items: String,
+        separator: ',',
+        optional: false,
+      }),
+    )
+    unidadesIds: string[],
   ) {
-    return this.service.listarPorUnidad(unidadOrganizacionalId);
+    return this.service.listarPorUnidad(unidadesIds);
   }
 
   @Get(':id')

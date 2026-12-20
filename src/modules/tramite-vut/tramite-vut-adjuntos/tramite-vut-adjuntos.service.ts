@@ -1,3 +1,4 @@
+import { impedirEdicionIngresoPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   Injectable,
@@ -54,6 +55,11 @@ export class TramiteAdjuntoService {
       throw new NotFoundException(
         'No se encontró el requisito activo del expediente.',
       );
+
+    await impedirEdicionIngresoPagado(
+      this.repository.manager,
+      requisito.ingreso_tramite_id,
+    );
 
     const nroTramite = requisito.ingreso_tramite.tramite.nro_tramite;
     const carpeta = obtenerCarpetaAdjuntos(nroTramite);
@@ -141,6 +147,14 @@ export class TramiteAdjuntoService {
     });
     if (!adjunto)
       throw new NotFoundException('No se encontró un archivo activo.');
+    const requisito = await this.requisitoRepository.findOne({
+      where: { id: adjunto.requisito_entregado_id },
+    });
+    if (requisito)
+      await impedirEdicionIngresoPagado(
+        this.repository.manager,
+        requisito.ingreso_tramite_id,
+      );
     if (dto.descripcion === undefined)
       throw new BadRequestException(
         'No se indicó ningún dato para actualizar.',
@@ -154,17 +168,48 @@ export class TramiteAdjuntoService {
 
   async cambiarEstado(id: string, userId: string) {
     const adjunto = await this.repository.findOne({ where: { id } });
+
     if (!adjunto)
       throw new NotFoundException('No se encontró el archivo adjunto.');
+
+    const requisito = await this.requisitoRepository.findOne({
+      where: { id: adjunto.requisito_entregado_id },
+    });
+    if (requisito)
+      await impedirEdicionIngresoPagado(
+        this.repository.manager,
+        requisito.ingreso_tramite_id,
+      );
+
     adjunto.estado = adjunto.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-    const ahora = new Date();
-    adjunto.deleted_at = adjunto.estado === 'INACTIVO' ? ahora : null;
-    adjunto.user_delete = adjunto.estado === 'INACTIVO' ? userId : null;
-    adjunto.user_update = userId;
-    adjunto.updated_at = ahora;
-    await this.repository.save(adjunto);
+    let rutaAbsoluta: string | null = null;
+    try {
+      const candidata = resolve(process.cwd(), adjunto.ruta);
+      const rutaRelativa = relative(resolve(this.carpetaBase), candidata);
+      if (
+        rutaRelativa &&
+        rutaRelativa !== '..' &&
+        !rutaRelativa.startsWith(`..${sep}`) &&
+        !isAbsolute(rutaRelativa)
+      ) {
+        rutaAbsoluta = candidata;
+      }
+    } catch {
+      rutaAbsoluta = null;
+    }
+
+    await this.repository.delete({ id: adjunto.id });
+
+    if (rutaAbsoluta) {
+      try {
+        await unlink(rutaAbsoluta);
+      } catch {
+        // Si el archivo físico ya no existe, no se interrumpe la eliminación.
+      }
+    }
+
     return {
-      message: `Adjunto ${adjunto.estado === 'ACTIVO' ? 'activado' : 'inactivado'} correctamente.`,
+      message: 'Adjunto eliminado correctamente.',
     };
   }
 

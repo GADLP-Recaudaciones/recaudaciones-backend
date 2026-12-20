@@ -24,7 +24,6 @@ export class BitacoraService {
       accion: string;
       datosAnteriores?: any;
       datosNuevos?: any;
-      sistemaId?: string;
     },
     req: any,
   ): Promise<Bitacora> {
@@ -33,7 +32,6 @@ export class BitacoraService {
       ipOrigen: this.getClientIp(req),
       userAgent: req.headers?.['user-agent'],
       usuarioId: req.user?.id || req.user?.sub,
-      sistemaId: data.sistemaId || req.sistemaId || req.body?.sistemaId,
     };
 
     return this.create(createBitacoraDto);
@@ -49,10 +47,6 @@ export class BitacoraService {
     const { page = 1, limit = 20, ...filters } = query;
 
     const where: FindOptionsWhere<Bitacora> = {};
-
-    if (filters.sistemaId) {
-      where.sistemaId = filters.sistemaId;
-    }
 
     if (filters.usuarioId) {
       where.usuarioId = filters.usuarioId;
@@ -72,10 +66,7 @@ export class BitacoraService {
         new Date(filters.fechaHasta),
       );
     } else if (filters.fechaDesde) {
-      where.fecha = Between(
-        new Date(filters.fechaDesde),
-        new Date(),
-      );
+      where.fecha = Between(new Date(filters.fechaDesde), new Date());
     } else if (filters.fechaHasta) {
       where.fecha = Between(
         new Date('1970-01-01'),
@@ -107,7 +98,9 @@ export class BitacoraService {
     });
 
     if (!bitacora) {
-      throw new NotFoundException(`Registro de bitácora con ID ${id} no encontrado`);
+      throw new NotFoundException(
+        `Registro de bitácora con ID ${id} no encontrado`,
+      );
     }
 
     return bitacora;
@@ -127,14 +120,6 @@ export class BitacoraService {
   async findByUsuario(usuarioId: string): Promise<Bitacora[]> {
     return await this.bitacoraRepository.find({
       where: { usuarioId },
-      relations: { usuario: true },
-      order: { fecha: 'DESC' },
-    });
-  }
-
-  async findBySistema(sistemaId: string): Promise<Bitacora[]> {
-    return await this.bitacoraRepository.find({
-      where: { sistemaId },
       relations: { usuario: true },
       order: { fecha: 'DESC' },
     });
@@ -176,14 +161,6 @@ export class BitacoraService {
       .groupBy('bitacora.accion')
       .getRawMany();
 
-    const sistemas = await this.bitacoraRepository
-      .createQueryBuilder('bitacora')
-      .select('s.nombre as sistema_nombre, COUNT(*) as count')
-      .leftJoin('bitacora.sistema', 's')
-      .where('bitacora.sistemaId IS NOT NULL')
-      .groupBy('s.nombre')
-      .getRawMany();
-
     const usuarios = await this.bitacoraRepository
       .createQueryBuilder('bitacora')
       .select(
@@ -217,7 +194,6 @@ export class BitacoraService {
       hoy: hoyCount,
       ultimas24h,
       porAccion: acciones,
-      porSistema: sistemas,
       usuariosMasActivos: usuarios,
     };
   }
@@ -241,7 +217,7 @@ export class BitacoraService {
 
     // Si es un array (por si hay múltiples proxies), tomar el primero
     const ipAddress = Array.isArray(ip) ? ip[0] : ip;
-    
+
     // Limpiar IPv6 localhost
     return ipAddress === '::1' ? '127.0.0.1' : ipAddress;
   }

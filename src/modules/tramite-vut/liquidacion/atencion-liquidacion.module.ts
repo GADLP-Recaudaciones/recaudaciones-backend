@@ -11,6 +11,11 @@ import { AtencionLiquidacionService } from './atencion-liquidacion.service';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { ArancelCalculoModule } from 'src/modules/arancel/arancel-calculo/arancel-calculo.module';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
+import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 @Module({
   imports: [
@@ -24,9 +29,13 @@ import { ArancelCalculoModule } from 'src/modules/arancel/arancel-calculo/arance
       RequisitoEntregado,
       Tramite,
       TramitePersona,
+      ArancelDetalleRelacion,
+      Usuario,
+      CuentaBancaria,
+      Pago,
     ]),
   ],
   controllers: [AtencionLiquidacionController],
-  providers: [AtencionLiquidacionService],
+  providers: [AtencionLiquidacionService, LiquidacionPdfBuilder],
 })
 export class AtencionLiquidacionModule {}

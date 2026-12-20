@@ -13,6 +13,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsWhere,
   ILike,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -512,24 +513,31 @@ export class UnidadOrganizacionalService {
     }
   }
   /**
+   * Obtiene la unidad organizacional asociada a un usuario.
    *
+   * La relación usuario <-> unidad organizacional es N:N y vive en la
+   * tabla puente `seguridad.usuario_unidad_organizacional`. Se devuelve
+   * la primera asignación activa encontrada.
    *
-   * Servicio para obtener el la unidad organizacional de usuario
+   * Se conserva este método para no romper el endpoint
+   * `GET /unidad-organizacional/usuario/:idUsuario`.
    */
   async buscarPorUsuario(idUsuario: string): Promise<UnidadOrganizacional> {
     try {
-      const unidad = await this.unidadRepository.findOne({
-        where: {
-          usuarios: {
-            id: idUsuario,
-          },
-          deletedAt: IsNull(),
-        },
-        relations: {
-          unidad_superior: true,
-          usuarios: true,
-        },
-      });
+      const unidad = await this.unidadRepository
+        .createQueryBuilder('unidad')
+        .innerJoin(
+          'seguridad.usuario_unidad_organizacional',
+          'asignacion',
+          'asignacion.unidad_organizacional_id = unidad.id',
+        )
+        .leftJoinAndSelect('unidad.unidad_superior', 'unidad_superior')
+        .where('asignacion.usuario_id = :idUsuario', { idUsuario })
+        .andWhere('asignacion.estado = :estado', { estado: 'ACTIVO' })
+        .andWhere('asignacion._deleted_at IS NULL')
+        .andWhere('unidad.deletedAt IS NULL')
+        .orderBy('asignacion._created_at', 'ASC')
+        .getOne();
 
       if (!unidad) {
         throw new NotFoundException(
@@ -553,7 +561,6 @@ export class UnidadOrganizacionalService {
       );
     }
   }
-
   async validarUnidadActiva(id: string): Promise<UnidadOrganizacional> {
     const unidad = await this.unidadRepository.findOne({
       where: {
@@ -653,6 +660,41 @@ export class UnidadOrganizacionalService {
       order: { nombre: 'ASC' },
     });
 
-    return unidades.map(mapearRespuesta);
+        return unidades.map(mapearRespuesta);
+  }
+
+  /**
+   * Valida un conjunto de unidades organizacionales.
+   *
+   * - Verifica que todas existan y estén ACTIVAS.
+   * - Devuelve las entidades en el mismo orden en que llegaron los IDs
+   *   (necesario para que el primer elemento sea la unidad principal).
+   */
+  async validarUnidadesActivas(
+    ids: string[],
+  ): Promise<UnidadOrganizacional[]> {
+    if (ids.length === 0) {
+      throw new BadRequestException(
+        'Debe seleccionar al menos una unidad organizacional.',
+      );
+    }
+
+    const unidades = await this.unidadRepository.find({
+      where: {
+        id: In(ids),
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+    });
+
+    if (unidades.length !== ids.length) {
+      throw new NotFoundException(
+        'Una o varias unidades organizacionales no existen o no están activas.',
+      );
+    }
+
+    // Respetar el orden recibido para que el primer id sea la principal.
+    const mapa = new Map(unidades.map((u) => [u.id, u]));
+    return ids.map((id) => mapa.get(id)!).filter(Boolean);
   }
 }

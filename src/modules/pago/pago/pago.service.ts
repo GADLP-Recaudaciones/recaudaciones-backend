@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,10 +21,14 @@ import { Transmision } from 'src/modules/tributaria/transmision/entities/transmi
 import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
 import { Liquidacion as LiquidacionVut } from 'src/modules/tramite-vut/liquidacion/entities/liquidacion.entity';
 import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities/ingreso-tramite.entity';
+import { FormularioDeclaracionService } from 'src/modules/tributaria/calculo-tributario/formulario/formulario-declaracion.service';
+import { marcarLiquidacionesPagadas, vincularPagoLiquidacionVut } from './util/pago-liquidacion-vut.util';
 
 @Injectable()
 export class PagoService {
+  private readonly logger = new Logger(PagoService.name);
   constructor(
+    private readonly formularioTributario: FormularioDeclaracionService,
     @InjectRepository(Pago)
     private readonly repository: Repository<Pago>,
 
@@ -39,6 +44,20 @@ export class PagoService {
     @InjectRepository(LiquidacionVut)
     private readonly liquidacionVutRepository: Repository<LiquidacionVut>,
   ) {}
+
+  private async guardarFormularioTributario(tramiteId: string, usuarioId: string) {
+    try {
+      const transmision = await this.transmisionRepository.findOne({
+        where: { tramite_id: tramiteId, estado: 'ACTIVO', deletedAt: IsNull() },
+      });
+      if (!transmision) return;
+      await this.formularioTributario.asegurarPdfGuardado(transmision.id, usuarioId);
+    } catch (error) {
+      // El pago ya fue confirmado. El PDF se puede volver a generar desde transmisiones.
+      this.logger.error('No se pudo guardar el formulario tributario del pago confirmado.',
+        error instanceof Error ? error.stack : String(error));
+    }
+  }
 
   /*
    * Obtener fecha actual de Bolivia.
@@ -154,10 +173,17 @@ export class PagoService {
         );
       }
       liquidacionVut = await this.liquidacionVutRepository.findOne({
-        where: { ingreso_tramite_id: ingreso.id, estado: 'ACTIVO', deleted_at: IsNull() },
+        where: {
+          ingreso_tramite_id: ingreso.id,
+          estado: 'ACTIVO',
+          deleted_at: IsNull(),
+        },
         order: { created_at: 'DESC' },
       });
-      if (!liquidacionVut) throw new BadRequestException('Primero genere la liquidación del ingreso VUT.');
+      if (!liquidacionVut)
+        throw new BadRequestException(
+          'Primero genere la liquidación del ingreso VUT.',
+        );
       if (Number(dto.monto) > Number(liquidacionVut.monto_total) + 0.001) {
         throw new BadRequestException(
           'El monto del pago no puede superar el total de esta liquidación VUT.',
@@ -230,14 +256,15 @@ export class PagoService {
       user_delete: null,
     });
 
-    const guardado = await this.repository.save(pago);
-
-    // Actualizar el estado del trámite.
-    tramite.estado_tramite = 'PAGO';
-    tramite.user_update = usuarioId;
-    tramite.updated_at = new Date();
-
-    await this.tramiteRepository.save(tramite);
+    const guardado = await this.repository.manager.transaction(async (manager) => {
+      const guardado = await manager.getRepository(Pago).save(pago);
+      if (liquidacionVut) await vincularPagoLiquidacionVut(manager, liquidacionVut.id, guardado.id, usuarioId);
+      tramite.estado_tramite = 'PAGO';
+      tramite.user_update = usuarioId;
+      tramite.updated_at = new Date();
+      await manager.getRepository(Tramite).save(tramite);
+      return guardado;
+    });
 
     return this.buscarPorId(guardado.id);
   }
@@ -253,6 +280,7 @@ export class PagoService {
       .createQueryBuilder('pago')
       .leftJoinAndSelect('pago.tramite', 'tramite')
       .leftJoinAndSelect('pago.cuenta_bancaria', 'cuenta_bancaria')
+      .leftJoinAndSelect('tramite.tipo_tramite', 'tipo_tramite')
       .leftJoinAndSelect('pago.user_created_relacion', 'usuario_creador')
       .leftJoinAndSelect('pago.user_update_relacion', 'usuario_actualizador')
       .leftJoinAndSelect('pago.verificado_por', 'usuario_verificador')
@@ -265,25 +293,35 @@ export class PagoService {
     }
 
     if (query.ingreso_tramite_id) {
-      const ingreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
-        where: { id: query.ingreso_tramite_id, estado: 'ACTIVO', deleted_at: IsNull() },
-      });
+      const ingreso = await this.repository.manager
+        .getRepository(IngresoTramite)
+        .findOne({
+          where: {
+            id: query.ingreso_tramite_id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+          },
+        });
       if (!ingreso) throw new NotFoundException('Ingreso VUT no encontrado.');
       if (query.tramite_id && ingreso.tramite_id !== query.tramite_id) {
-        throw new BadRequestException('El ingreso VUT no pertenece al trámite solicitado.');
+        throw new BadRequestException(
+          'El ingreso VUT no pertenece al trámite solicitado.',
+        );
       }
       builder.andWhere('pago._created_at >= :desdeIngresoVut', {
         desdeIngresoVut: ingreso.created_at,
       });
-      const siguienteIngreso = await this.repository.manager.getRepository(IngresoTramite).findOne({
-        where: {
-          tramite_id: ingreso.tramite_id,
-          estado: 'ACTIVO',
-          deleted_at: IsNull(),
-          created_at: MoreThan(ingreso.created_at),
-        },
-        order: { created_at: 'ASC' },
-      });
+      const siguienteIngreso = await this.repository.manager
+        .getRepository(IngresoTramite)
+        .findOne({
+          where: {
+            tramite_id: ingreso.tramite_id,
+            estado: 'ACTIVO',
+            deleted_at: IsNull(),
+            created_at: MoreThan(ingreso.created_at),
+          },
+          order: { created_at: 'ASC' },
+        });
       if (siguienteIngreso) {
         builder.andWhere('pago._created_at < :hastaSiguienteIngresoVut', {
           hastaSiguienteIngresoVut: siguienteIngreso.created_at,
@@ -357,7 +395,15 @@ export class PagoService {
         deleted_at: IsNull(),
       },
       relations: {
-        tramite: true,
+        tramite: {
+          tipo_tramite: true,
+          // ✅ CAMBIO: Tramite ya no tiene persona_natural/persona_juridica.
+          // El titular se resuelve desde la relación personas (tramite_persona).
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
         cuenta_bancaria: true,
         verificado_por: true,
         user_created_relacion: true,
@@ -387,6 +433,10 @@ export class PagoService {
 
     if (!pago) {
       throw new NotFoundException('Pago no encontrado.');
+    }
+
+    if (pago.estado_pago === 'PAGADO') {
+      throw new BadRequestException('Un pago confirmado no puede modificarse.');
     }
 
     // Evitar sobrescribir propiedades con valores undefined.
@@ -432,7 +482,7 @@ export class PagoService {
 
     const observacion = dto.observacion_verificacion?.trim() || null;
 
-    pago.estado_pago = dto.estado_pago;
+    pago.estado_pago = dto.estado_pago === 'CONFIRMADO' ? 'PAGADO' : dto.estado_pago;
     pago.observacion_verificacion = observacion;
 
     pago.verificado_por_id = usuarioId;
@@ -454,7 +504,16 @@ export class PagoService {
       pago.motivo_rechazo = null;
     }
 
-    await this.repository.save(pago);
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.getRepository(Pago).save(pago);
+      if (pago.estado_pago === 'PAGADO') await marcarLiquidacionesPagadas(manager, pago.id, usuarioId);
+      if (pago.estado_pago === 'RECHAZADO') {
+        await manager.getRepository(LiquidacionVut).update(
+          { pago_id: pago.id, estado_liquidacion: 'PENDIENTE' },
+          { pago_id: null, user_update: usuarioId, updated_at: new Date() },
+        );
+      }
+    });
 
     // Si el pago fue confirmado, finalizar el trámite.
     if (dto.estado_pago === 'CONFIRMADO') {
@@ -494,6 +553,10 @@ export class PagoService {
 
     if (!pago) {
       throw new NotFoundException('Pago no encontrado.');
+    }
+
+    if (pago.estado_pago === 'PAGADO') {
+      throw new BadRequestException('Un pago confirmado no puede cambiar de estado.');
     }
 
     pago.estado = pago.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
@@ -572,7 +635,10 @@ export class PagoService {
     pago.user_update = usuarioId;
     pago.updated_at = ahora;
 
-    await this.repository.save(pago);
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.getRepository(Pago).save(pago);
+      await marcarLiquidacionesPagadas(manager, pago.id, usuarioId);
+    });
 
     tramite.estado_tramite = 'FINALIZACION';
     tramite.user_update = usuarioId;

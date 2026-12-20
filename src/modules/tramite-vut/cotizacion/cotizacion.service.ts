@@ -101,25 +101,13 @@ export class CotizacionService {
         fechaAplicacion,
       );
 
-      let precioUnitario: number;
-
-      if (!arancel.monto_variable) {
-        if (detalleDto.precio_unitario !== undefined) {
-          throw new BadRequestException(
-            `El arancel ${arancel.nro_arancel} no permite ingresar un precio manual`,
-          );
-        }
-
-        precioUnitario = Number(tarifa.monto);
-      } else {
-        if (detalleDto.precio_unitario === undefined) {
-          throw new BadRequestException(
-            `Debe ingresar el precio unitario para el arancel ${arancel.nro_arancel}`,
-          );
-        }
-
-        precioUnitario = detalleDto.precio_unitario;
+      if (detalleDto.precio_unitario !== undefined) {
+        throw new BadRequestException(
+          `El precio del arancel ${arancel.nro_arancel} se obtiene de su tarifa vigente y no puede ingresarse manualmente`,
+        );
       }
+
+      const precioUnitario = Number(tarifa.monto);
 
       const precioCentavos = convertirACentavos(precioUnitario);
       const subtotalCentavos = precioCentavos * detalleDto.cantidad;

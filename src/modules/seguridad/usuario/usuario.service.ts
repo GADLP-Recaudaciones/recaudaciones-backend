@@ -22,10 +22,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 
 import { Usuario } from './entities/usuario.entity';
+import { UsuarioUnidadOrganizacional } from '../usuario-unidad-organizacional/entities/usuario-unidad-organizacional.entity';
 
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
+import { ReasignarVentanillaDto } from './dto/reasignar-ventanilla.dto';
 
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 
@@ -37,21 +39,25 @@ import {
   UsuarioResponse,
 } from './interfaces/usuario-response.interface';
 import { UnidadOrganizacionalService } from '../unidad-organizacional/unidad-organizacional.service';
+import { SucursalService } from 'src/modules/catalogo/sucursal/sucursal.service';
 
 @Injectable()
 export class UsuarioService {
   private readonly logger = new Logger(UsuarioService.name);
 
-  constructor(
+    constructor(
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
+    @InjectRepository(UsuarioUnidadOrganizacional)
+    private readonly usuarioUnidadRepository: Repository<UsuarioUnidadOrganizacional>,
     private readonly unidadOrganizacionalService: UnidadOrganizacionalService,
+    private readonly sucursalService: SucursalService,
   ) {}
 
   /**
    * Registra un nuevo usuario.
    */
-  async crear(
+    async crear(
     dto: CreateUsuarioDto,
     idUsuario: string,
   ): Promise<UsuarioMessageResponse> {
@@ -64,18 +70,62 @@ export class UsuarioService {
         'El nombre de usuario o correo electrónico ya se encuentra registrado',
       );
     }
-    const unidad = await this.unidadOrganizacionalService.validarUnidadActiva(
-      dto.unidad_organizacional_id,
-    );
+
+    // Resolver la lista de unidades organizacionales.
+    // La relación usuario <-> unidad organizacional es N:N pura:
+    // todas las unidades se guardan en la tabla puente y no existe
+    // unidad principal ni secundaria.
+    const idsSolicitados = dto.unidad_organizacional_ids ?? [];
+
+    if (idsSolicitados.length === 0) {
+      throw new BadRequestException(
+        'Debe seleccionar al menos una unidad organizacional.',
+      );
+    }
+
+    // Validar que todas existan y estén activas.
+    const unidades =
+      await this.unidadOrganizacionalService.validarUnidadesActivas(
+        idsSolicitados,
+      );
+
+    // Validar sucursal si vino.
+    if (dto.sucursal_id) {
+      await this.sucursalService.validarSucursal(dto.sucursal_id);
+    }
+
+    // Excluir del DTO los campos que no son columnas de la entidad.
+    const {
+      unidad_organizacional_ids: _unidadIdsIgnorados,
+      ...datosUsuario
+    } = dto;
 
     const usuario = this.usuarioRepository.create({
-      ...dto,
-      unidad_organizacional: unidad,
+      ...datosUsuario,
       usuario_creador: { id: idUsuario },
     });
 
     try {
-      await this.usuarioRepository.save(usuario);
+      await this.usuarioRepository.manager.transaction(async (manager) => {
+        const usuarioRepo = manager.getRepository(Usuario);
+        const puenteRepo = manager.getRepository(UsuarioUnidadOrganizacional);
+
+        const guardado = await usuarioRepo.save(usuario);
+
+        if (unidades.length > 0) {
+          const asignaciones = unidades.map((unidad) =>
+            puenteRepo.create({
+              usuario_id: guardado.id,
+              unidad_organizacional_id: unidad.id,
+              estado: 'ACTIVO',
+              usuario: { id: guardado.id },
+              unidad_organizacional: { id: unidad.id },
+              usuario_creador: { id: idUsuario },
+            }),
+          );
+          await puenteRepo.save(asignaciones);
+        }
+      });
 
       return {
         message: 'Usuario registrado correctamente',
@@ -110,6 +160,7 @@ export class UsuarioService {
       sortOrder = 'DESC',
       status = 'ACTIVO',
       search,
+      sucursal_id,
     } = query;
 
     // Validar paginación
@@ -144,6 +195,11 @@ export class UsuarioService {
       condicionesBase.estado = status;
     }
 
+    // Filtro por sucursal.
+    if (sucursal_id) {
+      condicionesBase.sucursal_id = sucursal_id;
+    }
+
     // Filtro por búsqueda
     let where: FindOptionsWhere<Usuario> | FindOptionsWhere<Usuario>[];
 
@@ -163,12 +219,12 @@ export class UsuarioService {
     }
 
     // Consulta
-    const [registros, total] = await this.usuarioRepository.findAndCount({
+      const [registros, total] = await this.usuarioRepository.findAndCount({
       where,
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
-        unidad_organizacional: true,
+        sucursal: true,
       },
       order: {
         [campoOrdenamiento]: orden,
@@ -178,20 +234,7 @@ export class UsuarioService {
     });
 
     // Mapear respuesta
-    const items = registros.map((registro) => {
-      const unidad = registro.unidad_organizacional;
-
-      return {
-        ...mapearRespuesta(registro),
-        unidadOrganizacional: unidad
-          ? {
-              id: unidad.id,
-              codigo: unidad.codigo,
-              nombre: unidad.nombre,
-            }
-          : null,
-      };
-    });
+    const items = registros.map((registro) => mapearRespuesta(registro));
 
     const totalPages = Math.ceil(total / limite);
 
@@ -220,6 +263,7 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        sucursal: true,
       },
     });
 
@@ -243,6 +287,7 @@ export class UsuarioService {
       relations: {
         usuario_creador: true,
         usuario_actualizador: true,
+        sucursal: true,
       },
     });
 
@@ -255,6 +300,33 @@ export class UsuarioService {
     return mapearRespuesta(usuario);
   }
 
+  /**
+   * Lista los usuarios activos asignados a una sucursal.
+   *
+   * Operación de solo lectura, pensada para el detalle de sucursal:
+   * muestra qué funcionarios operan en cada sede y en qué ventanilla.
+   */
+  async listarPorSucursal(sucursalId: string): Promise<UsuarioResponse[]> {
+    const usuarios = await this.usuarioRepository.find({
+      where: {
+        sucursal_id: sucursalId,
+        estado: 'ACTIVO',
+        deletedAt: IsNull(),
+      },
+      relations: {
+        usuario_creador: true,
+        usuario_actualizador: true,
+        sucursal: true,
+      },
+      order: {
+        apellidoPaterno: 'ASC',
+        apellidoMaterno: 'ASC',
+        nombres: 'ASC',
+      },
+    });
+
+    return usuarios.map((usuario) => mapearRespuesta(usuario));
+  }
   /**
    * Actualiza los datos de un usuario.
    */
@@ -302,12 +374,57 @@ export class UsuarioService {
       }
     }
 
-    Object.assign(usuario, dto);
+    // Validar sucursal si vino.
+    if (dto.sucursal_id !== undefined && dto.sucursal_id !== null) {
+      await this.sucursalService.validarSucursal(dto.sucursal_id);
+    }
+
+    // Resolver la lista de unidades organizacionales, si vino en el DTO.
+    // La relación es N:N pura: no existe unidad principal ni secundaria.
+    const idsSolicitados = dto.unidad_organizacional_ids;
+
+    let unidades: { id: string }[] | undefined = undefined;
+
+    if (idsSolicitados !== undefined) {
+      if (idsSolicitados.length === 0) {
+        throw new BadRequestException(
+          'Debe seleccionar al menos una unidad organizacional.',
+        );
+      }
+
+      unidades =
+        await this.unidadOrganizacionalService.validarUnidadesActivas(
+          idsSolicitados,
+        );
+    }
+
+    // Excluir del `assign` los campos que no son columnas directas.
+    const {
+      unidad_organizacional_ids: _unidadIdsIgnorados,
+      ...datosUsuario
+    } = dto;
+
+    Object.assign(usuario, datosUsuario);
 
     usuario._user_update = idUsuario;
 
     try {
-      await this.usuarioRepository.save(usuario);
+      await this.usuarioRepository.manager.transaction(async (manager) => {
+        const usuarioRepo = manager.getRepository(Usuario);
+        const puenteRepo = manager.getRepository(UsuarioUnidadOrganizacional);
+
+        await usuarioRepo.save(usuario);
+
+        // Sincronizar unidades solo si vino la lista.
+        if (unidades !== undefined) {
+          await this.sincronizarUnidades(
+            puenteRepo,
+            usuario.id,
+            unidades.map((u) => u.id),
+            idUsuario,
+          );
+        }
+      });
 
       return {
         message: 'Usuario actualizado correctamente',
@@ -327,6 +444,111 @@ export class UsuarioService {
       throw new InternalServerErrorException(
         'No se pudo actualizar el usuario',
       );
+    }
+  }
+
+  /**
+   * Reasigna la sucursal y ventanilla de un usuario.
+   *
+   * Operación pensada para supervisores. Solo actualiza esos dos campos
+   * y registra la auditoría de actualización. No toca unidades,
+   * credenciales ni roles.
+   */
+  async reasignarVentanilla(
+    id: string,
+    dto: ReasignarVentanillaDto,
+    idUsuario: string,
+  ): Promise<UsuarioMessageResponse> {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id, deletedAt: IsNull() },
+    });
+
+    if (!usuario) {
+      throw new NotFoundException('No existe un usuario con ese identificador');
+    }
+
+    if (usuario.estado !== 'ACTIVO') {
+      throw new ConflictException(
+        'No se puede reasignar la ventanilla de un usuario inactivo',
+      );
+    }
+
+    await this.sucursalService.validarSucursal(dto.sucursal_id);
+
+    usuario.sucursal_id = dto.sucursal_id;
+    usuario.ventanilla = dto.ventanilla ?? null;
+    usuario._user_update = idUsuario;
+    usuario.updatedAt = new Date();
+
+    try {
+      await this.usuarioRepository.save(usuario);
+      return { message: 'Ventanilla reasignada correctamente' };
+    } catch (error: unknown) {
+      this.logger.error(
+        `Error al reasignar ventanilla. Usuario: ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException(
+        'No se pudo reasignar la ventanilla',
+      );
+    }
+  }
+
+  /**
+   * Sincroniza las unidades organizacionales del usuario (N:N).
+   *
+   * - Reactiva asignaciones existentes que vuelven a estar en la lista.
+   * - Desactiva (baja lógica) las asignaciones activas que ya no están.
+   * - Inserta las nuevas.
+   */
+  private async sincronizarUnidades(
+    puenteRepo: Repository<UsuarioUnidadOrganizacional>,
+    usuarioId: string,
+    idsDeseados: string[],
+    idUsuario: string,
+  ): Promise<void> {
+    const existentes = await puenteRepo.find({
+      where: { usuario_id: usuarioId },
+    });
+
+    const deseados = new Set(idsDeseados);
+    const fechaActual = new Date();
+
+    for (const asignacion of existentes) {
+      const debeEstar = deseados.has(asignacion.unidad_organizacional_id);
+      const estaActiva = asignacion.estado === 'ACTIVO' && !asignacion.deletedAt;
+
+      if (debeEstar && !estaActiva) {
+        // Reactivar.
+        asignacion.estado = 'ACTIVO';
+        asignacion.deletedAt = null;
+        asignacion._user_delete = null;
+        asignacion._user_update = idUsuario;
+        await puenteRepo.save(asignacion);
+      } else if (!debeEstar && estaActiva) {
+        // Desactivar.
+        asignacion.estado = 'INACTIVO';
+        asignacion.deletedAt = fechaActual;
+        asignacion._user_delete = idUsuario;
+        asignacion._user_update = null;
+        await puenteRepo.save(asignacion);
+      }
+      deseados.delete(asignacion.unidad_organizacional_id);
+    }
+
+    // Las que quedan en `deseados` son nuevas.
+    if (deseados.size > 0) {
+      const nuevas = [...deseados].map((unidadId) =>
+        puenteRepo.create({
+          usuario_id: usuarioId,
+          unidad_organizacional_id: unidadId,
+          estado: 'ACTIVO',
+          usuario: { id: usuarioId },
+          unidad_organizacional: { id: unidadId },
+          usuario_creador: { id: idUsuario },
+        }),
+      );
+      await puenteRepo.save(nuevas);
     }
   }
 

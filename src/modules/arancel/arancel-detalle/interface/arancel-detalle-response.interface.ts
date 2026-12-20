@@ -2,22 +2,21 @@ export interface ArancelDetalleRelacionItem {
   id: string;
   nro_arancel: string;
   descripcion: string;
+  grupo: string;
+  codigo_anterior: string | null;
   tipo_relacion: string;
+  estado: string;
 }
 
 export interface ArancelDetalleResponse {
   id: string;
   arancel_general_id: string;
   arancel_general: string;
-  unidad_ejecutora_id: string;
-  unidad_ejecutora: string;
 
   nro_arancel: string;
   grupo: string;
   descripcion: string;
-
-  monto_variable: boolean;
-  monto: string | null;
+  codigo_anterior: string | null;
 
   estado: string;
 
@@ -38,8 +37,7 @@ export interface ArancelDetalleIdResponse {
   nro_arancel: string;
   grupo: string;
   descripcion: string;
-  monto_variable: boolean;
-  monto: string | null;
+  codigo_anterior: string | null;
   estado: string;
 
   padres: ArancelDetalleRelacionItem[];
@@ -65,10 +63,39 @@ export interface ArancelDetalleIdResponse {
     vigente_desde: string;
     vigente_hasta: string | null;
     monto: string;
+    tipo: string;
+    descripcion: string;
+    tipo_moneda: string;
     estado: string;
   }[];
 }
 
 export interface ArancelDetalleMessageResponse {
   message: string;
+}
+
+export interface ArancelDetalleRelacionCompleta {
+  id: string;
+  tipo_relacion: string;
+  estado: string;
+
+  detalle: {
+    id: string;
+    nro_arancel: string;
+    descripcion: string;
+    grupo: string;
+    codigo_anterior: string | null;
+    estado: string;
+
+    tarifas: {
+      id: string;
+      vigente_desde: string;
+      vigente_hasta: string | null;
+      monto: string;
+      tipo: string;
+      descripcion: string;
+      tipo_moneda: string;
+      estado: string;
+    }[];
+  };
 }

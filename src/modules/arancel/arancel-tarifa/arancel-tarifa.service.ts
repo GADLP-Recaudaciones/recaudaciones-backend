@@ -171,18 +171,27 @@ export class ArancelTarifaService {
     );
 
     const tarifa = this.tarifaRepository.create({
-      ...dto,
-      monto: String(dto.monto),
+      arancel_detalle_id: dto.arancel_detalle_id,
+      vigente_desde: dto.vigente_desde,
       vigente_hasta: dto.vigente_hasta ?? null,
+      monto: String(dto.monto),
+      tipo: dto.tipo ?? 'FIJO',
+      descripcion: dto.descripcion ?? null,
+      tipo_moneda: dto.tipo_moneda ?? 'Bs',
       estado: 'ACTIVO',
+
       arancel_detalle: { id: dto.arancel_detalle_id } as ArancelDetalle,
+
       _created_at: new Date(),
       _updated_at: null,
       _deleted_at: null,
+
       _user_created: idUsuario,
       _user_created_relacion: { id: idUsuario } as Usuario,
       _user_update: null,
+      _user_update_relacion: null,
       _user_delete: null,
+      _user_delete_relacion: null,
     });
 
     try {
@@ -236,6 +245,8 @@ export class ArancelTarifaService {
       vigente_desde: 'vigente_desde',
       vigente_hasta: 'vigente_hasta',
       monto: 'monto',
+      tipo: 'tipo',
+      tipo_moneda: 'tipo_moneda',
       estado: 'estado',
     };
 
@@ -305,9 +316,11 @@ export class ArancelTarifaService {
         },
         {
           ...condiciones,
-          arancel_detalle: {
-            unidad_ejecutora: { nombre: ILike(`%${search}%`) },
-          },
+          descripcion: ILike(`%${search}%`),
+        },
+        {
+          ...condiciones,
+          tipo: ILike(`%${search}%`),
         },
       );
     } else {
@@ -322,7 +335,6 @@ export class ArancelTarifaService {
         relations: {
           arancel_detalle: {
             arancel_general: true,
-            unidad_ejecutora: true,
           },
           _user_created_relacion: true,
           _user_update_relacion: true,
@@ -427,13 +439,36 @@ export class ArancelTarifaService {
     ) {
       await this.verificarSolapamiento(detalleId, desde, hasta, id);
     }
-
-    Object.assign(tarifa, dto);
-
-    if (dto.arancel_detalle_id) {
+    // Aplicar campos editables uno por uno
+    if (dto.arancel_detalle_id !== undefined) {
+      tarifa.arancel_detalle_id = dto.arancel_detalle_id;
       tarifa.arancel_detalle = {
         id: dto.arancel_detalle_id,
       } as ArancelDetalle;
+    }
+
+    if (dto.vigente_desde !== undefined) {
+      tarifa.vigente_desde = dto.vigente_desde;
+    }
+
+    if (dto.vigente_hasta !== undefined) {
+      tarifa.vigente_hasta = dto.vigente_hasta;
+    }
+
+    if (dto.monto !== undefined) {
+      tarifa.monto = String(dto.monto);
+    }
+
+    if (dto.tipo !== undefined) {
+      tarifa.tipo = dto.tipo;
+    }
+
+    if (dto.descripcion !== undefined) {
+      tarifa.descripcion = dto.descripcion;
+    }
+
+    if (dto.tipo_moneda !== undefined) {
+      tarifa.tipo_moneda = dto.tipo_moneda;
     }
 
     tarifa._updated_at = new Date();

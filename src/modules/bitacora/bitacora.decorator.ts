@@ -7,12 +7,10 @@ export interface BitacoraOptions {
   tabla: string;
   accion: 'INSERT' | 'UPDATE' | 'DELETE' | 'RESTORE';
   omitirDatos?: boolean;
-  sistemaId?: string;
 }
 
 export const RegistrarBitacora = (options: BitacoraOptions) =>
   SetMetadata(BITACORA_KEY, options);
 
 // Decorador para ignorar la bitácora en endpoints específicos
-export const IgnorarBitacora = () =>
-  SetMetadata(BITACORA_IGNORE_KEY, true);
+export const IgnorarBitacora = () => SetMetadata(BITACORA_IGNORE_KEY, true);

@@ -1,12 +1,36 @@
+// arancel-general-detalle-response.interface.ts
+
 export interface ArancelGeneralDetalleResponse {
   id: string;
   arancel_general_id: string;
   nro_arancel: string;
   grupo: string;
-  descripcion: string;
-  monto_variable: boolean;
-  monto: string | null;
+  descripcion: string | null;
+  codigo_anterior: string | null;
   estado: string;
+
+  tarifas: ArancelTarifaResponse[];
+
+  requisitos: ArancelRequisitoResponse[];
+
+  relaciones_padre: ArancelDetalleRelacionResponse[];
+  relaciones_hijo: ArancelDetalleRelacionResponse[];
+}
+
+export interface ArancelTarifaResponse {
+  id: string;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  monto: string;
+  tipo: string;
+  descripcion: string | null; // 👈 CAMBIO: ahora nullable
+  tipo_moneda: string;
+  estado: string;
+}
+
+export interface ArancelGeneralCompletoResponse {
+  id: string;
+  unidad_ejecutora_id: string;
 
   unidad_ejecutora: {
     nombre: string;
@@ -19,22 +43,6 @@ export interface ArancelGeneralDetalleResponse {
     };
   };
 
-  tarifas: {
-    id: string;
-    vigente_desde: string;
-    vigente_hasta: string | null;
-    monto: string;
-    estado: string;
-  }[];
-
-  requisitos: ArancelRequisitoResponse[];
-
-  relaciones_padre: ArancelDetalleRelacionResponse[];
-  relaciones_hijo: ArancelDetalleRelacionResponse[];
-}
-
-export interface ArancelGeneralCompletoResponse {
-  id: string;
   nombre: string;
   codigo: string;
   descripcion: string | null;
@@ -62,5 +70,9 @@ export interface ArancelDetalleRelacionResponse {
     nro_arancel: string;
     descripcion: string;
     grupo: string;
+    codigo_anterior: string | null;
+    estado: string;
+
+    tarifas: ArancelTarifaResponse[];
   };
 }

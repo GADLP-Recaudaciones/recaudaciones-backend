@@ -1,8 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
+  Max,
   Matches,
   MaxLength,
   Min,
@@ -10,6 +14,11 @@ import {
 
 /** Datos compatibles con tributaria.inmueble. */
 export class CreateInmuebleDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Municipio de referencia geográfica.' })
+  @IsOptional()
+  @IsUUID('4')
+  municipio_id?: string | null;
+
   @ApiProperty({ example: 'INM-000001', maxLength: 50 })
   @IsString()
   @Matches(/\S/)
@@ -33,6 +42,20 @@ export class CreateInmuebleDto {
   @Matches(/\S/)
   @MaxLength(250)
   direccion!: string;
+
+  @ApiPropertyOptional({ example: -16.5, minimum: -90, maximum: 90 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 7 })
+  @Min(-90)
+  @Max(90)
+  latitud?: number | null;
+
+  @ApiPropertyOptional({ example: -68.15, minimum: -180, maximum: 180 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 7 })
+  @Min(-180)
+  @Max(180)
+  longitud?: number | null;
 
   @ApiPropertyOptional({ example: '120.50' })
   @IsOptional()
@@ -74,6 +97,19 @@ export class CreateInmuebleDto {
   @IsString()
   @MaxLength(30)
   unidad_medida?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'URBANO',
+    enum: ['URBANO', 'RURAL'],
+    nullable: true,
+    description: 'Ámbito del inmueble.',
+  })
+  @IsOptional()
+  @IsString()
+  @IsIn(['URBANO', 'RURAL'], {
+    message: 'El ámbito debe ser URBANO o RURAL.',
+  })
+  ambito?: string | null;
 
   @ApiProperty({ example: 2026 })
   @IsInt()

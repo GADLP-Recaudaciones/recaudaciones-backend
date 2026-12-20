@@ -35,6 +35,7 @@ import { UsuarioService } from './usuario.service';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { QueryUsuarioDto } from './dto/query-usuario.dto';
+import { ReasignarVentanillaDto } from './dto/reasignar-ventanilla.dto';
 import { IdUsuarioAutenticado } from '../../auth/decorators/id-usuario-autenticado.decorator';
 
 /**
@@ -139,6 +140,36 @@ export class UsuarioController {
   }
 
   /**
+   * Lista los usuarios activos de una sucursal.
+   *
+   * GET /usuarios/sucursal/:sucursalId
+   *
+   * Se declara antes de `:id` para que la ruta literal no sea
+   * capturada por el parámetro genérico.
+   */
+  @Get('sucursal/:sucursalId')
+  @ApiOperation({
+    summary: 'Listar usuarios por sucursal',
+    description:
+      'Devuelve los usuarios activos asignados a una sucursal, con su ventanilla.',
+  })
+  @ApiParam({
+    name: 'sucursalId',
+    description: 'Identificador UUID de la sucursal.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Usuarios de la sucursal obtenidos correctamente.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Sucursal no encontrada.',
+  })
+  listarPorSucursal(@Param('sucursalId') sucursalId: string) {
+    return this.usuarioService.listarPorSucursal(sucursalId);
+  }
+
+  /**
    * Busca un usuario por UUID.
    *
    * GET /usuarios/:id
@@ -230,5 +261,47 @@ export class UsuarioController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.usuarioService.cambiarEstado(id, userId);
+  }
+
+  /**
+   * Reasigna la sucursal y ventanilla de un usuario.
+   *
+   * PATCH /usuarios/:id/reasignar-ventanilla
+   *
+   * Pensado para supervisores. Solo cambia sucursal y ventanilla,
+   * sin tocar credenciales, roles ni unidades organizacionales.
+   */
+  @Patch(':id/reasignar-ventanilla')
+  @ApiOperation({
+    summary: 'Reasignar sucursal y ventanilla de un usuario',
+    description:
+      'Actualiza únicamente la sucursal y la ventanilla del usuario. Operación orientada a supervisores.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador UUID del usuario.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Ventanilla reasignada correctamente.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Datos inválidos o sucursal inactiva.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Usuario no encontrado.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'El usuario está inactivo.',
+  })
+  reasignarVentanilla(
+    @Param('id') id: string,
+    @Body() dto: ReasignarVentanillaDto,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    return this.usuarioService.reasignarVentanilla(id, dto, userId);
   }
 }

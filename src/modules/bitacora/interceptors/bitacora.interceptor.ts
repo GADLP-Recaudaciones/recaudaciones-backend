@@ -45,27 +45,12 @@ export class BitacoraInterceptor implements NestInterceptor {
     // 3. Obtener el request de forma segura
     const req = context.switchToHttp().getRequest();
     const params = req.params ?? {};
-    const body = req.body ?? {};      // ✅ Evita undefined
-    const query = req.query ?? {};    // ✅ Evita undefined
-    const user = req.user ?? {};      // ✅ Evita undefined
+    const body = req.body ?? {}; // ✅ Evita undefined
+    const query = req.query ?? {}; // ✅ Evita undefined
 
     // 4. Determinar el registroId de forma segura
     const registroId =
-      params.id ??
-      body.id ??
-      body.registroId ??
-      query.id ??
-      undefined;
-
-    // 5. Determinar el sistemaId de forma segura
-    const sistemaId =
-      options.sistemaId ??
-      body.sistemaId ??
-      query.sistemaId ??
-      params.sistemaId ??
-      req.sistemaId ??
-      user.sistemaId ??
-      undefined;
+      params.id ?? body.id ?? body.registroId ?? query.id ?? undefined;
 
     const timestamp = new Date();
 
@@ -73,10 +58,7 @@ export class BitacoraInterceptor implements NestInterceptor {
       map((response) => {
         // 6. Si no tenemos registroId, intentar obtenerlo de la respuesta
         const finalRegistroId =
-          registroId ??
-          response?.id ??
-          response?.data?.id ??
-          'unknown';
+          registroId ?? response?.id ?? response?.data?.id ?? 'unknown';
 
         // 7. Registrar en bitácora sin bloquear la respuesta
         this.bitacoraService
@@ -94,7 +76,6 @@ export class BitacoraInterceptor implements NestInterceptor {
                 : options.accion === 'DELETE'
                   ? { eliminado: true, id: finalRegistroId }
                   : response,
-              sistemaId,
             },
             req,
           )
@@ -121,7 +102,6 @@ export class BitacoraInterceptor implements NestInterceptor {
                 status: error.status || 500,
                 timestamp: timestamp.toISOString(),
               },
-              sistemaId,
             },
             req,
           )

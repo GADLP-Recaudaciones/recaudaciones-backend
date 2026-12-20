@@ -32,7 +32,10 @@ export class ApiTokensService {
   }
 
   // 🔹 CREATE
-  async create(createDto: CreateApiTokenDto, userCreated?: string): Promise<ApiToken> {
+  async create(
+    createDto: CreateApiTokenDto,
+    userCreated?: string,
+  ): Promise<ApiToken> {
     const token = this.generateToken();
 
     const apiToken = this.apiTokenRepository.create({
@@ -54,7 +57,7 @@ export class ApiTokensService {
 
   // 🔹 FIND ALL
   async findAll(): Promise<ApiToken[]> {
-    return await this.apiTokenRepository.find({      
+    return await this.apiTokenRepository.find({
       order: { _createdAt: 'DESC' },
     });
   }
@@ -98,7 +101,7 @@ export class ApiTokensService {
   // 🔹 FIND ONE
   async findOne(id: string): Promise<ApiToken> {
     const token = await this.apiTokenRepository.findOne({
-      where: { id },      
+      where: { id },
     });
     if (!token) {
       throw new NotFoundException(`Token con ID ${id} no encontrado`);
@@ -109,7 +112,7 @@ export class ApiTokensService {
   // 🔹 FIND BY TOKEN (para validación)
   async findByToken(token: string): Promise<ApiToken> {
     const apiToken = await this.apiTokenRepository.findOne({
-      where: { token },      
+      where: { token },
     });
     if (!apiToken) {
       throw new UnauthorizedException('Token no válido');
@@ -166,8 +169,7 @@ export class ApiTokensService {
     const token = await this.findOne(id);
     token.activo = false;
     token._userDelete = userDelete ?? null;
-    await this.apiTokenRepository.save(token);
-    await this.apiTokenRepository.softDelete(id);
+    await this.apiTokenRepository.softRemove(token);
   }
 
   // 🔹 RESTORE
@@ -186,27 +188,30 @@ export class ApiTokensService {
     token._userUpdate = userUpdate ?? null;
     token._userDelete = null;
 
-    await this.apiTokenRepository.save(token);
+    await this.apiTokenRepository.recover(token);
   }
 
   // 🔹 ACTUALIZAR ÚLTIMO USO
   async updateLastUsage(tokenId: string): Promise<void> {
-    await this.apiTokenRepository.update(tokenId, {
-      fechaUltimoUso: new Date(),
-    });
+    const token = await this.apiTokenRepository.findOneBy({ id: tokenId });
+    if (!token) return;
+    token.fechaUltimoUso = new Date();
+    await this.apiTokenRepository.save(token);
   }
 
   // 🔹 LIMPIAR TOKENS EXPIRADOS
   async cleanupExpired(): Promise<number> {
-    const result = await this.apiTokenRepository
-      .createQueryBuilder()
-      .update(ApiToken)
-      .set({ activo: false })
-      .where('fecha_expiracion < :now', { now: new Date() })
-      .andWhere('activo = true')
-      .andWhere('_deleted_at IS NULL')
-      .execute();
-
-    return result.affected ?? 0;
+    const tokensExpirados = await this.apiTokenRepository.find({
+      where: {
+        fechaExpiracion: LessThan(new Date()),
+        activo: true,
+        _deletedAt: IsNull(),
+      },
+    });
+    for (const token of tokensExpirados) {
+      token.activo = false;
+      await this.apiTokenRepository.save(token);
+    }
+    return tokensExpirados.length;
   }
 }

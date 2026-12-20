@@ -6,44 +6,46 @@ export function mapearArancelCompleto(
 ): ArancelGeneralCompletoResponse {
   return {
     id: arancel.id,
+    unidad_ejecutora_id: arancel.unidad_ejecutora_id,
+
+    unidad_ejecutora: {
+      nombre: arancel.unidad_ejecutora.nombre,
+      codigo: arancel.unidad_ejecutora.codigo,
+
+      tipo_arancel: {
+        codigo: arancel.unidad_ejecutora.tipo_arancel.codigo,
+        nombre: arancel.unidad_ejecutora.tipo_arancel.nombre,
+        tipo: arancel.unidad_ejecutora.tipo_arancel.tipo,
+        grupo: arancel.unidad_ejecutora.tipo_arancel.grupo,
+      },
+    },
+
     nombre: arancel.nombre,
     codigo: arancel.codigo,
     descripcion: arancel.descripcion,
     estado: arancel.estado,
+
     detalles: (arancel.detalles ?? []).map((detalle) => ({
       id: detalle.id,
       arancel_general_id: detalle.arancel_general_id,
       nro_arancel: detalle.nro_arancel,
       grupo: detalle.grupo,
       descripcion: detalle.descripcion,
-      monto_variable: detalle.monto_variable,
-      monto: detalle.monto_variable ? detalle.monto : null,
+      codigo_anterior: detalle.codigo_anterior ?? null,
       estado: detalle.estado,
 
-      unidad_ejecutora: {
-        nombre: detalle.unidad_ejecutora.nombre,
-        codigo: detalle.unidad_ejecutora.codigo,
-
-        tipo_arancel: {
-          codigo: detalle.unidad_ejecutora.tipo_arancel.codigo,
-          nombre: detalle.unidad_ejecutora.tipo_arancel.nombre,
-          tipo: detalle.unidad_ejecutora.tipo_arancel.tipo,
-          grupo: detalle.unidad_ejecutora.tipo_arancel.grupo,
-        },
-      },
-
-      tarifas: detalle.monto_variable
-        ? []
-        : (detalle.tarifas ?? []).map((tarifa) => ({
-            id: tarifa.id,
-            vigente_desde: tarifa.vigente_desde,
-            vigente_hasta: tarifa.vigente_hasta,
-            monto: tarifa.monto,
-            estado: tarifa.estado,
-          })),
+      tarifas: (detalle.tarifas ?? []).map((tarifa) => ({
+        id: tarifa.id,
+        vigente_desde: tarifa.vigente_desde,
+        vigente_hasta: tarifa.vigente_hasta,
+        monto: tarifa.monto,
+        tipo: tarifa.tipo,
+        descripcion: tarifa.descripcion ?? null,
+        tipo_moneda: tarifa.tipo_moneda,
+        estado: tarifa.estado,
+      })),
 
       requisitos: (detalle.requisitos ?? [])
-        .filter((item) => item._deleted_at === null)
         .sort((a, b) => a.orden - b.orden)
         .map((item) => ({
           id: item.id,
@@ -53,6 +55,7 @@ export function mapearArancelCompleto(
           orden: item.orden,
           estado: item.estado,
         })),
+
       relaciones_padre: (detalle.padres ?? [])
         .filter(
           (relacion) =>
@@ -69,8 +72,28 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.padre.nro_arancel,
             descripcion: relacion.padre.descripcion,
             grupo: relacion.padre.grupo,
+            codigo_anterior: relacion.padre.codigo_anterior ?? null,
+            estado: relacion.padre.estado,
+            tarifas: (relacion.padre.tarifas ?? [])
+              .filter((t) => t._deleted_at === null)
+              .sort(
+                (a, b) =>
+                  new Date(b.vigente_desde).getTime() -
+                  new Date(a.vigente_desde).getTime(),
+              )
+              .map((t) => ({
+                id: t.id,
+                vigente_desde: t.vigente_desde,
+                vigente_hasta: t.vigente_hasta,
+                monto: t.monto,
+                tipo: t.tipo,
+                descripcion: t.descripcion,
+                tipo_moneda: t.tipo_moneda,
+                estado: t.estado,
+              })),
           },
         })),
+
       relaciones_hijo: (detalle.hijos ?? [])
         .filter(
           (relacion) =>
@@ -87,6 +110,25 @@ export function mapearArancelCompleto(
             nro_arancel: relacion.hijo.nro_arancel,
             descripcion: relacion.hijo.descripcion,
             grupo: relacion.hijo.grupo,
+            codigo_anterior: relacion.hijo.codigo_anterior ?? null,
+            estado: relacion.hijo.estado,
+            tarifas: (relacion.hijo.tarifas ?? [])
+              .filter((t) => t._deleted_at === null)
+              .sort(
+                (a, b) =>
+                  new Date(b.vigente_desde).getTime() -
+                  new Date(a.vigente_desde).getTime(),
+              )
+              .map((t) => ({
+                id: t.id,
+                vigente_desde: t.vigente_desde,
+                vigente_hasta: t.vigente_hasta,
+                monto: t.monto,
+                tipo: t.tipo,
+                descripcion: t.descripcion,
+                tipo_moneda: t.tipo_moneda,
+                estado: t.estado,
+              })),
           },
         })),
     })),

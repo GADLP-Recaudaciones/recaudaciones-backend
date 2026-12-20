@@ -22,6 +22,7 @@ import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
 
 import { CreateLiquidacionDto } from './dto/create-liquidacion.dto';
+import { impedirEdicionIngresoPagado, impedirEdicionSiPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import { esErrorDuplicado } from 'src/shared/util/errores-duplicados.util';
 import { LiquidacionDetalleService } from '../liquidicacion-detalle/liquidicacion-detalle.service';
 import { QueryLiquidacionDetalleDto } from '../liquidicacion-detalle/dto/query-liquidacion-detalle.dto';
@@ -184,6 +185,8 @@ export class LiquidacionService {
               'No existe un trámite activo con ese ID.',
             );
           }
+
+          await impedirEdicionSiPagado(manager, tramite.id);
 
           const nroLiquidacion = await this.generarNumero(
             manager,
@@ -438,6 +441,11 @@ export class LiquidacionService {
           throw new NotFoundException('No existe una liquidación con ese ID.');
         }
 
+        if (liquidacion.estado_liquidacion === 'PAGADO') {
+          throw new ConflictException('No se puede anular una liquidación pagada.');
+        }
+        await impedirEdicionIngresoPagado(manager, liquidacion.ingreso_tramite_id);
+
         if (liquidacion.anulado) {
           throw new BadRequestException(
             'La liquidación ya se encuentra anulada.',
@@ -463,7 +471,8 @@ export class LiquidacionService {
     } catch (error: unknown) {
       if (
         error instanceof BadRequestException ||
-        error instanceof NotFoundException
+        error instanceof NotFoundException ||
+        error instanceof ConflictException
       ) {
         throw error;
       }

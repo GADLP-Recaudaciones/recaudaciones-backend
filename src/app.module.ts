@@ -17,13 +17,16 @@ import { RolModule } from './modules/seguridad/rol/rol.module';
 import { PermisoModule } from './modules/seguridad/permiso/permiso.module';
 import { ModuloModule } from './modules/seguridad/modulo/modulo.module';
 import { UsuarioRolModule } from './modules/seguridad/usuario-rol/usuario-rol.module';
+import { UsuarioUnidadOrganizacionalModule } from './modules/seguridad/usuario-unidad-organizacional/usuario-unidad-organizacional.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ApiTokensModule } from './modules/api-tokens/api-tokens.module';
 import { BitacoraModule } from './modules/bitacora/bitacora.module';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
+import { join } from 'path';
 import { BancoModule } from './modules/catalogo/banco/banco.module';
+import { SucursalModule } from './modules/catalogo/sucursal/sucursal.module';
 import { ArancelTarifaModule } from './modules/arancel/arancel-tarifa/arancel-tarifa.module';
 import { ArancelRequisitoModule } from './modules/arancel/arancel-requisito/arancel-requisito.module';
 import { TipoArancelModule } from './modules/arancel/tipo-arancel/tipo-arancel.module';
@@ -33,6 +36,7 @@ import { UnidadEjecutoraModule } from './modules/arancel/unidad-ejecutora/unidad
 import { SesionModule } from './modules/seguridad/sesion/sesion.module';
 import { RolModuloPermisoModule } from './modules/seguridad/rol-modulo-permiso/rol-modulo-permiso.module';
 import { PagoModule } from './modules/pago/pago/pago.module';
+import { PagoQrModule } from './modules/pago/pago-qr/pago-qr.module';
 import { TramiteVutSchemaModule } from './modules/tramite-vut/tramite-vut-schema.module';
 import { TipoTramiteModule } from './modules/tramite/tipo-tramite/tipo-tramite.module';
 import { TramiteModule } from './modules/tramite/tramite/tramite.module';
@@ -53,10 +57,14 @@ import { TramiteVutAdjuntosModule } from './modules/tramite-vut/tramite-vut-adju
 import { ArancelCalculoModule } from './modules/arancel/arancel-calculo/arancel-calculo.module';
 import { ArancelCalculoDetallesModule } from './modules/arancel/arancel-calculo-detalles/arancel-calculo-detalles.module';
 import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-persona.module';
+import { MunicipioModule } from './modules/catalogo/municipio/municipio.module';
+import { ReportesModule } from './modules/reportes/reportes.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // Resolver el .env del backend aunque Nest se inicie desde el root.
+      envFilePath: join(__dirname, '..', '.env'),
     }),
     TypeOrmModule.forRoot({
       type: 'postgres',
@@ -81,11 +89,14 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     ModuloModule,
     RolModuloPermisoModule,
     UsuarioRolModule,
+    UsuarioUnidadOrganizacionalModule,
     AuthModule,
     ApiTokensModule,
     BitacoraModule,
     HttpModule,
     BancoModule,
+    SucursalModule,
+    MunicipioModule,
     ArancelTarifaModule,
     ArancelRequisitoModule,
     TipoArancelModule,
@@ -101,6 +112,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     TramiteVutAdjuntosModule,
     SesionModule,
     PagoModule,
+    PagoQrModule,
     UnidadOrganizacionalModule,
     SubtipoTramiteModule,
     RequisitoTributarioModule,
@@ -114,6 +126,7 @@ import { TramitePersonaModule } from './modules/tramite/tramite-persona/tramite-
     TributarioAdjuntoModule,
     ArancelCalculoModule,
     ArancelCalculoDetallesModule,
+    ReportesModule,
   ],
   controllers: [AppController],
   providers: [

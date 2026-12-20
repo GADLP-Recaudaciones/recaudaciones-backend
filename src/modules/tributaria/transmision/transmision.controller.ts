@@ -9,7 +9,6 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -32,10 +31,14 @@ import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-aut
 import { ActualizarPasoTransmisionDto } from './dto/actualizar-paso-transmision.dto';
 import { IniciarAtencionTributariaDto } from './dto/iniciar-atencion-tributaria.dto';
 import { AtencionTributariaCreateResponse } from './interface/transmision-response.interface';
+import type { Response } from 'express';
+import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
+import { VerificacionFormularioResponse } from './interface/transmision-verificacion.interface';
+import { Public } from 'src/modules/auth/guards/public.decorator';
 
 @ApiTags('Tributaria / Transmisión')
 @ApiBearerAuth('JWT')
-@UseGuards(AuthGuard('jwt'))
+@UseGuards(JwtAuthGuard)
 @Controller('tributaria/transmision')
 export class TransmisionController {
   constructor(private readonly transmisionService: TransmisionService) {}
@@ -43,10 +46,14 @@ export class TransmisionController {
   @Post('iniciar')
   @ApiOperation({
     summary: 'Iniciar atención Tributaria',
-    description: 'Crea el trámite y su liquidación borrador en una sola transacción. También inicializa los requisitos tributarios pendientes.',
+    description:
+      'Crea el trámite y su liquidación borrador en una sola transacción. También inicializa los requisitos tributarios pendientes.',
   })
   @ApiResponse({ status: 201, description: 'Atención Tributaria iniciada.' })
-  @ApiResponse({ status: 400, description: 'Tipo, subtipo o persona inválidos.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Tipo, subtipo o persona inválidos.',
+  })
   async iniciarAtencion(
     @Body() dto: IniciarAtencionTributariaDto,
     @IdUsuarioAutenticado() idUsuario: string,
@@ -132,6 +139,47 @@ export class TransmisionController {
     return this.transmisionService.buscarPorId(id);
   }
 
+  @Public()
+  @Get('verificacion/:idTransmision')
+  @ApiOperation({
+    summary: 'Verificar formulario de trámite (público)',
+    description:
+      'Endpoint público sin autenticación. Devuelve los datos básicos del formulario de liquidación asociado a una transmisión.',
+  })
+  @ApiParam({
+    name: 'idTransmision',
+    description: 'UUID de la transmisión',
+  })
+  @ApiResponse({ status: 200, description: 'Formulario verificado.' })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'No existe el formulario.' })
+  async verificarFormulario(
+    @Param('idTransmision', ParseUUIDPipe) idTransmision: string,
+  ): Promise<VerificacionFormularioResponse> {
+    return this.transmisionService.verificarFormulario(idTransmision);
+  }
+
+  @Public()
+  @Get('verificacion/:idTransmision/formulario')
+  @ApiOperation({
+    summary: 'Formulario de trámite en modo verificación (público)',
+    description:
+      'Endpoint público sin autenticación. Devuelve el HTML del formulario 01/02 sin QR, firma ni pie.',
+  })
+  @ApiParam({
+    name: 'idTransmision',
+    description: 'UUID de la transmisión',
+  })
+  @ApiResponse({ status: 200, description: 'Formulario generado.' })
+  @ApiResponse({ status: 400, description: 'UUID inválido.' })
+  @ApiResponse({ status: 404, description: 'No existe el formulario.' })
+  async generarFormularioVerificacion(
+    @Param('idTransmision', ParseUUIDPipe) idTransmision: string,
+  ): Promise<{ html: string }> {
+    return this.transmisionService.generarFormularioVerificacion(
+      idTransmision,
+    );
+  }
   /*
   Nombre de la ruta: tributaria/transmision/:id
   Método HTTP: PATCH

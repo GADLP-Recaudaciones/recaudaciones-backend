@@ -21,6 +21,10 @@ import { QueryPaginatedDto } from 'src/shared/dto/query-paginated.dto';
  * Desarrollado por: Missael Apaza - Fecha: 10/11/2026
  */
 export class QueryCuentaBancariaDto extends QueryPaginatedDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'ID del trámite para filtrar cuentas por su unidad' })
+  @IsOptional()
+  @IsUUID('4')
+  tramite_id?: string;
   /**
    * Identificador del banco por el cual se filtrarán las cuentas.
    */

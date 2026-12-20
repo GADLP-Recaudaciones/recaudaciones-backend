@@ -41,7 +41,7 @@ export class RequisitoTributarioService {
 
   private async obtenerTipoTributario(id: string): Promise<TipoTramite> {
     const tipo = await this.tipoTramiteRepository.findOne({
-      where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
+      where: { id, estado: 'ACTIVO', _deleted_at: IsNull() },
     });
     if (!tipo || tipo.grupo !== 'TRIBUTARIO') {
       throw new BadRequestException(

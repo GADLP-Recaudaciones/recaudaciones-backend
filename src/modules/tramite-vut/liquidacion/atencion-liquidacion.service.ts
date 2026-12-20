@@ -1,3 +1,4 @@
+import { impedirEdicionIngresoPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   ConflictException,
@@ -16,6 +17,18 @@ import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencion.dto';
 import { ArancelCalculoService } from 'src/modules/arancel/arancel-calculo/arancel-calculo.service';
+import { ArancelDetalleRelacion } from 'src/modules/arancel/arancel-detalle/entities/arancel-detalle-relacion.entity';
+import { PersonaNatural } from 'src/modules/catalogo/persona-natural/entities/persona-natural.entity';
+import { PersonaJuridica } from 'src/modules/catalogo/persona-juridica/entities/persona-juridica.entity';
+import {
+  DatosLiquidacionPdf,
+  PersonaLiquidacionPdf,
+} from './pdf/liquidacion-pdf.types';
+import { LiquidacionPdfBuilder } from './pdf/liquidacion-pdf.builder';
+import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import * as path from 'path';
+import * as fs from 'fs';
+import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
 
 @Injectable()
 export class AtencionLiquidacionService {
@@ -38,42 +51,122 @@ export class AtencionLiquidacionService {
     private readonly tramitePersonaRepository: Repository<TramitePersona>,
     private readonly dataSource: DataSource,
     private readonly arancelCalculoService: ArancelCalculoService,
-  ) {}
+    @InjectRepository(ArancelDetalleRelacion)
+    private readonly arancelDetalleRelacionRepository: Repository<ArancelDetalleRelacion>,
 
-  async listarConceptosVigentes() {
+    private readonly liquidacionPdfBuilder: LiquidacionPdfBuilder,
+    @InjectRepository(Usuario)
+    private readonly usuarioRepository: Repository<Usuario>,
+
+    @InjectRepository(CuentaBancaria)
+    private readonly cuentaBancariaRepository: Repository<CuentaBancaria>,
+  ) {}
+  private readonly rutaLogoSimple = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-simple.png',
+  );
+
+  private readonly rutaLogoMarcaAgua = path.join(
+    process.cwd(),
+    'src',
+    'assets',
+    'logo-gadlp.png',
+  );
+
+  private leerLogoComoDataUri(ruta: string): string {
+    try {
+      if (!fs.existsSync(ruta)) return '';
+      const buffer = fs.readFileSync(ruta);
+      return `data:image/png;base64,${buffer.toString('base64')}`;
+    } catch {
+      return '';
+    }
+  }
+  async listarConceptosVigentes(ingresoId: string, grupo?: string) {
     const hoy = this.fechaLocal();
-    const detalles = await this.arancelDetalleRepository
-      .createQueryBuilder('detalle')
+
+    // 1. Obtener el ingreso y su arancel detalle asociado
+    const ingreso = await this.ingresoRepository.findOne({
+      where: {
+        id: ingresoId,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: {
+        arancel_detalle: true,
+      },
+    });
+
+    if (!ingreso) {
+      throw new NotFoundException('No se encontró el ingreso del trámite.');
+    }
+
+    if (!ingreso.arancel_detalle) {
+      throw new NotFoundException(
+        'El ingreso no tiene un arancel detalle asociado.',
+      );
+    }
+
+    const arancelDetalleId = ingreso.arancel_detalle.id;
+
+    // 2. Buscar los hijos tipo VALORES con tarifa vigente
+    const query = this.arancelDetalleRelacionRepository
+      .createQueryBuilder('relacion')
+      .innerJoinAndSelect('relacion.hijo', 'hijo')
       .innerJoinAndSelect(
-        'detalle.tarifas',
+        'hijo.tarifas',
         'tarifa',
         `tarifa.estado = 'ACTIVO'
-          AND tarifa._deleted_at IS NULL
-          AND tarifa.vigente_desde <= :hoy
-          AND (tarifa.vigente_hasta IS NULL OR tarifa.vigente_hasta >= :hoy)`,
+       AND tarifa._deleted_at IS NULL
+       AND tarifa.vigente_desde <= :hoy
+       AND (
+         tarifa.vigente_hasta IS NULL
+         OR tarifa.vigente_hasta >= :hoy
+       )`,
         { hoy },
       )
-      .leftJoinAndSelect('detalle.arancel_general', 'general')
-      .where('detalle.estado = :estado', { estado: 'ACTIVO' })
-      .andWhere('detalle._deleted_at IS NULL')
-      .orderBy('detalle.nro_arancel', 'ASC')
-      .getMany();
+      .leftJoinAndSelect('hijo.arancel_general', 'general')
+      .where('relacion.padre_id = :arancelDetalleId', {
+        arancelDetalleId,
+      })
+      .andWhere("relacion.tipo_relacion = 'VALORES'")
+      .andWhere("relacion.estado = 'ACTIVO'")
+      .andWhere('relacion._deleted_at IS NULL')
+      .andWhere("hijo.estado = 'ACTIVO'")
+      .andWhere('hijo._deleted_at IS NULL');
 
-    return detalles.map((detalle) => {
-      if (detalle.tarifas.length !== 1) {
-        throw new ConflictException(
-          `El arancel ${detalle.nro_arancel} tiene más de una tarifa vigente.`,
-        );
-      }
-      return {
-        arancel_detalle_id: detalle.id,
-        nro_arancel: detalle.nro_arancel,
-        descripcion: detalle.descripcion,
-        arancel_general: detalle.arancel_general?.descripcion ?? '',
-        monto_variable: detalle.monto_variable,
-        monto: detalle.tarifas[0].monto,
-      };
-    });
+    if (grupo) {
+      query.andWhere('hijo.grupo = :grupo', {
+        grupo: grupo.toUpperCase(),
+      });
+    }
+
+    const relaciones = await query.orderBy('hijo.nro_arancel', 'ASC').getMany();
+
+    // 3. Construir respuesta
+    return {
+      detalles: relaciones.map((relacion) => {
+        const hijo = relacion.hijo;
+        const tarifa = hijo.tarifas[0];
+
+        return {
+          arancel_detalle_id: hijo.id,
+          nro_arancel: hijo.nro_arancel,
+          descripcion: hijo.descripcion,
+          arancel_general: hijo.arancel_general?.descripcion ?? '',
+          monto: tarifa.monto,
+          tarifa: {
+            id: tarifa.id,
+            vigente_desde: tarifa.vigente_desde,
+            vigente_hasta: tarifa.vigente_hasta,
+            monto: tarifa.monto,
+            estado: tarifa.estado,
+          },
+        };
+      }),
+    };
   }
 
   async obtenerPorIngreso(ingresoId: string) {
@@ -99,17 +192,29 @@ export class AtencionLiquidacionService {
 
   async generarDocumentoImpresion(ingresoId: string) {
     const liquidacion = await this.obtenerPorIngreso(ingresoId);
+
     if (!liquidacion) {
       throw new NotFoundException(
         'El ingreso aún no tiene una liquidación generada.',
       );
     }
+
     const ingreso = await this.ingresoRepository.findOne({
-      where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
+      where: {
+        id: ingresoId,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
       relations: {
-        tramite: { persona_natural: true, persona_juridica: true },
+        tramite: {
+          personas: {
+            persona_natural: true,
+            persona_juridica: true,
+          },
+        },
       },
     });
+
     if (!ingreso) {
       throw new NotFoundException(
         'No se encontró el expediente asociado a la liquidación.',
@@ -123,12 +228,23 @@ export class AtencionLiquidacionService {
         estado: 'ACTIVO',
         deleted_at: IsNull(),
       },
-      relations: { persona_natural: true, persona_juridica: true },
-      order: { created_at: 'ASC' },
+      relations: {
+        persona_natural: true,
+        persona_juridica: true,
+      },
+      order: {
+        created_at: 'ASC',
+      },
     });
 
-    const personaNatural = ingreso.tramite.persona_natural;
-    const personaJuridica = ingreso.tramite.persona_juridica;
+    const titular =
+      ingreso.tramite.personas?.find(
+        (p) => p.titular && p.estado === 'ACTIVO' && !p.deleted_at,
+      ) ?? null;
+
+    const personaNatural = titular?.persona_natural ?? null;
+    const personaJuridica = titular?.persona_juridica ?? null;
+
     const solicitante = personaNatural
       ? [
           personaNatural.nombres,
@@ -138,6 +254,7 @@ export class AtencionLiquidacionService {
           .filter(Boolean)
           .join(' ')
       : (personaJuridica?.razon_social ?? '—');
+
     const escapar = (valor: string | number | null | undefined) =>
       String(valor ?? '—')
         .replace(/&/g, '&amp;')
@@ -145,97 +262,586 @@ export class AtencionLiquidacionService {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-    const fecha = (valor: string) => {
-      const [anio, mes, dia] = valor.slice(0, 10).split('-');
-      return `${dia}/${mes}/${anio}`;
-    };
+
     const moneda = (valor: string | number) =>
       new Intl.NumberFormat('es-BO', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       }).format(Number(valor) || 0);
+
+    const fecha = (valor: string) => {
+      const [anio, mes, dia] = valor.slice(0, 10).split('-');
+      return `${dia}/${mes}/${anio}`;
+    };
+
+    const documentoPersona = (
+      persona: NonNullable<(typeof representantes)[number]['persona_natural']>,
+    ) =>
+      `${persona.tipo_documento ?? ''} ${persona.numero_documento ?? ''}${
+        persona.complemento ? `-${persona.complemento}` : ''
+      }${persona.expedido ? ` ${persona.expedido}` : ''}`.trim();
+
     const representantesHtml = representantes.length
-      ? `<section class="representantes"><h2>Representantes legales</h2><div class="representantes-grid">${representantes
-          .map((registro) => {
-            const persona = registro.persona_natural;
-            const juridica = registro.persona_juridica;
-            const nombre = persona
-              ? [persona.nombres, persona.apellido_paterno, persona.apellido_materno]
-                  .filter(Boolean)
-                  .join(' ')
-              : juridica?.razon_social ?? '—';
-            const documento = persona
-              ? `${persona.tipo_documento} ${persona.numero_documento}${persona.complemento ? `-${persona.complemento}` : ''}${persona.expedido ? ` ${persona.expedido}` : ''}`
-              : juridica?.nit
-                ? `NIT ${juridica.nit}`
-                : '';
-            return `<article class="representante"><span class="representante-icono">${escapar(nombre).slice(0, 1)}</span><div><strong>${escapar(nombre)}</strong>${documento ? `<small>${escapar(documento)}</small>` : ''}</div></article>`;
-          })
-          .join('')}</div></section>`
+      ? `
+      <section class="representantes">
+        <div class="seccion-titulo">REPRESENTANTES LEGALES</div>
+
+        <div class="representantes-grid">
+          ${representantes
+            .map((registro) => {
+              const persona = registro.persona_natural;
+              const juridica = registro.persona_juridica;
+
+              const nombre = persona
+                ? [
+                    persona.nombres,
+                    persona.apellido_paterno,
+                    persona.apellido_materno,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : (juridica?.razon_social ?? '—');
+
+              const documento = persona
+                ? documentoPersona(persona)
+                : juridica?.nit
+                  ? `NIT ${juridica.nit}`
+                  : '';
+
+              return `
+                <div class="representante">
+                  <strong>${escapar(nombre)}</strong>
+                  ${documento ? `<small>${escapar(documento)}</small>` : ''}
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+    `
       : '';
+
     const filas = liquidacion.detalles
       .map(
-        (detalle) => `<tr>
-          <td>${escapar(detalle.nro_arancel)}</td>
-          <td>${escapar(detalle.descripcion)}</td>
+        (detalle) => `
+        <tr>
+          <td class="codigo">${escapar(detalle.nro_arancel)}</td>
+          <td class="descripcion">${escapar(detalle.descripcion)}</td>
           <td class="numero">${escapar(detalle.cantidad)}</td>
-          <td class="numero">Bs ${escapar(moneda(detalle.precio_unitario))}</td>
-          <td class="numero">Bs ${escapar(moneda(detalle.sub_total ?? 0))}</td>
-        </tr>`,
+          <td class="numero">
+            ${escapar(moneda(detalle.precio_unitario))}
+          </td>
+          <td class="numero">
+            ${escapar(moneda(detalle.sub_total ?? 0))}
+          </td>
+        </tr>
+      `,
       )
       .join('');
+
     const numeroSeguro = escapar(liquidacion.nro_liquidacion);
+
+    // Logos embebidos como data URI para que la impresión no dependa de rutas HTTP.
+    const logoSimpleDataUri = this.leerLogoComoDataUri(this.rutaLogoSimple);
+    const logoMarcaAguaDataUri = this.leerLogoComoDataUri(
+      this.rutaLogoMarcaAgua,
+    );
+
+    // Contenido de cada copia.
+    const comprobanteHtml = `
+    <div class="comprobante">
+
+      <header class="encabezado">
+        ${
+          logoSimpleDataUri
+            ? `<img class="logo-simple" src="${logoSimpleDataUri}" alt="GADLP" />`
+            : ''
+        }
+        <div class="institucion">
+          GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ
+        </div>
+
+        <div class="dependencia">
+          DIRECCIÓN ESPECIAL DE FINANZAS
+        </div>
+
+        <div class="dependencia">
+          VENTANILLA ÚNICA DE TRÁMITES
+        </div>
+
+        <h1>LIQUIDACIÓN DE ARANCELES</h1>
+        <div class="subtitulo">DOCUMENTO DE LIQUIDACIÓN</div>
+      </header>
+
+      <section class="informacion">
+
+        <div class="dato">
+          <span>N.º DE LIQUIDACIÓN</span>
+          <strong>${numeroSeguro}</strong>
+        </div>
+
+        <div class="dato">
+          <span>FECHA DE LIQUIDACIÓN</span>
+          <strong>${escapar(fecha(liquidacion.fecha))}</strong>
+        </div>
+
+        <div class="dato">
+          <span>N.º DE TRÁMITE</span>
+          <strong>${escapar(ingreso.tramite.nro_tramite)}</strong>
+        </div>
+
+        <div class="dato">
+          <span>SOLICITANTE</span>
+          <strong>${escapar(solicitante)}</strong>
+        </div>
+
+      </section>
+
+      ${representantesHtml}
+
+      <table class="tabla">
+
+        <thead>
+          <tr>
+            <th>CÓDIGO</th>
+            <th>DESCRIPCIÓN</th>
+            <th class="numero">CANT.</th>
+            <th class="numero">P. UNITARIO</th>
+            <th class="numero">SUBTOTAL</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          ${filas}
+        </tbody>
+
+        <tfoot>
+          <tr>
+            <td colspan="4" class="total-label">
+              TOTAL A PAGAR
+            </td>
+            <td class="total-valor numero">
+              Bs ${escapar(moneda(liquidacion.monto_total))}
+            </td>
+          </tr>
+        </tfoot>
+
+      </table>
+
+      <div class="nota">
+        Este documento corresponde a una liquidación de aranceles
+        y no constituye comprobante de pago.
+      </div>
+
+      <div class="pie">
+        <div class="firma">
+          <strong>RESPONSABLE DE LA ATENCIÓN</strong>
+          <span>Firma y sello del servidor público</span>
+        </div>
+
+        <div class="codigo-documento">
+          ${numeroSeguro}
+        </div>
+      </div>
+
+    </div>
+  `;
+
+    // Las dos copias contienen exactamente la misma información.
     const html = `<!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+
   <title>Liquidación ${numeroSeguro}</title>
+
   <style>
-    *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172b3a;margin:0;padding:28px;background:#edf2f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    main{max-width:900px;min-height:1050px;margin:0 auto;padding:38px 42px;background:#fff;border:1px solid #d5e0e8;box-shadow:0 10px 35px rgba(23,43,58,.09)}
-    header{text-align:center;border-bottom:2px solid #16536d;padding:0 0 20px;margin-bottom:22px}
-    .institucion{font-size:19px;font-weight:800;letter-spacing:.035em;color:#153b52;margin:0 0 7px}.dependencia{margin:3px;color:#526879;font-size:11px;letter-spacing:.08em}
-    .titulo{margin:17px 0 0;font-size:21px;letter-spacing:.07em;color:#14536d}.subtitulo{margin:5px 0 0;color:#748594;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
-    .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.dato{padding:11px 13px;border:1px solid #d9e3e9;border-radius:5px;background:#fbfcfd;min-height:58px}.label{display:block;color:#647989;font-size:9px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px}.valor{font-size:14px;font-weight:600;color:#193d53;overflow-wrap:anywhere}
-    .representantes{margin:0 0 22px;padding:14px 16px;border:1px solid #d9e3e9;border-radius:5px;background:#fbfcfd}.representantes h2{margin:0 0 11px;color:#526879;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}.representantes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.representante{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 11px;border:1px solid #e3eaf0;border-radius:4px;background:#fff}.representante-icono{width:29px;height:29px;flex:0 0 29px;display:grid;place-items:center;border-radius:50%;background:#e7f1f5;color:#16536d;font-size:12px;font-weight:800}.representante strong{display:block;color:#193d53;font-size:11px;overflow-wrap:anywhere}.representante small{display:block;margin-top:3px;color:#647989;font-size:10px}
-    table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px;border:1px solid #cfdae2;border-radius:5px;overflow:hidden}thead{display:table-header-group}th{background:#eaf1f5;color:#25475a;text-align:left;font-size:9px;font-weight:800;letter-spacing:.05em}th,td{padding:10px 9px;border-right:1px solid #d7e1e7;border-bottom:1px solid #d7e1e7;vertical-align:top}th:last-child,td:last-child{border-right:0}tbody tr:nth-child(even){background:#f8fafb}.numero{text-align:right;white-space:nowrap}tfoot td{border-bottom:0;background:#f0f5f7;font-weight:800;color:#183d53}.total-label{text-transform:uppercase;letter-spacing:.04em}.total-valor{font-size:13px;color:#0d6b72!important}
-    .nota{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;margin:16px 0 0;border-left:3px solid #4b899b;border-radius:3px;background:#f2f7f9;color:#526879;font-size:10px;line-height:1.5}.nota-icono{font-weight:800;color:#16536d}
-    .firma{width:250px;margin:62px 0 0 auto;padding-top:9px;border-top:1px solid #637987;text-align:center;color:#526879;font-size:10px}.firma strong{display:block;margin-bottom:4px;color:#25475a;font-size:9px;text-transform:uppercase;letter-spacing:.06em}
-    .acciones{max-width:900px;margin:12px auto;text-align:right}.acciones button{background:#16536d;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:700;cursor:pointer}.acciones button:hover{background:#103f54}
-    @media print{@page{size:A4 portrait;margin:12mm}body{padding:0;background:#fff}main{max-width:none;min-height:0;border:0;padding:0;box-shadow:none}.acciones{display:none}.representantes,.dato,table,.nota,.firma{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
-    @media(max-width:600px){body{padding:10px}main{min-height:0;padding:20px}.meta,.representantes-grid{grid-template-columns:1fr}.institucion{font-size:16px}.titulo{font-size:18px}table{font-size:9px}th,td{padding:7px 5px}.firma{margin-top:42px}}
+
+    * {
+      box-sizing: border-box;
+    }
+
+    @page {
+      size: Letter portrait;
+      margin: 7mm;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #243b4a;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      padding: 0;
+    }
+
+    .acciones {
+      width: 100%;
+      max-width: 210mm;
+      margin: 10px auto;
+      text-align: right;
+    }
+
+    .acciones button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      background: #16536d;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .hoja {
+      width: 100%;
+      height: 265.4mm;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .copia {
+      height: 50%;
+      min-height: 0;
+      flex: 1 1 50%;
+      padding: 3mm 4mm;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .copia::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: ${
+        logoMarcaAguaDataUri ? `url("${logoMarcaAguaDataUri}")` : 'none'
+      };
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: 60%;
+      opacity: 0.14;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .copia > .comprobante {
+      position: relative;
+      z-index: 1;
+    }
+
+    .copia:first-child {
+      border-bottom: 1px dashed #8999a4;
+    }
+
+    .comprobante {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .encabezado {
+      text-align: center;
+      padding-bottom: 5px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid #16536d;
+      position: relative;
+      min-height: 42px;
+    }
+
+    .logo-simple {
+      position: absolute;
+      top: -2px;
+      left: 0;
+      height: 60px;
+      width: auto;
+    }
+
+    .institucion {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .025em;
+      color: #153b52;
+      margin-bottom: 3px;
+    }
+
+    .dependencia {
+      font-size: 8px;
+      color: #607888;
+      letter-spacing: .08em;
+      margin: 2px 0;
+    }
+
+    h1 {
+      margin: 8px 0 2px;
+      font-size: 16px;
+      color: #16536d;
+      letter-spacing: .06em;
+    }
+
+    .subtitulo {
+      font-size: 7px;
+      color: #718391;
+      letter-spacing: .13em;
+    }
+
+    .informacion {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+
+    .dato {
+      border: 1px solid #d7e1e8;
+      border-radius: 3px;
+      padding: 5px 7px;
+      min-height: 34px;
+      background: #f8fafb;
+      overflow-wrap: anywhere;
+    }
+
+    .dato span {
+      display: block;
+      font-size: 7px;
+      font-weight: bold;
+      color: #687f8d;
+      margin-bottom: 3px;
+      letter-spacing: .05em;
+    }
+
+    .dato strong {
+      display: block;
+      font-size: 9px;
+      color: #193d53;
+      overflow-wrap: anywhere;
+    }
+
+    .representantes {
+      margin-bottom: 7px;
+      padding: 5px 7px;
+      border: 1px solid #d7e1e8;
+      border-radius: 3px;
+      background: #fafcfd;
+    }
+
+    .seccion-titulo {
+      font-size: 7px;
+      font-weight: bold;
+      color: #526879;
+      letter-spacing: .07em;
+      margin-bottom: 4px;
+    }
+
+    .representantes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    .representante {
+      border: 1px solid #e1e8ed;
+      background: white;
+      padding: 4px 5px;
+      border-radius: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .representante strong {
+      display: block;
+      font-size: 8px;
+      color: #193d53;
+    }
+
+    .representante small {
+      display: block;
+      font-size: 7px;
+      color: #6b7e8b;
+      margin-top: 2px;
+    }
+
+    .tabla {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8px;
+      margin-bottom: 6px;
+    }
+
+    .tabla th {
+      background: #eaf1f5;
+      color: #25475a;
+      font-size: 7px;
+      padding: 5px 4px;
+      border: 1px solid #ccd9e1;
+      text-align: left;
+    }
+
+    .tabla td {
+      padding: 5px 4px;
+      border: 1px solid #d8e1e7;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+
+    .tabla tbody tr:nth-child(even) {
+      background: #f7f9fa;
+    }
+
+    .tabla .codigo {
+      width: 16%;
+    }
+
+    .tabla .descripcion {
+      width: 36%;
+    }
+
+    .numero {
+      text-align: right !important;
+      white-space: nowrap;
+    }
+
+    .tabla tfoot td {
+      background: #edf3f6;
+      font-weight: bold;
+      border: 1px solid #ccd9e1;
+    }
+
+    .total-label {
+      text-align: right;
+      color: #25475a;
+      font-size: 8px;
+    }
+
+    .total-valor {
+      color: #087078;
+      font-size: 10px;
+    }
+
+    .nota {
+      padding: 5px 7px;
+      background: #f1f6f8;
+      border-left: 2px solid #4b899b;
+      color: #536c7a;
+      font-size: 7px;
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+
+    .pie {
+      margin-top: auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+
+    .firma {
+      width: 190px;
+      text-align: center;
+      border-top: 1px solid #788d99;
+      padding-top: 4px;
+      color: #607582;
+    }
+
+    .firma strong {
+      display: block;
+      font-size: 7px;
+      color: #25475a;
+      margin-bottom: 3px;
+    }
+
+    .firma span {
+      font-size: 7px;
+    }
+
+    .codigo-documento {
+      font-size: 7px;
+      color: #718391;
+      font-weight: bold;
+    }
+
+    @media screen {
+      body {
+        background: #e9eef2;
+      }
+
+      .hoja {
+        max-width: 196mm;
+        margin: 0 auto;
+        background: white;
+        box-shadow: 0 2px 15px rgba(0,0,0,.12);
+      }
+    }
+
+    @media print {
+      .acciones {
+        display: none !important;
+      }
+
+      .hoja {
+        width: 100%;
+        height: 265.4mm;
+        margin: 0;
+        box-shadow: none;
+      }
+
+      .copia {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .copia:first-child {
+        border-bottom: 1px dashed #8999a4;
+      }
+
+      thead {
+        display: table-header-group;
+      }
+
+      tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+
   </style>
 </head>
+
 <body>
-  <div class="acciones"><button type="button" onclick="window.print()">Imprimir liquidación</button></div>
-  <main>
-    <header>
-      <p class="institucion">GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ</p>
-      <p class="dependencia">DIRECCIÓN ESPECIAL DE FINANZAS</p>
-      <p class="dependencia">VENTANILLA ÚNICA DE TRÁMITES</p>
-      <h1 class="titulo">LIQUIDACIÓN DE ARANCELES</h1>
-      <p class="subtitulo">Documento de liquidación</p>
-    </header>
-    <section class="meta">
-      <div class="dato"><span class="label">N.º de liquidación</span><span class="valor">${numeroSeguro}</span></div>
-      <div class="dato"><span class="label">Fecha de emisión</span><span class="valor">${escapar(fecha(liquidacion.fecha))}</span></div>
-      <div class="dato"><span class="label">N.º de trámite</span><span class="valor">${escapar(ingreso.tramite.nro_tramite)}</span></div>
-      <div class="dato"><span class="label">Solicitante</span><span class="valor">${escapar(solicitante)}</span></div>
+
+  <div class="acciones">
+    <button type="button" onclick="window.print()">
+      Imprimir / Guardar como PDF
+    </button>
+  </div>
+
+  <main class="hoja">
+
+    <section class="copia">
+      ${comprobanteHtml}
     </section>
-    ${representantesHtml}
-    <table>
-      <thead><tr><th>CÓDIGO DE ARANCEL</th><th>DESCRIPCIÓN DEL ARANCEL</th><th class="numero">CANTIDAD</th><th class="numero">VALOR UNITARIO</th><th class="numero">VALOR TOTAL</th></tr></thead>
-      <tbody>${filas}</tbody>
-      <tfoot><tr><td colspan="4" class="numero total-label">Total a pagar</td><td class="numero total-valor">Bs ${escapar(moneda(liquidacion.monto_total))}</td></tr></tfoot>
-    </table>
-    <p class="nota"><span class="nota-icono">i</span><span>Este documento corresponde a una liquidación de aranceles y no constituye comprobante de pago.</span></p>
-    <div class="firma"><strong>Responsable de la atención</strong>Firma y sello del servidor público</div>
+
+    <section class="copia">
+      ${comprobanteHtml}
+    </section>
+
   </main>
+
 </body>
 </html>`;
 
-    return { numero: liquidacion.nro_liquidacion, html };
+    return {
+      numero: liquidacion.nro_liquidacion,
+      html,
+    };
   }
 
   async generar(
@@ -243,6 +849,7 @@ export class AtencionLiquidacionService {
     dto: GenerarLiquidacionAtencionDto,
     userId: string,
   ) {
+    await impedirEdicionIngresoPagado(this.ingresoRepository.manager, ingresoId);
     const ingreso = await this.ingresoRepository.findOne({
       where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
       relations: { arancel_detalle: true },
@@ -258,6 +865,11 @@ export class AtencionLiquidacionService {
         deleted_at: IsNull(),
       },
     });
+    if (requisitos.length === 0) {
+      throw new BadRequestException(
+        'El servicio no tiene requisitos configurados. Configure al menos uno antes de generar la liquidación.',
+      );
+    }
     if (
       requisitos.some((requisito) => requisito.estado_revision !== 'VERIFICADO')
     ) {
@@ -303,22 +915,33 @@ export class AtencionLiquidacionService {
             'Uno de los aranceles seleccionados ya no está activo.',
           );
         }
-        const { permite_calculo: permiteCalculo } =
-          await this.arancelCalculoService.tieneConfiguracion(arancel.id);
-        const montoBase = concepto.monto_base ?? 0;
+
+        const {
+          permite_calculo: permiteCalculo,
+          campo_input: campoInput,
+          valor_referencia: valorReferencia,
+        } = await this.arancelCalculoService.tieneConfiguracion(arancel.id);
+
+        let montoBase = concepto.monto_base ?? 0;
         let montoUnitario: number;
+
         if (permiteCalculo) {
-          if (
-            !Number.isFinite(montoBase) ||
-            montoBase < 0
-          ) {
-            throw new BadRequestException(
-              `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
-            );
+          let input: Record<string, unknown> = {};
+
+          if (campoInput) {
+            if (!Number.isFinite(montoBase) || montoBase < 0) {
+              throw new BadRequestException(
+                `Ingrese el monto base para calcular ${arancel.nro_arancel}.`,
+              );
+            }
+            input = { [campoInput]: montoBase };
+          } else if (valorReferencia !== undefined) {
+            montoBase = valorReferencia;
           }
-          const calculo = await this.arancelCalculoService.calcular(
+
+          const calculo = await this.arancelCalculoService.calcularSwitch(
             arancel.id,
-            montoBase,
+            input,
           );
           montoUnitario = calculo.monto_a_pagar;
         } else {
@@ -352,6 +975,7 @@ export class AtencionLiquidacionService {
           }
           montoUnitario = Number(tarifas[0].monto);
         }
+
         const precioCentavos = Math.round(montoUnitario * 100);
         const subtotalCentavos = precioCentavos * concepto.cantidad;
         if (
@@ -363,19 +987,18 @@ export class AtencionLiquidacionService {
             `El importe de ${arancel.nro_arancel} está fuera del rango permitido.`,
           );
         }
-        // precio_unitario y sub_total del cliente son solo valores de vista
-        // previa: la tarifa puede cambiar mientras el formulario está abierto.
-        // Siempre se persisten los importes recalculados con la configuración
-        // vigente del backend para evitar guardar precios manipulados u obsoletos.
+
         return {
           arancel,
           cantidad: concepto.cantidad,
           montoBase,
           precioCentavos,
           subtotalCentavos,
+          codigoCertificado: concepto.codigo_certificado?.trim() || null,
         };
       }),
     );
+
     const totalCentavos = conceptosPreparados.reduce(
       (total, concepto) => total + concepto.subtotalCentavos,
       0,
@@ -401,11 +1024,11 @@ export class AtencionLiquidacionService {
       if (yaGenerada) {
         const pagosRegistrados: { id: string }[] = await manager.query(
           `SELECT id
-           FROM pago.pago
-           WHERE tramite_id = $1
-             AND estado = 'ACTIVO'
-             AND _deleted_at IS NULL
-           LIMIT 1`,
+         FROM pago.pago
+         WHERE tramite_id = $1
+           AND estado = 'ACTIVO'
+           AND _deleted_at IS NULL
+         LIMIT 1`,
           [ingreso.tramite_id],
         );
         if (
@@ -428,22 +1051,27 @@ export class AtencionLiquidacionService {
           conceptosPreparados.map((concepto) => concepto.arancel.id),
         );
         const detallesActualizados = conceptosPreparados.map((concepto) => {
-          const detalle = existentes.find(
-            (item) => item.arancel_detalle_id === concepto.arancel.id,
-          ) ?? detalleRepo.create({
-            liquidacion_id: yaGenerada.id,
-            arancel_detalle_id: concepto.arancel.id,
-            created_at: ahora,
-            user_created: userId,
-          });
+          const detalle =
+            existentes.find(
+              (item) => item.arancel_detalle_id === concepto.arancel.id,
+            ) ??
+            detalleRepo.create({
+              liquidacion_id: yaGenerada.id,
+              arancel_detalle_id: concepto.arancel.id,
+              created_at: ahora,
+              user_created: userId,
+            });
           detalle.arancel_detalle = concepto.arancel;
           detalle.cantidad = concepto.cantidad;
-          detalle.monto_base = (Math.round(concepto.montoBase * 100) / 100).toFixed(2);
+          detalle.monto_base = (
+            Math.round(concepto.montoBase * 100) / 100
+          ).toFixed(2);
           detalle.precio_unitario = (concepto.precioCentavos / 100).toFixed(2);
           detalle.sub_total = (concepto.subtotalCentavos / 100).toFixed(2);
+          detalle.codigo_certificado = concepto.codigoCertificado;
           detalle.estado = 'ACTIVO';
           detalle.deleted_at = null;
-          detalle.user_delete = null;
+          detalle.user_delete = userId;
           detalle.updated_at = ahora;
           detalle.user_update = userId;
           return detalle;
@@ -472,11 +1100,14 @@ export class AtencionLiquidacionService {
           relations: { arancel_detalle: true },
           order: { created_at: 'ASC' },
         });
-        await manager.getRepository(Tramite).update(ingreso.tramite_id, {
-          estado_tramite: 'PAGO',
-          user_update: userId,
-          updated_at: ahora,
+        const tramiteRepo = manager.getRepository(Tramite);
+        const tramite = await tramiteRepo.findOneByOrFail({
+          id: ingreso.tramite_id,
         });
+        tramite.estado_tramite = 'PAGO';
+        tramite.user_update = userId;
+        tramite.updated_at = ahora;
+        await tramiteRepo.save(tramite);
         return this.mapear(yaGenerada, lineas);
       }
 
@@ -524,25 +1155,28 @@ export class AtencionLiquidacionService {
             monto_base: (Math.round(concepto.montoBase * 100) / 100).toFixed(2),
             precio_unitario: (concepto.precioCentavos / 100).toFixed(2),
             sub_total: (concepto.subtotalCentavos / 100).toFixed(2),
-            codigo_certificado: null,
+            codigo_certificado: concepto.codigoCertificado,
             codigo_resolucion: null,
             rango_vendidos: null,
             observacion: null,
             estado: 'ACTIVO',
             created_at: ahora,
-            updated_at: null,
+            updated_at: ahora,
             deleted_at: null,
             user_created: userId,
             user_update: null,
-            user_delete: null,
+            user_delete: userId,
           }),
         ),
       );
-      await manager.getRepository(Tramite).update(ingreso.tramite_id, {
-        estado_tramite: 'PAGO',
-        user_update: userId,
-        updated_at: ahora,
+      const tramiteRepo = manager.getRepository(Tramite);
+      const tramite = await tramiteRepo.findOneByOrFail({
+        id: ingreso.tramite_id,
       });
+      tramite.estado_tramite = 'PAGO';
+      tramite.user_update = userId;
+      tramite.updated_at = ahora;
+      await tramiteRepo.save(tramite);
       return this.mapear(liquidacion, detalles);
     });
   }
@@ -578,7 +1212,158 @@ export class AtencionLiquidacionService {
         monto_base: detalle.monto_base,
         precio_unitario: detalle.precio_unitario,
         sub_total: detalle.sub_total,
+        codigo_certificado: detalle.codigo_certificado ?? null,
       })),
     };
+  }
+
+  async obtenerDatosPdfLiquidacion(
+    ingresoId: string,
+    userId: string,
+  ): Promise<DatosLiquidacionPdf> {
+    const liquidacion = await this.obtenerPorIngreso(ingresoId);
+    if (!liquidacion) {
+      throw new NotFoundException(
+        'El ingreso aún no tiene una liquidación generada.',
+      );
+    }
+
+    const ingreso = await this.ingresoRepository.findOne({
+      where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
+      relations: {
+        tramite: true,
+        arancel_detalle: {
+          arancel_general: {
+            unidad_ejecutora: true,
+          },
+        },
+      },
+    });
+    if (!ingreso) {
+      throw new NotFoundException(
+        'No se encontró el expediente asociado a la liquidación.',
+      );
+    }
+
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id: userId, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+
+    const unidadOrganizacionalId =
+      ingreso.arancel_detalle?.arancel_general?.unidad_ejecutora
+        ?.unidad_organizacional_id ?? null;
+
+    const cuentaBancaria = unidadOrganizacionalId
+      ? await this.cuentaBancariaRepository.findOne({
+          where: {
+            unidad_organizacional_id: unidadOrganizacionalId,
+            estado: 'ACTIVO',
+            deletedAt: IsNull(),
+          },
+          order: { createdAt: 'ASC' },
+        })
+      : null;
+
+    const numeroCuenta = cuentaBancaria?.nro_cuenta ?? '—';
+    const nombreCuenta = cuentaBancaria?.nombre_cuenta ?? '—';
+
+    const responsable = usuario
+      ? [usuario.nombres, usuario.apellidoPaterno, usuario.apellidoMaterno]
+          .filter(Boolean)
+          .join(' ')
+      : '—';
+    // Todas las personas del trámite, activas.
+    // Se separan en titulares (titular=true) y representantes (titular=false).
+    const personas = await this.tramitePersonaRepository.find({
+      where: {
+        tramite_id: ingreso.tramite.id,
+        estado: 'ACTIVO',
+        deleted_at: IsNull(),
+      },
+      relations: {
+        persona_natural: true,
+        persona_juridica: true,
+      },
+      order: { created_at: 'ASC' },
+    });
+
+    const nombrePersona = (
+      persona: PersonaNatural | null,
+      juridica: PersonaJuridica | null,
+    ): string =>
+      persona
+        ? [
+            persona.nombres,
+            persona.apellido_paterno,
+            persona.apellido_materno,
+            persona.apellido_casada,
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : (juridica?.razon_social ?? '—');
+
+    const documentoPersona = (
+      persona: PersonaNatural | null,
+      juridica: PersonaJuridica | null,
+    ): string =>
+      persona
+        ? `${persona.tipo_documento ?? 'CI'} ${persona.numero_documento ?? ''}${
+            persona.complemento ? `-${persona.complemento}` : ''
+          }${persona.expedido ? ` ${persona.expedido}` : ''}`.trim()
+        : juridica?.nit
+          ? `NIT ${juridica.nit}`
+          : '';
+
+    const mapearPersona = (
+      registro: TramitePersona,
+    ): PersonaLiquidacionPdf => ({
+      nombre: nombrePersona(
+        registro.persona_natural,
+        registro.persona_juridica,
+      ),
+      documento: documentoPersona(
+        registro.persona_natural,
+        registro.persona_juridica,
+      ),
+    });
+
+    const moneda = (valor: string | number) =>
+      new Intl.NumberFormat('es-BO', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(Number(valor) || 0);
+
+    const titulares = personas.filter((p) => p.titular).map(mapearPersona);
+    const representantes = personas
+      .filter((p) => !p.titular)
+      .map(mapearPersona);
+
+    return {
+      numero: liquidacion.nro_liquidacion,
+      fecha: liquidacion.fecha,
+      nroTramite: ingreso.tramite.nro_tramite,
+      numeroCuenta,
+      nombreCuenta,
+      titulares,
+      representantes,
+      detalles: liquidacion.detalles.map((detalle) => ({
+        nro_arancel: detalle.nro_arancel,
+        descripcion: detalle.descripcion,
+        cantidad: detalle.cantidad,
+        precio_unitario: moneda(detalle.precio_unitario),
+        sub_total: moneda(detalle.sub_total ?? 0),
+      })),
+      montoTotal: moneda(liquidacion.monto_total),
+      responsable,
+    };
+  }
+
+  async generarPdfLiquidacion(
+    ingresoId: string,
+    userId: string,
+  ): Promise<{ numero: string; buffer: Buffer }> {
+    const datos = await this.obtenerDatosPdfLiquidacion(ingresoId, userId);
+    const buffer = await this.liquidacionPdfBuilder.construir(datos);
+    return { numero: datos.numero, buffer };
   }
 }

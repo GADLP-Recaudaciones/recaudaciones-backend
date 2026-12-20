@@ -9,35 +9,46 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateBitacoraDto {
-  @IsOptional()
-  @ApiPropertyOptional({ format: 'uuid', description: 'ID del sistema relacionado' })
-    @ApiProperty({ example: 'usuarios', description: 'Tabla afectada por la operación' })
-    @ApiProperty({ format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000', description: 'ID del registro afectado' })
-    @ApiProperty({ enum: ['INSERT', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGOUT'], example: 'UPDATE' })
-  @IsUUID()
-  sistemaId?: string;
-
   @IsString()
-    @MaxLength(100)
-    tablaAfectada!: string;
+  @MaxLength(100)
+  @ApiProperty({
+    example: 'seguridad.usuario',
+    description: 'Tabla afectada por la operación',
+  })
+  tablaAfectada!: string;
 
+  @ApiProperty({
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'ID del registro afectado',
+  })
   @IsUUID()
-    registroId!: string;
+  registroId!: string;
 
+  @ApiProperty({
+    enum: ['INSERT', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGOUT'],
+    example: 'UPDATE',
+  })
   @IsString()
-    @MaxLength(50)
-    @Matches(/^(INSERT|UPDATE|DELETE|RESTORE|LOGIN|LOGOUT)$/, {
-        message: 'Acción debe ser INSERT, UPDATE, DELETE, RESTORE, LOGIN o LOGOUT',
-    })
-    accion!: string;
+  @MaxLength(50)
+  @Matches(/^(INSERT|UPDATE|DELETE|RESTORE|LOGIN|LOGOUT)$/, {
+    message: 'Acción debe ser INSERT, UPDATE, DELETE, RESTORE, LOGIN o LOGOUT',
+  })
+  accion!: string;
 
   @IsOptional()
-  @ApiPropertyOptional({ type: Object, description: 'Estado anterior del registro' })
+  @ApiPropertyOptional({
+    type: Object,
+    description: 'Estado anterior del registro',
+  })
   @IsObject()
   datosAnteriores?: any;
 
   @IsOptional()
-  @ApiPropertyOptional({ type: Object, description: 'Estado nuevo del registro' })
+  @ApiPropertyOptional({
+    type: Object,
+    description: 'Estado nuevo del registro',
+  })
   @IsObject()
   datosNuevos?: any;
 
@@ -53,7 +64,10 @@ export class CreateBitacoraDto {
   userAgent?: string;
 
   @IsOptional()
-  @ApiPropertyOptional({ format: 'uuid', description: 'ID del usuario que ejecutó la acción' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'ID del usuario que ejecutó la acción',
+  })
   @IsUUID()
   usuarioId?: string;
 }

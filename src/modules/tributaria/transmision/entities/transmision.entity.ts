@@ -10,6 +10,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -47,6 +48,24 @@ export class Transmision {
   /** FK al inmueble (opcional). */
   @Column({ type: 'uuid', name: 'inmueble_id', nullable: true })
   inmueble_id!: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 30,
+    name: 'nro_liquidacion',
+    nullable: true,
+  })
+  nro_liquidacion!: string | null;
+
+  @Column({
+    type: 'uuid',
+    name: 'pago_id',
+    nullable: true,
+  })
+  pago_id!: string | null;
+  @ManyToOne(() => Pago, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'pago_id', referencedColumnName: 'id' })
+  pago!: Pago | null;
 
   /** Relación con el inmueble. */
   @ManyToOne(() => Inmueble, { nullable: true, onDelete: 'RESTRICT' })
@@ -127,6 +146,14 @@ export class Transmision {
   /** Observaciones adicionales. */
   @Column({ type: 'text', nullable: true })
   observaciones!: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 500,
+    name: 'archivo_pdf',
+    nullable: true,
+  })
+  archivo_pdf!: string | null;
 
   /** Estado del registro: ACTIVO o INACTIVO. */
   @Column({ type: 'varchar', default: 'ACTIVO' })

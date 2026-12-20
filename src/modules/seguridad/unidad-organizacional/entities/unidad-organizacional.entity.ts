@@ -225,10 +225,4 @@ gestion!: string;
     referencedColumnName: 'id',
   })
   usuario_eliminador!: Usuario | null;
-
-  /*
-   * Relación con los usuarios pertenecientes a esta unidad organizacional.
-   */
-  @OneToMany(() => Usuario, (usuario) => usuario.unidad_organizacional)
-  usuarios!: Usuario[];
 }

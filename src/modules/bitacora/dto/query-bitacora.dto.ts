@@ -1,13 +1,15 @@
-import { IsOptional, IsUUID, IsString, IsDateString, IsInt, Min } from 'class-validator';
+import {
+  IsOptional,
+  IsUUID,
+  IsString,
+  IsDateString,
+  IsInt,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class QueryBitacoraDto {
-  @IsOptional()
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsUUID()
-  sistemaId?: string;
-
   @IsOptional()
   @ApiPropertyOptional({ format: 'uuid' })
   @IsUUID()
@@ -19,7 +21,9 @@ export class QueryBitacoraDto {
   tablaAfectada?: string;
 
   @IsOptional()
-  @ApiPropertyOptional({ enum: ['INSERT', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGOUT'] })
+  @ApiPropertyOptional({
+    enum: ['INSERT', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGOUT'],
+  })
   @IsString()
   accion?: string;
 

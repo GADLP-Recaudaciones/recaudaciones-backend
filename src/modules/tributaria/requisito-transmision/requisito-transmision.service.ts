@@ -1,3 +1,4 @@
+import { impedirEdicionTransmisionPagada } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   ConflictException,
@@ -88,6 +89,7 @@ export class RequisitoTransmisionService {
     dto: CreateRequisitoTransmisionDto,
     idUsuario: string,
   ): Promise<RequisitoTransmisionCreateResponse> {
+    await impedirEdicionTransmisionPagada(this.requisitoTransmisionRepository.manager, dto.transmision_id);
     await this.validarCoherenciaSubtipo(
       dto.transmision_id,
       dto.requisito_trib_id,
@@ -233,6 +235,8 @@ export class RequisitoTransmisionService {
     dto: UpdateRequisitoTransmisionDto,
     idUsuario: string,
   ): Promise<RequisitoTransmisionMessageResponse> {
+    const registroPagoBloqueo = await this.requisitoTransmisionRepository.findOne({ where: { id } });
+    if (registroPagoBloqueo) await impedirEdicionTransmisionPagada(this.requisitoTransmisionRepository.manager, registroPagoBloqueo.transmision_id);
     const entidad = await this.requisitoTransmisionRepository.findOne({
       where: { id },
     });
@@ -306,6 +310,8 @@ export class RequisitoTransmisionService {
     id: string,
     idUsuario: string,
   ): Promise<RequisitoTransmisionMessageResponse> {
+    const registroPagoBloqueo = await this.requisitoTransmisionRepository.findOne({ where: { id } });
+    if (registroPagoBloqueo) await impedirEdicionTransmisionPagada(this.requisitoTransmisionRepository.manager, registroPagoBloqueo.transmision_id);
     const entidad = await this.requisitoTransmisionRepository.findOne({
       where: { id },
     });

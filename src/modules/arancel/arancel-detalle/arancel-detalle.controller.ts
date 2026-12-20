@@ -19,6 +19,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 
 import { AuthGuard } from '@nestjs/passport';
@@ -30,6 +31,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiOkResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 
 import { ArancelDetalleService } from './arancel-detalle.service';
@@ -109,6 +111,55 @@ export class ArancelDetalleController {
   })
   listar(@Query() query: QueryArancelDetalleDto) {
     return this.arancelDetalleService.listar(query);
+  }
+
+  @Get('valores')
+  @ApiOperation({
+    summary: 'Listar aranceles de grupo VALORES con tarifa vigente.',
+    description:
+      'Obtiene los conceptos pertenecientes al grupo VALORES que cuentan con una tarifa vigente. Permite filtrar por nombre o descripción.',
+  })
+  @ApiQuery({
+    name: 'busqueda',
+    required: false,
+    description: 'Texto para buscar conceptos de valores.',
+    example: 'certificado',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Listado de conceptos de valores obtenido correctamente.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'No autenticado.',
+  })
+  listarValores(@Query('busqueda') busqueda?: string) {
+    return this.arancelDetalleService.listarConceptosValoresVigentes(busqueda);
+  }
+
+  @Get('preview-nro/:arancelGeneralId')
+  @ApiOperation({
+    summary: 'Previsualizar el próximo nro_arancel para un arancel general',
+  })
+  @ApiParam({
+    name: 'arancelGeneralId',
+    description: 'UUID del arancel general',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Próximo nro_arancel sugerido',
+    schema: {
+      type: 'object',
+      properties: {
+        nro_arancel: { type: 'string', example: 'NG-1-00001' },
+      },
+    },
+  })
+  async previewNroArancel(
+    @Param('arancelGeneralId', ParseUUIDPipe) arancelGeneralId: string,
+  ) {
+    return this.arancelDetalleService.previewNroArancel(arancelGeneralId);
   }
 
   /**
@@ -271,7 +322,7 @@ export class ArancelDetalleController {
   @ApiOperation({
     summary: 'Obtener hijos de un arancel',
     description:
-      'Obtiene todos los aranceles hijos activos asociados a un arancel padre. Permite filtrar por tipo de relación.',
+      'Obtiene todos los aranceles hijos activos asociados a un arancel padre. Permite filtrar por tipo de relación y verificar su disponibilidad en un trámite.',
   })
   @ApiParam({
     name: 'padreId',
@@ -290,13 +341,28 @@ export class ArancelDetalleController {
     status: 404,
     description: 'Arancel padre no encontrado.',
   })
+  @ApiQuery({
+    name: 'tipoRelacion',
+    required: false,
+    description:
+      'Filtra por tipo de relación. Acepta uno o varios separados por coma o repetidos en la query.',
+    example: 'OPCIONAL,SECUNDARIO',
+  })
+  @ApiQuery({
+    name: 'tramiteId',
+    required: false,
+    description:
+      'Identificador del trámite para verificar si los aranceles hijos ya fueron utilizados.',
+  })
   obtenerHijosPorPadre(
     @Param('padreId') padreId: string,
-    @Query('tipoRelacion') tipoRelacion?: string,
+    @Query('tipoRelacion') tipoRelacion?: string | string[],
+    @Query('tramiteId') tramiteId?: string,
   ) {
     return this.arancelDetalleService.obtenerHijosPorPadre(
       padreId,
       tipoRelacion,
+      tramiteId,
     );
   }
 

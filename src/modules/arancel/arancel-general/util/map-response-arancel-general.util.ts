@@ -6,6 +6,19 @@ export function mapearRespuesta(
 ): ArancelGeneralResponse {
   return {
     id: arancel.id,
+    unidad_ejecutora_id: arancel.unidad_ejecutora_id,
+
+    unidad_ejecutora: {
+      nombre: arancel.unidad_ejecutora.nombre,
+      codigo: arancel.unidad_ejecutora.codigo,
+      tipo_arancel: {
+        codigo: arancel.unidad_ejecutora.tipo_arancel.codigo,
+        nombre: arancel.unidad_ejecutora.tipo_arancel.nombre,
+        tipo: arancel.unidad_ejecutora.tipo_arancel.tipo,
+        grupo: arancel.unidad_ejecutora.tipo_arancel.grupo,
+      },
+    },
+
     nombre: arancel.nombre,
     descripcion: arancel.descripcion ?? null,
     estado: arancel.estado,

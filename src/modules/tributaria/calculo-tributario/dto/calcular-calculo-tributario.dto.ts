@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsUUID } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export class CalcularCalculoTributarioDto {
   @ApiProperty({ description: 'UUID de la liquidación/transmisión' })
@@ -13,4 +13,9 @@ export class CalcularCalculoTributarioDto {
   @ApiProperty({ enum: ['SUCESION', 'ENTRE_VIVOS'] })
   @IsIn(['SUCESION', 'ENTRE_VIVOS'])
   tipo_transmision!: 'SUCESION' | 'ENTRE_VIVOS';
+
+  @ApiProperty({ required: false, description: 'Indica exención para contribuyente jurídico' })
+  @IsOptional()
+  @IsBoolean()
+  es_exencion?: boolean;
 }

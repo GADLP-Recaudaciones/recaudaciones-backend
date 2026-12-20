@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -104,11 +105,11 @@ export class CreateTransmisionDto {
   })
   ufv_hecho_generador?: string | null;
 
-  @ApiProperty({ example: 'REGISTRADA', maxLength: 30 })
-  @IsString({ message: 'El estado_transmision debe ser un texto' })
-  @Matches(/\S/, { message: 'El estado_transmision no puede estar vacío' })
-  @MaxLength(30)
-  estado_transmision!: string;
+  @ApiProperty({ enum: ['NORMAL', 'EXENCION'] })
+  @IsIn(['NORMAL', 'EXENCION'], {
+    message: 'El estado_transmision debe ser NORMAL o EXENCION',
+  })
+  estado_transmision!: 'NORMAL' | 'EXENCION';
 
   @ApiPropertyOptional({ example: 'Transmisión registrada correctamente.' })
   @IsOptional()

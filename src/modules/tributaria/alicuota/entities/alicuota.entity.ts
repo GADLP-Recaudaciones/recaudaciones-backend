@@ -36,7 +36,7 @@ export class Alicuota {
   parentesco!: string;
 
   /** Porcentaje de la alícuota; se almacena directamente (ej. 1.5 = 1.5%). */
-  @Column({ type: 'numeric', precision: 6, scale: 4 })
+  @Column({ type: 'numeric', precision: 6, scale: 2 })
   porcentaje!: string;
 
   /** Fecha desde la cual es vigente la alícuota. */

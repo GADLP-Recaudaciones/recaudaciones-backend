@@ -9,6 +9,8 @@ import {
   Max,
   Min,
   ValidateNested,
+  IsString,
+  MaxLength,
 } from 'class-validator';
 
 export class ConceptoLiquidacionAtencionDto {
@@ -41,6 +43,11 @@ export class ConceptoLiquidacionAtencionDto {
   @Min(0)
   @Max(999999999999.99)
   sub_total?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  codigo_certificado?: string | null;
 }
 
 export class GenerarLiquidacionAtencionDto {

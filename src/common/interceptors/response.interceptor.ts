@@ -13,6 +13,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { Observable } from 'rxjs';
@@ -60,6 +61,7 @@ export class ResponseInterceptor<T> implements NestInterceptor<
 
     return next.handle().pipe(
       map((data: T): ApiResponse<T> => {
+        if (data instanceof StreamableFile) return data as unknown as ApiResponse<T>;
         return {
           success: true,
           status: response.statusCode,

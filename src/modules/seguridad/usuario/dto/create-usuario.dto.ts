@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsEmail,
-  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -65,13 +67,56 @@ export class CreateUsuarioDto {
   @MaxLength(20)
   celular?: string | null;
 
-  /** Unidad organizacional a la que pertenece el usuario. */
-  @ApiProperty({
+  /** Sucursal a la que pertenece el usuario (opcional). */
+  @ApiPropertyOptional({
     example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'Identificador de la sucursal del usuario.',
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID('4', {
-    message: 'La unidad organizacional debe ser un UUID válido',
+    message: 'La sucursal debe tener un identificador UUID válido',
   })
-  unidad_organizacional_id!: string;
+  sucursal_id?: string | null;
+
+  /**
+   * Ventanilla asignada al usuario dentro de su sucursal.
+   * Es texto libre corto (por ejemplo "1", "2", "CAJA-01").
+   */
+  @ApiPropertyOptional({
+    example: '1',
+    maxLength: 20,
+    description: 'Ventanilla del usuario.',
+  })
+  @IsOptional()
+  @IsString({ message: 'La ventanilla debe ser un texto' })
+  @MaxLength(20, {
+    message: 'La ventanilla no debe superar los 20 caracteres',
+  })
+  ventanilla?: string | null;
+
+  /**
+   * Unidades organizacionales del usuario (N:N).
+   *
+   * Todas se persisten en la tabla puente
+   * `seguridad.usuario_unidad_organizacional`. No existe unidad
+   * principal ni secundaria.
+   */
+  @ApiProperty({
+    example: [
+      '550e8400-e29b-41d4-a716-446655440000',
+      '8b461287-8416-412e-84e7-b5c77615ea2a',
+    ],
+    description: 'Unidades organizacionales asignadas al usuario.',
+    type: [String],
+  })
+  @IsArray({ message: 'Las unidades deben enviarse como una lista' })
+  @ArrayMinSize(1, {
+    message: 'Debe seleccionar al menos una unidad organizacional',
+  })
+  @ArrayUnique({ message: 'No se permiten unidades duplicadas' })
+  @IsUUID('4', {
+    each: true,
+    message: 'Cada unidad debe tener un identificador UUID válido',
+  })
+  unidad_organizacional_ids!: string[];
 }

@@ -103,6 +103,23 @@ export class MuebleController {
   Fecha de creación: 2026-11-15
   Autor: Ronald
   */
+  /*
+  Nombre de la ruta: tributaria/mueble/siguiente-codigo-otros
+  Método HTTP: GET
+  Descripción: Devuelve el siguiente código correlativo con prefijo OTR-.
+  Respuestas posibles:
+    - 200: Código generado correctamente.
+    - 401: No autorizado.
+  Fecha de creación: 2026-12-17
+  */
+  @Get('siguiente-codigo-otros')
+  @ApiOperation({ summary: 'Obtener siguiente código OTR-' })
+  @ApiResponse({ status: 200, description: 'Código generado.' })
+  @ApiResponse({ status: 401, description: 'No autorizado.' })
+  async siguienteCodigoOtros(): Promise<{ codigo: string }> {
+    return this.muebleService.obtenerSiguienteCodigoOtros();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Consultar mueble por ID' })
   @ApiParam({ name: 'id', description: 'UUID del mueble' })

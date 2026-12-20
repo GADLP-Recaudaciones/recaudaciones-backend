@@ -31,7 +31,7 @@ import {
  * Desarrollado por: Missael Apaza - Fecha: 11/11/2026
  */
 
-@Entity({ schema: 'tramite_vut', name: 'liquidacion_detalle' })
+@Entity({ schema: 'tramite_vut', name: 'liquidacion_detalle_eliminar' })
 export class LiquidacionDetalle {
   // Identificador único
 

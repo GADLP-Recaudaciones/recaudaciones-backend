@@ -10,11 +10,22 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * insertar o actualizar.
  */
 export interface ContextoAuditoria {
-  usuarioId: string;
+  usuarioId?: string;
+  ipOrigen?: string;
+  userAgent?: string;
 }
 
 export const almacenAuditoria = new AsyncLocalStorage<ContextoAuditoria>();
 
 export function usuarioAuditoriaActual(): string | undefined {
   return almacenAuditoria.getStore()?.usuarioId;
+}
+
+export function contextoAuditoriaActual(): ContextoAuditoria | undefined {
+  return almacenAuditoria.getStore();
+}
+
+export function establecerUsuarioAuditoria(usuarioId: string): void {
+  const contexto = almacenAuditoria.getStore();
+  if (contexto) contexto.usuarioId = usuarioId;
 }

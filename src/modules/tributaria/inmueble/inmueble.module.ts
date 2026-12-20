@@ -5,6 +5,7 @@ import { Inmueble } from './entities/inmueble.entity';
 import { InmuebleController } from './inmueble.controller';
 import { InmuebleService } from './inmueble.service';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
+import { Municipio } from 'src/modules/catalogo/municipio/entities/municipio.entity';
 
 /**
  * Módulo: Tributaria - Inmueble
@@ -16,7 +17,7 @@ import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Inmueble, Usuario]),
+    TypeOrmModule.forFeature([Inmueble, Usuario, Municipio]),
   ],
   controllers: [InmuebleController],
   providers: [InmuebleService],

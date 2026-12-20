@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as ldap from 'ldapjs';
 import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
 import {
   AdUser,
   AdGroup,
@@ -21,6 +22,7 @@ import { RolModuloPermiso } from '../seguridad/rol-modulo-permiso/entities/rol-m
 import { construirDatosAutorizacion } from './authorization-data.util';
 import type { DatosAutorizacionLogin } from './authorization-data.util';
 import { SesionService } from '../seguridad/sesion/sesion.service';
+import { establecerUsuarioAuditoria } from '../../common/auditoria/contexto-auditoria';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -28,11 +30,12 @@ export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
   private isInitialized = false;
   private isBound = false; // ✅ Nuevo: indica si ya estamos autenticados
+  private isLdapConnected = false;
   private reconnectTimer: NodeJS.Timeout | undefined;
   private readonly MAX_RECONNECT_ATTEMPTS = 5;
   private reconnectAttempts = 0;
 
-    constructor(
+  constructor(
     private jwtService: JwtService,
     private configService: ConfigService,
     @InjectRepository(Usuario)
@@ -99,7 +102,39 @@ export class AuthService implements OnModuleInit {
     return [...candidates].filter(Boolean);
   }
 
+  /**
+   * Modo de autenticación efectivo.
+   * - ldap:   solo LDAP (comportamiento original).
+   * - local:  solo bcrypt contra seguridad.usuario.password_hash.
+   * - hybrid: intenta LDAP; si falla, cae a validación local.
+   *
+   * Default seguro: 'local' cuando AUTH_MODE no está definido, para no
+   * depender de LDAP fuera de la red del GADLP.
+   */
+  private getAuthMode(): 'ldap' | 'local' | 'hybrid' {
+    const raw = (this.configService.get<string>('AUTH_MODE') ?? 'local')
+      .trim()
+      .toLowerCase();
+    if (raw === 'ldap' || raw === 'local' || raw === 'hybrid') {
+      return raw;
+    }
+    this.logger.warn(
+      `⚠️ AUTH_MODE="${raw}" no reconocido. Se usa "local" por defecto.`,
+    );
+    return 'local';
+  }
+
   onModuleInit() {
+    const modo = this.getAuthMode();
+    this.logger.log(
+      `🔐 AUTH_MODE efectivo: ${modo}. Acceso temporal por usuario ${this.isDevelopmentUsernameFallbackEnabled() ? 'habilitado' : 'deshabilitado'} para NODE_ENV=${this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV ?? 'no definido'}.`,
+    );
+    if (modo === 'local') {
+      this.logger.log(
+        '🔐 AUTH_MODE=local: no se inicializa cliente LDAP en este proceso.',
+      );
+      return;
+    }
     this.initializeLdapClient();
   }
 
@@ -122,10 +157,12 @@ export class AuthService implements OnModuleInit {
 
       this.logger.log(`🔗 Conectando a LDAP: ${ldapUrl}`);
 
+      const timeout = this.getLdapTimeoutMs();
+      this.isLdapConnected = false;
       this.ldapClient = ldap.createClient({
         url: ldapUrl,
-        timeout: 60000,
-        connectTimeout: 60000,
+        timeout,
+        connectTimeout: timeout,
         tlsOptions: {
           rejectUnauthorized: false,
         },
@@ -141,6 +178,7 @@ export class AuthService implements OnModuleInit {
       this.reconnectAttempts = 0;
 
       this.ldapClient.on('connect', () => {
+        this.isLdapConnected = true;
         this.logger.log('✅ Cliente LDAP conectado exitosamente');
         this.reconnectAttempts = 0;
         // ✅ Autenticar con cuenta de servicio al conectar
@@ -156,12 +194,14 @@ export class AuthService implements OnModuleInit {
         this.logger.error(`❌ Error en cliente LDAP: ${error.message}`);
         this.isInitialized = false;
         this.isBound = false;
+        this.isLdapConnected = false;
         this.handleReconnection();
       });
 
       this.ldapClient.on('close', () => {
         this.logger.warn('⚠️ Conexión LDAP cerrada');
         this.isInitialized = false;
+        this.isLdapConnected = false;
         this.stopKeepAlive();
         this.handleReconnection();
       });
@@ -173,6 +213,58 @@ export class AuthService implements OnModuleInit {
       this.logger.error(`❌ Error al inicializar cliente LDAP: ${message}`);
       this.isInitialized = false;
     }
+  }
+
+  private isDevelopmentUsernameFallbackEnabled(): boolean {
+    const environment =
+      this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    return (
+      environment?.trim().toLowerCase() === 'development' &&
+      this.configService
+        .get<string>('AUTH_DEV_USERNAME_FALLBACK')
+        ?.trim()
+        .toLowerCase() === 'true'
+    );
+  }
+
+  private getLdapTimeoutMs(): number {
+    if (!this.isDevelopmentUsernameFallbackEnabled()) return 60000;
+
+    const configured = Number(
+      this.configService.get<string>('AUTH_DEV_LDAP_TIMEOUT_MS') ?? 5000,
+    );
+    return Number.isFinite(configured) && configured >= 500
+      ? Math.min(configured, 15000)
+      : 5000;
+  }
+
+  private async validateDevelopmentUsername(username: string): Promise<any> {
+    const normalized = username.trim();
+    const user = await this.usuarioRepository
+      .createQueryBuilder('usuario')
+      .where('LOWER(usuario.username) = LOWER(:username)', {
+        username: normalized,
+      })
+      .andWhere('usuario.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('usuario.deletedAt IS NULL')
+      .getOne();
+
+    if (!user) {
+      throw new UnauthorizedException('Usuario activo no encontrado');
+    }
+
+    this.logger.warn(
+      `⚠️ Acceso temporal de desarrollo sin LDAP para usuario activo: ${user.username}`,
+    );
+
+    return {
+      username: user.username,
+      name:
+        [user.nombres, user.apellidoPaterno, user.apellidoMaterno]
+          .filter(Boolean)
+          .join(' ') || user.username,
+      email: user.email,
+    };
   }
 
   private bindServiceAccount(): Promise<void> {
@@ -457,7 +549,124 @@ export class AuthService implements OnModuleInit {
     }
   }
 
-  async validateUser(username: string, password: string): Promise<any> {
+   async validateUser(
+    username: string,
+    password?: string,
+    soloUsuarioDesarrollo = false,
+  ): Promise<any> {
+    const modo = this.getAuthMode();
+
+    // Modo local: solo bcrypt contra seguridad.usuario.password_hash.
+    if (modo === 'local') {
+      if (!password?.trim()) {
+        throw new UnauthorizedException('La contraseña es obligatoria');
+      }
+      return this.validarCredencialLocal(username, password);
+    }
+
+    // Modo hybrid: intenta LDAP; si falla, cae a local.
+    if (modo === 'hybrid') {
+      try {
+        return await this.validarCredencialLdapOCompleta(
+          username,
+          password,
+          soloUsuarioDesarrollo,
+        );
+      } catch (error) {
+        const mensaje =
+          error instanceof Error ? error.message : 'Error desconocido';
+        this.logger.warn(
+          `⚠️ LDAP no pudo validar a "${username}" (${mensaje}). ` +
+            `Intentando validación local (AUTH_MODE=hybrid).`,
+        );
+        if (!password?.trim()) {
+          throw new UnauthorizedException('La contraseña es obligatoria');
+        }
+        return this.validarCredencialLocal(username, password);
+      }
+    }
+
+    // Modo ldap: comportamiento original.
+    return this.validarCredencialLdapOCompleta(
+      username,
+      password,
+      soloUsuarioDesarrollo,
+    );
+  }
+
+  /**
+   * Valida contra el hash bcrypt guardado en seguridad.usuario.password_hash.
+   * Devuelve un AdUser sintético (mismos campos que usa login()) o lanza
+   * UnauthorizedException.
+   */
+  private async validarCredencialLocal(
+    username: string,
+    password: string,
+  ): Promise<AdUser> {
+    const usuario = await this.usuarioRepository
+      .createQueryBuilder('usuario')
+      .addSelect('usuario.passwordHash')
+      .where('LOWER(usuario.username) = LOWER(:username)', { username })
+      .andWhere('usuario.estado = :estado', { estado: 'ACTIVO' })
+      .andWhere('usuario.deletedAt IS NULL')
+      .getOne();
+
+    if (!usuario || !usuario.passwordHash) {
+      this.logger.warn(
+        `❌ AUTH_MODE=local: usuario "${username}" sin password_hash configurado.`,
+      );
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+
+    const coincide = await bcrypt.compare(password, usuario.passwordHash);
+    if (!coincide) {
+      this.logger.warn(
+        `❌ AUTH_MODE=local: contraseña incorrecta para "${username}".`,
+      );
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+
+    this.logger.log(`✅ Autenticación local exitosa para "${username}".`);
+
+    const nombre =
+      [usuario.nombres, usuario.apellidoPaterno, usuario.apellidoMaterno]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || username;
+
+    return {
+      username: usuario.username,
+      displayName: nombre,
+      email: usuario.email,
+      firstName: usuario.nombres ?? '',
+      lastName: [usuario.apellidoPaterno, usuario.apellidoMaterno]
+        .filter(Boolean)
+        .join(' ')
+        .trim(),
+      title: '',
+      department: '',
+      phone: '',
+      mobile: usuario.celular ?? '',
+      company: '',
+      manager: '',
+      dn: '',
+    };
+  }
+
+  /**
+   * Validación LDAP original (renombrada para poder envolverla desde
+   * validateUser sin duplicar el cuerpo). Conserva todo el comportamiento
+   * y los logs existentes.
+   */
+  private async validarCredencialLdapOCompleta(
+    username: string,
+    password?: string,
+    soloUsuarioDesarrollo = false,
+  ): Promise<any> {
+    if (!soloUsuarioDesarrollo && !password?.trim()) {
+      throw new UnauthorizedException('La contraseña es obligatoria');
+    }
+
     try {
       await this.ensureConnection();
 
@@ -475,7 +684,7 @@ export class AuthService implements OnModuleInit {
         username,
       ];
 
-      return new Promise((resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         const tryBind = (index: number) => {
           const userDN = candidates[index];
           if (!userDN) {
@@ -488,7 +697,7 @@ export class AuthService implements OnModuleInit {
           try {
             const client = this.getLdapClient();
 
-            client.bind(userDN, password, (err) => {
+            client.bind(userDN, password ?? '', (err) => {
               if (err) {
                 this.logger.error(
                   `❌ Error en bind LDAP con ${userDN}: ${err.message}`,
@@ -499,7 +708,11 @@ export class AuthService implements OnModuleInit {
                     '⚠️ Error de conexión en bind, reintentando...',
                   );
                   this.initializeLdapClient();
-                  this.validateUser(username, password)
+                  this.validarCredencialLdapOCompleta(
+                    username,
+                    password,
+                    soloUsuarioDesarrollo,
+                  )
                     .then(resolve)
                     .catch(reject);
                   return;
@@ -623,13 +836,30 @@ export class AuthService implements OnModuleInit {
       const message =
         error instanceof Error ? error.message : 'Error desconocido';
       this.logger.error(`❌ Error en validateUser: ${message}`);
+      if (soloUsuarioDesarrollo) {
+        const fallbackHabilitado = this.isDevelopmentUsernameFallbackEnabled();
+        if (fallbackHabilitado && !this.isLdapConnected) {
+          this.logger.warn(
+            '⚠️ LDAP no disponible. Se validará el usuario activo en seguridad.usuario (modo de desarrollo).',
+          );
+          return this.validateDevelopmentUsername(username);
+        }
+
+        this.logger.warn(
+          `⚠️ No se aplicó el acceso temporal: habilitado=${fallbackHabilitado}, ldapConectado=${this.isLdapConnected}, NODE_ENV=${this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV ?? 'no definido'}.`,
+        );
+      }
+      if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Error en el servicio de autenticación');
     }
   }
 
-    async login(
+  async login(
     user: any,
-    contextoConexion: { ipAddress?: string | null; userAgent?: string | null } = {},
+    contextoConexion: {
+      ipAddress?: string | null;
+      userAgent?: string | null;
+    } = {},
   ) {
     this.logger.log(`🔐 Generando token para: ${user.username}`);
 
@@ -645,6 +875,8 @@ export class AuthService implements OnModuleInit {
       .filter(Boolean)
       .join(' ');
     const nombre = nombreRegistrado || user.name;
+    // Mantener compacto el JWT: el frontend resuelve los permisos efectivos
+    // por separado y los guarda en el contexto de sesión comprimido.
     const payload = {
       username: user.username,
       sub: user.username,
@@ -652,20 +884,9 @@ export class AuthService implements OnModuleInit {
       name: nombre,
       email: autorizacion.usuario?.email ?? user.email,
       roles,
-      permissions: autorizacion.permisos,
-      unidad_organizacional: autorizacion.usuario?.unidad_organizacional
-        ? {
-            id: autorizacion.usuario.unidad_organizacional.id,
-            codigo: autorizacion.usuario.unidad_organizacional.codigo,
-            nombre: autorizacion.usuario.unidad_organizacional.nombre,
-            tipo: autorizacion.usuario.unidad_organizacional.tipo,
-            unidad_superior_id:
-              autorizacion.usuario.unidad_organizacional.unidad_superior_id,
-          }
-        : null,
     };
 
-        const token = this.jwtService.sign(payload);
+    const token = this.jwtService.sign(payload);
     await this.actualizarUltimoAcceso(user.username);
 
     // Registro de la sesión. Es best-effort: un fallo de escritura no debe
@@ -713,16 +934,7 @@ export class AuthService implements OnModuleInit {
         permisos: autorizacion.permisos,
         modulos: autorizacion.modulos,
         roles_detalle: autorizacion.roles,
-        unidad_organizacional: autorizacion.usuario?.unidad_organizacional
-          ? {
-              id: autorizacion.usuario.unidad_organizacional.id,
-              codigo: autorizacion.usuario.unidad_organizacional.codigo,
-              nombre: autorizacion.usuario.unidad_organizacional.nombre,
-              tipo: autorizacion.usuario.unidad_organizacional.tipo,
-              unidad_superior_id:
-                autorizacion.usuario.unidad_organizacional.unidad_superior_id,
-            }
-          : null,
+        unidades_organizacionales: [],
       },
     };
   }
@@ -732,10 +944,6 @@ export class AuthService implements OnModuleInit {
   ): Promise<{ usuario: Usuario | null } & DatosAutorizacionLogin> {
     const usuario = await this.usuarioRepository
       .createQueryBuilder('usuario')
-      .leftJoinAndSelect(
-        'usuario.unidad_organizacional',
-        'unidad_organizacional',
-      )
       .where('LOWER(usuario.username) = LOWER(:username)', { username })
       .andWhere('usuario.deletedAt IS NULL')
       .getOne();
@@ -796,10 +1004,13 @@ export class AuthService implements OnModuleInit {
    */
   private async actualizarUltimoAcceso(username: string): Promise<void> {
     try {
-      await this.usuarioRepository.update(
-        { username },
-        { ultimoAcceso: new Date() },
-      );
+      const usuario = await this.usuarioRepository.findOne({
+        where: { username },
+      });
+      if (!usuario) return;
+      establecerUsuarioAuditoria(usuario.id);
+      usuario.ultimoAcceso = new Date();
+      await this.usuarioRepository.save(usuario);
     } catch {
       this.logger.warn(`No se pudo actualizar ultimo_acceso para ${username}`);
     }

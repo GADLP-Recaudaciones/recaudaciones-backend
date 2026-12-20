@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -14,6 +15,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -23,13 +25,17 @@ import { CreateCalculoTributarioDto } from './dto/create-calculo-tributario.dto'
 import { UpdateCalculoTributarioDto } from './dto/update-calculo-tributario.dto';
 import { QueryCalculoTributarioDto } from './dto/query-calculo-tributario.dto';
 import {
+  CalculoTributarioPreviewResponse,
   CalculoTributarioCreateResponse,
   CalculoTributarioMessageResponse,
   CalculoTributarioResponse,
+  SimulacionCalculoTributarioResponse,
 } from './interface/calculo-tributario-response.interface';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
 import { CalcularCalculoTributarioDto } from './dto/calcular-calculo-tributario.dto';
+import { SimularCalculoTributarioDto } from './dto/simular-calculo-tributario.dto';
+import type { Response } from 'express';
 
 @ApiTags('Tributaria / Cálculo Tributario')
 @ApiBearerAuth('JWT')
@@ -40,10 +46,45 @@ export class CalculoTributarioController {
     private readonly calculoTributarioService: CalculoTributarioService,
   ) {}
 
+  @Post('previsualizar')
+  @ApiOperation({
+    summary: 'Previsualizar una liquidación tributaria sin guardarla',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Vista previa calculada sin modificar registros.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Faltan datos o UFV para calcular.',
+  })
+  async previsualizar(
+    @Body() dto: CalcularCalculoTributarioDto,
+  ): Promise<CalculoTributarioPreviewResponse> {
+    return this.calculoTributarioService.previsualizar(dto);
+  }
+
+  @Get('simular')
+  @ApiOperation({
+    summary: 'Simular el impuesto sin registrar transmisión ni liquidación',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Simulación calculada sin modificar registros.',
+  })
+  async simular(
+    @Query() dto: SimularCalculoTributarioDto,
+  ): Promise<SimulacionCalculoTributarioResponse> {
+    return this.calculoTributarioService.simular(dto);
+  }
+
   @Post('calcular')
   @ApiOperation({ summary: 'Calcular y guardar la liquidación tributaria' })
   @ApiResponse({ status: 201, description: 'Cálculo generado.' })
-  @ApiResponse({ status: 400, description: 'Faltan datos o UFV para calcular.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Faltan datos o UFV para calcular.',
+  })
   async calcular(
     @Body() dto: CalcularCalculoTributarioDto,
     @IdUsuarioAutenticado() idUsuario: string,
@@ -52,12 +93,126 @@ export class CalculoTributarioController {
   }
 
   @Get(':transmisionId/impresion')
-  @ApiOperation({ summary: 'Generar la proforma imprimible de una liquidación tributaria' })
-  @ApiParam({ name: 'transmisionId', description: 'UUID de la liquidación tributaria' })
+  @ApiOperation({
+    summary: 'Generar la proforma en PDF de una liquidación tributaria',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la liquidación tributaria',
+  })
   async imprimirLiquidacion(
     @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Res() response: Response,
+    @IdUsuarioAutenticado() idUsuario: string,
+  ) {
+    const { numero, buffer } =
+      await this.calculoTributarioService.generarPdfProforma(
+        transmisionId,
+        idUsuario,
+      );
+
+    response
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader(
+        'Content-Disposition',
+        `inline; filename="proforma-${numero}.pdf"`,
+      )
+      .send(buffer);
+  }
+
+  @Get(':transmisionId/formulario')
+  @ApiOperation({
+    summary: 'Generar formulario tributario A4 después de confirmar el pago',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la transmisión tributaria',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Formulario A4 listo para imprimir.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'El pago todavía no está confirmado como PAGADO.',
+  })
+  async imprimirFormulario(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Query('verificacion') verificacion?: string,
   ): Promise<{ html: string }> {
-    return { html: await this.calculoTributarioService.generarDocumentoImpresion(transmisionId) };
+    const esVerificacion = verificacion === '1' || verificacion === 'true';
+    return {
+      html: await this.calculoTributarioService.generarFormularioDeclaracion(
+        transmisionId,
+        esVerificacion,
+      ),
+    };
+  }
+
+  @Get(':transmisionId/formulario-puntos')
+  @ApiOperation({ summary: 'Consultar el diseño PDF original por coordenadas' })
+  @ApiProduces('application/pdf')
+  async imprimirFormularioPuntos(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.calculoTributarioService.generarFormularioDeclaracionPuntos(transmisionId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-puntos-${transmisionId}.pdf"`,
+      'Content-Length': buffer.length,
+      'Cache-Control': 'no-store',
+    });
+    return res.end(buffer);
+  }
+
+  @Get(':transmisionId/formulario-declaracion')
+  @ApiOperation({
+    summary: 'Leer el formulario tributario PDF guardado',
+  })
+  @ApiParam({
+    name: 'transmisionId',
+    description: 'UUID de la transmisión tributaria',
+  })
+  @ApiProduces('application/pdf')
+  async generarFormularioDeclaracionPdf(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Res() res: Response,
+  ) {
+    const pdf =
+      await this.calculoTributarioService.generarFormularioDeclaracionPdf(
+        transmisionId,
+      );
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-${transmisionId}.pdf"`,
+      'Content-Length': pdf.length,
+      'Cache-Control': 'no-store',
+    });
+
+    return res.end(pdf);
+  }
+
+  @Post(':transmisionId/formulario-declaracion')
+  @ApiOperation({ summary: 'Generar y guardar el formulario tributario PDF' })
+  @ApiProduces('application/pdf')
+  async guardarFormularioDeclaracionPdf(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @IdUsuarioAutenticado() idUsuario: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.calculoTributarioService.guardarFormularioDeclaracionPdf(
+      transmisionId,
+      idUsuario,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-${transmisionId}.pdf"`,
+      'Content-Length': pdf.length,
+      'Cache-Control': 'no-store',
+    });
+    return res.end(pdf);
   }
 
   /*

@@ -7,6 +7,7 @@ import {
   Post,
   Res,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
@@ -21,38 +22,6 @@ import { GenerarLiquidacionAtencionDto } from './dto/generar-liquidacion-atencio
 @Controller('ingresos-tramite/:ingresoId/liquidacion')
 export class AtencionLiquidacionController {
   constructor(private readonly service: AtencionLiquidacionService) {}
-
-  @Get('conceptos')
-  @ApiOperation({
-    summary:
-      'Listar aranceles con tarifa vigente para agregar a la liquidación.',
-  })
-  listarConceptos() {
-    return this.service.listarConceptosVigentes();
-  }
-
-  @Get()
-  @ApiOperation({ summary: 'Consultar la liquidación del ingreso VUT.' })
-  obtener(@Param('ingresoId', ParseUUIDPipe) ingresoId: string) {
-    return this.service.obtenerPorIngreso(ingresoId);
-  }
-
-  @Get('impresion')
-  @ApiOperation({ summary: 'Generar la hoja de impresión de la liquidación.' })
-  async imprimir(
-    @Param('ingresoId', ParseUUIDPipe) ingresoId: string,
-    @Res() response: Response,
-  ) {
-    const documento = await this.service.generarDocumentoImpresion(ingresoId);
-    response
-      .setHeader('Content-Type', 'text/html; charset=utf-8')
-      .setHeader(
-        'Content-Disposition',
-        `inline; filename="liquidacion-${documento.numero}.html"`,
-      )
-      .send(documento.html);
-  }
-
   @Post()
   @ApiOperation({
     summary: 'Generar la liquidación del ingreso con la tarifa vigente.',
@@ -63,5 +32,42 @@ export class AtencionLiquidacionController {
     @IdUsuarioAutenticado() userId: string,
   ) {
     return this.service.generar(ingresoId, dto, userId);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Consultar la liquidación del ingreso VUT.' })
+  obtener(@Param('ingresoId', ParseUUIDPipe) ingresoId: string) {
+    return this.service.obtenerPorIngreso(ingresoId);
+  }
+
+  @Get('conceptos')
+  @ApiOperation({
+    summary:
+      'Listar aranceles con tarifa vigente para agregar a la liquidación.',
+  })
+  listarConceptos(
+    @Param('ingresoId') ingresoId: string,
+    @Query('grupo') grupo?: string,
+  ) {
+    return this.service.listarConceptosVigentes(ingresoId, grupo);
+  }
+
+  @Get('impresion')
+  async imprimir(
+    @Param('ingresoId', ParseUUIDPipe) ingresoId: string,
+    @Res() response: Response,
+    @IdUsuarioAutenticado() userId: string,
+  ) {
+    const { numero, buffer } = await this.service.generarPdfLiquidacion(
+      ingresoId,
+      userId,
+    );
+    response
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader(
+        'Content-Disposition',
+        `inline; filename="liquidacion-${numero}.pdf"`,
+      )
+      .send(buffer);
   }
 }

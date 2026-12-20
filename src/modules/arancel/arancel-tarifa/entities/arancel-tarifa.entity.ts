@@ -96,6 +96,39 @@ export class ArancelTarifa {
     scale: 2,
   })
   monto!: string;
+  /*
+   * Tipo de tarifa:
+   * FIJO / PORCENTAJE.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'tipo',
+    length: 20,
+    default: 'FIJO',
+  })
+  tipo!: string;
+
+  /*
+   * Descripción de la tarifa.
+   */
+  @Column({
+    type: 'text',
+    name: 'descripcion',
+    nullable: true,
+  })
+  descripcion!: string | null;
+
+  /*
+   * Tipo de moneda:
+   * Bs / $us.
+   */
+  @Column({
+    type: 'varchar',
+    name: 'tipo_moneda',
+    length: 10,
+    default: 'Bs',
+  })
+  tipo_moneda!: string;
 
   /*
    * Estado del registro: ACTIVO / INACTIVO.
