@@ -6,12 +6,21 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, In, IsNull, Repository } from 'typeorm';
+import {
+  DataSource,
+  FindOptionsWhere,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 
 import { Transmision } from './entities/transmision.entity';
 import { Tramite } from 'src/modules/tramite/tramite/entities/tramite.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
+import { impedirEdicionSiPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import { CalculoTributario } from '../calculo-tributario/entities/calculo-tributario.entity';
+import { FormularioDeclaracionService } from '../calculo-tributario/formulario/formulario-declaracion.service';
 import { SubtipoTramite } from '../subtipo-tramite/entities/subtipo-tramite.entity';
 import { Inmueble } from '../inmueble/entities/inmueble.entity';
 import { Mueble } from '../mueble/entities/mueble.entity';
@@ -37,7 +46,7 @@ import { AtencionTributariaCreateResponse } from './interface/transmision-respon
 import { TramitePersona } from 'src/modules/tramite/tramite-persona/entities/tramite-persona.entity';
 import { VerificacionFormularioResponse } from './interface/transmision-verificacion.interface';
 import { SujetoTransmision } from '../sujeto-transmision/entities/sujeto-transmision.entity';
-import { FormularioDeclaracionService } from '../calculo-tributario/formulario/formulario-declaracion.service';
+import { join } from 'path';
 
 /**
  * Módulo: Tributaria - Transmisión
@@ -61,6 +70,7 @@ export class TransmisionService {
   ];
 
   constructor(
+    private readonly formularioTributario: FormularioDeclaracionService,
     @InjectRepository(Transmision)
     private readonly transmisionRepository: Repository<Transmision>,
     @InjectRepository(Tramite)
@@ -168,6 +178,10 @@ export class TransmisionService {
       ]);
       const total = await tramiteRepository.count({ where: { gestion } });
       const nroTramite = `${gestion}-${String(total + 1).padStart(6, '0')}`;
+      const totalLiquidaciones = await transmisionRepository.count({
+        where: { nro_liquidacion: Not(IsNull()) },
+      });
+      const nroLiquidacion = `${gestion}-${String(totalLiquidaciones + 1).padStart(6, '0')}-LIQ`;
       const fechaIngreso =
         dto.fecha_ingreso ?? new Date().toISOString().slice(0, 10);
 
@@ -193,6 +207,7 @@ export class TransmisionService {
           tramite_id: tramite.id,
           persona_natural_id: dto.persona_natural_id ?? null,
           persona_juridica_id: dto.persona_juridica_id ?? null,
+
           titular: true,
           observacion: null,
           estado: 'ACTIVO',
@@ -207,6 +222,7 @@ export class TransmisionService {
           inmueble_id: null,
           mueble_id: null,
           fecha_hecho_generador: null,
+          nro_liquidacion: nroLiquidacion,
           fecha_liquidacion: null,
           estado_transmision: 'NORMAL',
           observaciones: dto.observaciones?.trim() || null,
@@ -553,6 +569,11 @@ export class TransmisionService {
       );
     }
 
+    await impedirEdicionSiPagado(
+      this.transmisionRepository.manager,
+      entidad.tramite_id,
+    );
+
     if (dto.tramite_id && dto.tramite_id !== entidad.tramite_id) {
       const tramite = await this.tramiteRepository.findOne({
         where: { id: dto.tramite_id },
@@ -634,6 +655,10 @@ export class TransmisionService {
         throw new BadRequestException(
           'El trámite está finalizado y ya no admite cambios de progreso.',
         );
+      }
+
+      if (!['FINALIZACION', 'FINALIZADO'].includes(estadoTramite)) {
+        await impedirEdicionSiPagado(manager, tramite.id);
       }
 
       if (estadoTramite === 'FINALIZADO') {
@@ -756,6 +781,11 @@ export class TransmisionService {
     if (!entidad) {
       throw new NotFoundException('No se encontró la transmisión solicitada.');
     }
+
+    await impedirEdicionSiPagado(
+      this.transmisionRepository.manager,
+      entidad.tramite_id,
+    );
 
     const nuevoEstado = entidad.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
     entidad.estado = nuevoEstado;
@@ -1003,7 +1033,7 @@ export class TransmisionService {
       beneficiario: beneficiario || '—',
       ci: ci || '—',
       telefono: telefono || '—',
-
+      numeroLiquidacion: transmision.nro_liquidacion ?? '—',
       // Información tributaria
       fechaHechoGenerador,
       baseImponibleDocumental: transmision.base_imponible_doc,
@@ -1045,11 +1075,10 @@ export class TransmisionService {
         'No existe su formulario de trámite para el identificador proporcionado.',
       );
     }
-    const html =
-      await this.formularioDeclaracionService.generarHtml(
-        idTransmision,
-        true,
-      );
+    const html = await this.formularioDeclaracionService.generarHtml(
+      idTransmision,
+      true,
+    );
     return { html };
   }
 }

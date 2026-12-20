@@ -21,6 +21,7 @@ import { FormularioDeclaracionHtmlBuilder } from './formulario/dibujo/formulario
 import { FormularioDeclaracionPdfBuilder } from './formulario/dibujo/formulario-declaracion-pdf.builder';
 import { FormularioDeclaracionService } from './formulario/formulario-declaracion.service';
 import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cuenta-bancaria.entity';
+import { FormularioHtmlPdfService } from './formulario/dibujo/formulario-html-pdf.service';
 
 /**
  * Módulo: Tributaria - Cálculo Tributario
@@ -56,6 +57,7 @@ import { CuentaBancaria } from 'src/modules/catalogo/cuenta-bancaria/entities/cu
     FormularioDeclaracionHtmlBuilder,
     FormularioDeclaracionPdfBuilder,
     FormularioDeclaracionService,
+    FormularioHtmlPdfService,
   ],
   exports: [CalculoTributarioService, FormularioDeclaracionService],
 })

@@ -4,6 +4,7 @@ export interface VerificacionFormularioResponse {
   titulo: string;
   fechaLiquidacion: string | null;
   numeroTramite: string;
+  numeroLiquidacion: string;
   beneficiario: string;
   ci: string;
   telefono: string;
@@ -21,7 +22,6 @@ export interface VerificacionFormularioResponse {
   // Bien
   bien: {
     tipo: 'INMUEBLE' | 'MUEBLE';
-    // Inmueble
     numeroInmueble?: string | null;
     codigoCatastral?: string | null;
     superficieTotal?: string | null;
@@ -34,7 +34,6 @@ export interface VerificacionFormularioResponse {
     tipoInmueble?: string | null;
     valorCatastral?: string | null;
     gestionCatastro?: number | null;
-    // Mueble
     numeroMueble?: string | null;
     tipoBien?: string | null;
     descripcionMueble?: string | null;

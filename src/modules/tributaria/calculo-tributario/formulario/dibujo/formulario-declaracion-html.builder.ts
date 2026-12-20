@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { generarQrBuffer } from '../../util/qr.util';
 import { fechaFormatoBoliviano } from '../../util/formulario-fechas.util';
@@ -11,9 +11,14 @@ export class FormularioDeclaracionHtmlBuilder {
   private logoDataUriCache: string | null = null;
   private escudoDataUriCache: string | null = null;
 
+  private rutaRecurso(nombre: string): string {
+    const fuente = join(process.cwd(), 'src', 'assets', nombre);
+    return existsSync(fuente) ? fuente : join(process.cwd(), 'dist', 'assets', nombre);
+  }
+
   private getLogoDataUri(): string {
     if (this.logoDataUriCache) return this.logoDataUriCache;
-    const ruta = join(process.cwd(), 'src', 'assets', 'logo-simple.png');
+    const ruta = this.rutaRecurso('logo-simple.png');
     const base64 = readFileSync(ruta).toString('base64');
     this.logoDataUriCache = `data:image/png;base64,${base64}`;
     return this.logoDataUriCache;
@@ -21,7 +26,7 @@ export class FormularioDeclaracionHtmlBuilder {
 
   private getEscudoDataUri(): string {
     if (this.escudoDataUriCache) return this.escudoDataUriCache;
-    const ruta = join(process.cwd(), 'src', 'assets', 'logo-gadlp.png');
+    const ruta = this.rutaRecurso('logo-gadlp.png');
     const base64 = readFileSync(ruta).toString('base64');
     this.escudoDataUriCache = `data:image/png;base64,${base64}`;
     return this.escudoDataUriCache;

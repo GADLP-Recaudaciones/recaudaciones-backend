@@ -34,6 +34,7 @@ import { mapearRespuesta } from './util/map-response-liquidacion-detalle.util';
 import { PaginatedResponse } from 'src/shared/interface/paginated-response.interface';
 import { UpdateLiquidacionDetalleDto } from './dto/update-liquidicacion-detalle.dto';
 import { CreateLiquidacionDetalleIndividualDto } from './dto/create-liquidacacion-detalle-ind.dto';
+import { impedirEdicionIngresoPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 
 @Injectable()
 export class LiquidacionDetalleService {
@@ -122,6 +123,8 @@ export class LiquidacionDetalleService {
     if (!liquidacion) {
       throw new NotFoundException('No existe una liquidación con ese ID.');
     }
+
+    await impedirEdicionIngresoPagado(manager, liquidacion.ingreso_tramite_id);
 
     if (liquidacion.anulado) {
       throw new BadRequestException(

@@ -443,8 +443,7 @@ export class ReportesService {
    * (ARANCEL para tramite-aranceles, TRIBUTARIO para tributaria).
    */
   private condicionCuentaModulo(modulo: ReporteId) {
-    const grupo =
-      modulo === 'tramite-aranceles' ? 'ARANCEL' : 'TRIBUTARIO';
+    const grupo = modulo === 'tramite-aranceles' ? 'ARANCEL' : 'TRIBUTARIO';
     return `EXISTS (
       SELECT 1 FROM tramite.tipo_tramite tt
       WHERE tt.unidad_organizacional_id = cb.unidad_organizacional_id
@@ -467,10 +466,7 @@ export class ReportesService {
     );
   }
 
-  async listarCuentasBancariasPorUsuario(
-    usuarioId: string,
-    modulo: ReporteId,
-  ) {
+  async listarCuentasBancariasPorUsuario(usuarioId: string, modulo: ReporteId) {
     const filtroModulo = this.condicionCuentaModulo(modulo);
     return this.dataSource.query(
       `SELECT cb.id, cb.nro_cuenta, cb.nombre_cuenta, b.nombre AS banco
@@ -1107,202 +1103,695 @@ export class ReportesService {
     filas: FilaReporte[],
     fecha: Date,
     resumen?: ResumenArancel[],
-  ) {
+  ): Promise<Buffer> {
     const libro = new ExcelJS.Workbook();
+
     libro.creator = 'Sistema de Recaudaciones - GADLP';
+    libro.subject = titulo;
+    libro.title = titulo;
     libro.created = fecha;
-    const hoja = libro.addWorksheet('Reporte', {
-      views: [{ state: 'frozen', ySplit: 6 }],
-    });
-    hoja.pageSetup = {
-      orientation: 'landscape',
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
+    libro.modified = fecha;
+    libro.company = 'Gobierno Autónomo Departamental de La Paz';
+
+    const AZUL = '174D63';
+    const AZUL_CLARO = 'EAF1F5';
+    const CELESTE = '17617A';
+    const BLANCO = 'FFFFFF';
+    const GRIS = '64748B';
+    const BORDE = 'D8E2E8';
+    const FILA_PAR = 'F2F6F8';
+
+    const formatoMoneda = '#,##0.00';
+    const formatoFecha = 'dd/mm/yyyy';
+
+    const camposMonetarios = [
+      'monto_total',
+      'monto_pagado',
+      'base_imponible',
+      'alicuota',
+      'tributo_omitido',
+      'intereses',
+      'multa',
+      'exencion',
+      'total_pagar',
+    ];
+
+    const camposFecha = ['fecha_ingreso', 'fecha_liquidacion', 'fecha_pago'];
+
+    // =====================================================
+    // CONVERSIÓN SEGURA DE VALORES
+    // =====================================================
+
+    const convertirATexto = (valor: unknown): string => {
+      if (typeof valor === 'string') return valor;
+
+      if (typeof valor === 'number') {
+        return Number.isFinite(valor) ? valor.toString() : '';
+      }
+
+      if (typeof valor === 'boolean') {
+        return valor.toString();
+      }
+
+      if (valor instanceof Date) {
+        return Number.isNaN(valor.getTime()) ? '' : valor.toISOString();
+      }
+
+      return '';
     };
-    hoja.pageSetup.printTitlesRow = '1:6';
-    hoja.mergeCells(1, 1, 1, campos.length);
-    hoja.getCell(1, 1).value = 'GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ';
-    hoja.getCell(1, 1).font = {
+
+    const convertirValor = (
+      clave: string,
+      valor: unknown,
+    ): string | number | boolean | Date => {
+      if (valor === null || valor === undefined) return '';
+
+      if (valor instanceof Date) {
+        return Number.isNaN(valor.getTime()) ? '' : valor;
+      }
+
+      if (camposMonetarios.includes(clave)) {
+        if (typeof valor === 'number') {
+          return Number.isFinite(valor) ? valor : '';
+        }
+
+        if (typeof valor === 'string') {
+          const numero = Number(valor);
+          return Number.isFinite(numero) ? numero : valor;
+        }
+
+        return convertirATexto(valor);
+      }
+
+      if (
+        camposFecha.includes(clave) ||
+        clave.includes('codigo') ||
+        clave.includes('documento') ||
+        clave.includes('nro') ||
+        clave === 'gestion' ||
+        clave === 'telefono'
+      ) {
+        return convertirATexto(valor);
+      }
+
+      if (
+        typeof valor === 'string' ||
+        typeof valor === 'number' ||
+        typeof valor === 'boolean'
+      ) {
+        return valor;
+      }
+
+      return convertirATexto(valor);
+    };
+
+    // =====================================================
+    // CONFIGURACIÓN DE IMPRESIÓN
+    // =====================================================
+
+    const configurarImpresion = (
+      hoja: ExcelJS.Worksheet,
+      ultimaColumna: number,
+      ultimaFila: number,
+    ) => {
+      hoja.pageSetup = {
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: {
+          left: 0.25,
+          right: 0.25,
+          top: 0.55,
+          bottom: 0.55,
+          header: 0.2,
+          footer: 0.2,
+        },
+        horizontalCentered: true,
+      };
+
+      hoja.pageSetup.printTitlesRow = '1:6';
+
+      hoja.pageSetup.printArea = `A1:${hoja.getColumn(ultimaColumna).letter}${ultimaFila}`;
+
+      hoja.headerFooter.oddFooter =
+        '&L&Gobierno Autónomo Departamental de La Paz' + '&R Página &P de &N';
+    };
+
+    // =====================================================
+    // HOJA PRINCIPAL: REPORTE
+    // =====================================================
+
+    const hoja = libro.addWorksheet('Reporte', {
+      views: [
+        {
+          state: 'frozen',
+          xSplit: 0,
+          ySplit: 6,
+          showGridLines: false,
+          zoomScale: 85,
+        },
+      ],
+      properties: {
+        defaultRowHeight: 21,
+      },
+    });
+
+    const cantidadColumnas = campos.length;
+
+    // Encabezado institucional.
+    hoja.mergeCells(1, 1, 1, cantidadColumnas);
+
+    const institucion = hoja.getCell(1, 1);
+    institucion.value = 'GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ';
+
+    institucion.font = {
+      name: 'Arial',
       bold: true,
       size: 16,
-      color: { argb: 'FFFFFFFF' },
+      color: { argb: BLANCO },
     };
-    hoja.getCell(1, 1).fill = {
+
+    institucion.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FF174D63' },
+      fgColor: { argb: AZUL },
     };
-    hoja.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    hoja.getRow(1).height = 32;
-    hoja.mergeCells(2, 1, 2, campos.length);
-    hoja.getCell(2, 1).value =
-      'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES';
-    hoja.getCell(2, 1).font = { size: 10, color: { argb: 'FF334155' } };
-    hoja.getCell(2, 1).fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFEAF1F4' },
-    };
-    hoja.getCell(2, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    hoja.getRow(2).height = 22;
-    hoja.mergeCells(3, 1, 3, campos.length);
-    hoja.getCell(3, 1).value = titulo.toLocaleUpperCase('es-BO');
-    hoja.getCell(3, 1).font = {
-      bold: true,
-      size: 13,
-      color: { argb: 'FF174D63' },
-    };
-    hoja.getCell(3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    hoja.getRow(3).height = 27;
-    hoja.mergeCells(4, 1, 4, campos.length);
-    hoja.getCell(4, 1).value =
-      `Generado el ${fecha.toLocaleString('es-BO')}. Registros: ${filas.length}.`;
-    hoja.getCell(4, 1).font = {
-      italic: true,
-      size: 9,
-      color: { argb: 'FF52616B' },
-    };
-    hoja.getCell(4, 1).alignment = { horizontal: 'right', vertical: 'middle' };
-    hoja.getRow(4).height = 20;
-    hoja.getRow(5).height = 8;
-    const encabezados = hoja.getRow(6);
-    encabezados.values = campos.map(([, etiqueta]) => etiqueta);
-    encabezados.height = 36;
-    encabezados.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    encabezados.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF17617A' },
-    };
-    encabezados.alignment = {
+
+    institucion.alignment = {
       horizontal: 'center',
       vertical: 'middle',
-      wrapText: true,
     };
-    for (const fila of filas) {
-      hoja.addRow(
-        campos.map(([clave]) => {
-          const valor = fila[clave];
-          if (valor instanceof Date) return valor;
-          if (valor == null) return '';
-          if (
-            [
-              'monto_total',
-              'monto_pagado',
-              'base_imponible',
-              'alicuota',
-              'tributo_omitido',
-              'intereses',
-              'multa',
-              'exencion',
-              'total_pagar',
-            ].includes(clave)
-          ) {
-            const numerico = Number(valor);
-            return Number.isFinite(numerico) ? numerico : String(valor);
-          }
-          return valor;
-        }),
-      );
-    }
-    hoja.autoFilter = {
-      from: { row: 6, column: 1 },
-      to: { row: 6, column: campos.length },
+
+    hoja.getRow(1).height = 36;
+
+    // Dependencia institucional.
+    hoja.mergeCells(2, 1, 2, cantidadColumnas);
+
+    const dependencia = hoja.getCell(2, 1);
+    dependencia.value =
+      'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES';
+
+    dependencia.font = {
+      name: 'Arial',
+      size: 10,
+      color: { argb: AZUL },
+      bold: true,
     };
-    hoja.columns = campos.map(([, etiqueta]) => ({
-      header: etiqueta,
-      key: etiqueta,
-      width: Math.max(13, Math.min(32, etiqueta.length + 4)),
-    }));
-    for (let c = 1; c <= campos.length; c++) {
-      const clave = campos[c - 1][0];
-      if (
-        [
-          'monto_total',
-          'monto_pagado',
-          'base_imponible',
-          'alicuota',
-          'tributo_omitido',
-          'intereses',
-          'multa',
-          'exencion',
-          'total_pagar',
-        ].includes(clave)
-      ) {
-        hoja.getColumn(c).numFmt = '#,##0.00';
-      }
-      if (clave === 'alicuota') hoja.getColumn(c).numFmt = '#,##0.0000"%"';
-    }
-    for (let r = 7; r <= hoja.rowCount; r++) {
-      const row = hoja.getRow(r);
-      row.alignment = { vertical: 'top', wrapText: true };
-      if (r % 2 === 1)
-        row.eachCell((cell) => {
-          cell.fill = {
-            type: 'pattern',
-            pattern: 'solid',
-            fgColor: { argb: 'FFF1F6F8' },
-          };
-        });
-    }
-    if (resumen) {
-      const inicio = hoja.rowCount + 2;
-      hoja.mergeCells(inicio, 1, inicio, Math.max(4, campos.length));
-      const tituloResumen = hoja.getCell(inicio, 1);
-      tituloResumen.value = 'RESUMEN AGRUPADO POR ARANCEL DETALLADO';
-      tituloResumen.font = {
+
+    dependencia.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: AZUL_CLARO },
+    };
+
+    dependencia.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+    };
+
+    hoja.getRow(2).height = 25;
+
+    // Título del reporte.
+    hoja.mergeCells(3, 1, 3, cantidadColumnas);
+
+    const tituloCelda = hoja.getCell(3, 1);
+    tituloCelda.value = titulo.toLocaleUpperCase('es-BO');
+
+    tituloCelda.font = {
+      name: 'Arial',
+      bold: true,
+      size: 13,
+      color: { argb: AZUL },
+    };
+
+    tituloCelda.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+    };
+
+    hoja.getRow(3).height = 30;
+
+    // Información de generación.
+    hoja.mergeCells(4, 1, 4, cantidadColumnas);
+
+    const informacion = hoja.getCell(4, 1);
+    informacion.value =
+      `Fecha de generación: ${fecha.toLocaleString('es-BO')}  |  ` +
+      `Total de registros: ${filas.length}`;
+
+    informacion.font = {
+      name: 'Arial',
+      italic: true,
+      size: 9,
+      color: { argb: GRIS },
+    };
+
+    informacion.alignment = {
+      horizontal: 'right',
+      vertical: 'middle',
+    };
+
+    hoja.getRow(4).height = 23;
+    hoja.getRow(5).height = 9;
+
+    // =====================================================
+    // ENCABEZADOS DE TODAS LAS COLUMNAS
+    // =====================================================
+
+    const encabezados = hoja.getRow(6);
+
+    campos.forEach(([, etiqueta], indice) => {
+      const celda = encabezados.getCell(indice + 1);
+
+      celda.value = etiqueta;
+
+      celda.font = {
+        name: 'Arial',
         bold: true,
-        size: 12,
-        color: { argb: 'FFFFFFFF' },
+        size: 9,
+        color: { argb: BLANCO },
       };
-      tituloResumen.fill = {
+
+      celda.fill = {
         type: 'pattern',
         pattern: 'solid',
-        fgColor: { argb: 'FF174D63' },
+        fgColor: { argb: CELESTE },
       };
-      const encabezado = hoja.getRow(inicio + 1);
-      ['Código', 'Arancel detallado', 'Cantidad', 'Monto total (Bs.)'].forEach(
-        (valor, indice) => {
-          const celda = encabezado.getCell(indice + 1);
-          celda.value = valor;
-          celda.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+
+      celda.alignment = {
+        horizontal: 'center',
+        vertical: 'middle',
+        wrapText: true,
+      };
+
+      celda.border = {
+        top: { style: 'thin', color: { argb: BLANCO } },
+        bottom: { style: 'thin', color: { argb: BLANCO } },
+        left: { style: 'thin', color: { argb: BLANCO } },
+        right: { style: 'thin', color: { argb: BLANCO } },
+      };
+    });
+
+    encabezados.height = 42;
+
+    // =====================================================
+    // DATOS DEL REPORTE
+    // =====================================================
+
+    filas.forEach((fila, indice) => {
+      const numeroFila = indice + 7;
+      const row = hoja.getRow(numeroFila);
+
+      campos.forEach(([clave], indiceColumna) => {
+        const celda = row.getCell(indiceColumna + 1);
+        const valor = convertirValor(clave, fila[clave]);
+
+        celda.value = valor;
+
+        celda.font = {
+          name: 'Arial',
+          size: 9,
+          color: { argb: '263746' },
+        };
+
+        celda.alignment = {
+          vertical: 'middle',
+          horizontal: camposMonetarios.includes(clave)
+            ? 'right'
+            : camposFecha.includes(clave)
+              ? 'center'
+              : 'left',
+          wrapText: true,
+        };
+
+        celda.border = {
+          bottom: {
+            style: 'hair',
+            color: { argb: BORDE },
+          },
+        };
+
+        if (camposMonetarios.includes(clave)) {
+          celda.numFmt = clave === 'alicuota' ? '#,##0.0000"%"' : formatoMoneda;
+        }
+
+        if (camposFecha.includes(clave)) {
+          celda.numFmt = formatoFecha;
+        }
+
+        if (indice % 2 === 1) {
           celda.fill = {
             type: 'pattern',
             pattern: 'solid',
-            fgColor: { argb: 'FF17617A' },
+            fgColor: { argb: FILA_PAR },
+          };
+        }
+      });
+
+      row.height = 24;
+    });
+
+    // =====================================================
+    // ANCHOS DE COLUMNAS
+    // =====================================================
+
+    hoja.columns = campos.map(([clave, etiqueta]) => {
+      let ancho = Math.max(14, etiqueta.length + 3);
+
+      if (
+        [
+          'titular',
+          'descripcion_bien',
+          'observaciones',
+          'arancel_detalle',
+          'enajenantes',
+          'adquirientes',
+        ].includes(clave)
+      ) {
+        ancho = 30;
+      }
+
+      if (['documento', 'telefono', 'comprobante'].includes(clave)) {
+        ancho = 18;
+      }
+
+      if (camposMonetarios.includes(clave)) {
+        ancho = 18;
+      }
+
+      if (camposFecha.includes(clave)) {
+        ancho = 17;
+      }
+
+      if (clave === 'usuario') {
+        ancho = 22;
+      }
+
+      return {
+        key: clave,
+        width: Math.min(ancho, 34),
+      };
+    });
+
+    // =====================================================
+    // FILTROS Y CONFIGURACIÓN DE HOJA
+    // =====================================================
+
+    if (filas.length > 0) {
+      hoja.autoFilter = {
+        from: { row: 6, column: 1 },
+        to: {
+          row: 6,
+          column: cantidadColumnas,
+        },
+      };
+    }
+
+    const ultimaFila = Math.max(6, filas.length + 6);
+
+    configurarImpresion(hoja, cantidadColumnas, ultimaFila);
+
+    // =====================================================
+    // SEGUNDA HOJA: RESUMEN DE ARANCELES
+    // =====================================================
+
+    if (resumen) {
+      const resumenHoja = libro.addWorksheet('Resumen', {
+        views: [
+          {
+            state: 'frozen',
+            ySplit: 6,
+            showGridLines: false,
+            zoomScale: 95,
+          },
+        ],
+      });
+
+      resumenHoja.columns = [
+        { key: 'codigo', width: 22 },
+        { key: 'descripcion', width: 48 },
+        { key: 'cantidad', width: 20 },
+        { key: 'monto', width: 24 },
+      ];
+
+      // Encabezado institucional.
+      resumenHoja.mergeCells('A1:D1');
+
+      const encabezadoInstitucional = resumenHoja.getCell('A1');
+
+      encabezadoInstitucional.value =
+        'GOBIERNO AUTÓNOMO DEPARTAMENTAL DE LA PAZ';
+
+      encabezadoInstitucional.font = {
+        name: 'Arial',
+        bold: true,
+        size: 16,
+        color: { argb: BLANCO },
+      };
+
+      encabezadoInstitucional.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: AZUL },
+      };
+
+      encabezadoInstitucional.alignment = {
+        horizontal: 'center',
+        vertical: 'middle',
+      };
+
+      resumenHoja.getRow(1).height = 38;
+
+      // Dependencia.
+      resumenHoja.mergeCells('A2:D2');
+
+      resumenHoja.getCell('A2').value =
+        'DIRECCIÓN ESPECIAL DE FINANZAS · VENTANILLA ÚNICA DE TRÁMITES';
+
+      resumenHoja.getCell('A2').font = {
+        name: 'Arial',
+        size: 10,
+        bold: true,
+        color: { argb: AZUL },
+      };
+
+      resumenHoja.getCell('A2').fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: AZUL_CLARO },
+      };
+
+      resumenHoja.getCell('A2').alignment = {
+        horizontal: 'center',
+        vertical: 'middle',
+      };
+
+      resumenHoja.getRow(2).height = 25;
+
+      // Título.
+      resumenHoja.mergeCells('A3:D3');
+
+      resumenHoja.getCell('A3').value = 'RESUMEN GENERAL POR ARANCEL DETALLADO';
+
+      resumenHoja.getCell('A3').font = {
+        name: 'Arial',
+        bold: true,
+        size: 13,
+        color: { argb: AZUL },
+      };
+
+      resumenHoja.getCell('A3').alignment = {
+        horizontal: 'center',
+        vertical: 'middle',
+      };
+
+      resumenHoja.getRow(3).height = 30;
+
+      // Fecha y cantidad.
+      resumenHoja.mergeCells('A4:D4');
+
+      resumenHoja.getCell('A4').value =
+        `Fecha de generación: ${fecha.toLocaleString('es-BO')}  |  ` +
+        `Total de registros: ${filas.length}`;
+
+      resumenHoja.getCell('A4').font = {
+        name: 'Arial',
+        italic: true,
+        size: 9,
+        color: { argb: GRIS },
+      };
+
+      resumenHoja.getCell('A4').alignment = {
+        horizontal: 'right',
+        vertical: 'middle',
+      };
+
+      resumenHoja.getRow(4).height = 24;
+      resumenHoja.getRow(5).height = 9;
+
+      // Encabezados del resumen.
+      const encabezadoResumen = resumenHoja.getRow(6);
+
+      ['Código', 'Arancel detallado', 'Cantidad', 'Monto total (Bs.)'].forEach(
+        (valor, indice) => {
+          const celda = encabezadoResumen.getCell(indice + 1);
+
+          celda.value = valor;
+
+          celda.font = {
+            name: 'Arial',
+            bold: true,
+            size: 10,
+            color: { argb: BLANCO },
+          };
+
+          celda.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: CELESTE },
+          };
+
+          celda.alignment = {
+            horizontal: 'center',
+            vertical: 'middle',
+          };
+
+          celda.border = {
+            bottom: {
+              style: 'thin',
+              color: { argb: BLANCO },
+            },
           };
         },
       );
+
+      encabezadoResumen.height = 32;
+
+      // Registros agrupados.
       resumen.forEach((item, indice) => {
-        const fila = hoja.getRow(inicio + 2 + indice);
-        fila.getCell(1).value = item.codigo;
-        fila.getCell(2).value = item.descripcion;
-        fila.getCell(3).value = item.cantidad;
-        fila.getCell(4).value = item.monto_total;
-        fila.getCell(4).numFmt = '#,##0.00';
+        const row = resumenHoja.getRow(indice + 7);
+
+        row.values = [
+          item.codigo,
+          item.descripcion,
+          item.cantidad,
+          item.monto_total,
+        ];
+
+        row.font = {
+          name: 'Arial',
+          size: 10,
+          color: { argb: '263746' },
+        };
+
+        row.alignment = {
+          vertical: 'middle',
+        };
+
+        row.getCell(3).alignment = {
+          horizontal: 'right',
+          vertical: 'middle',
+        };
+
+        row.getCell(4).alignment = {
+          horizontal: 'right',
+          vertical: 'middle',
+        };
+
+        row.getCell(4).numFmt = formatoMoneda;
+
+        row.eachCell((celda) => {
+          celda.border = {
+            bottom: {
+              style: 'thin',
+              color: { argb: BORDE },
+            },
+          };
+
+          if (indice % 2 === 1) {
+            celda.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: FILA_PAR },
+            };
+          }
+        });
+
+        row.height = 25;
       });
-      const totalFila = hoja.getRow(inicio + 2 + resumen.length);
-      totalFila.getCell(1).value = 'TOTAL';
-      totalFila.getCell(3).value = resumen.reduce(
+
+      // Totales generales.
+      const filaTotal = resumen.length + 7;
+      const total = resumenHoja.getRow(filaTotal);
+
+      total.getCell(1).value = 'TOTAL GENERAL';
+      total.getCell(2).value = '';
+
+      total.getCell(3).value = resumen.reduce(
         (suma, item) => suma + item.cantidad,
         0,
       );
-      totalFila.getCell(4).value = resumen.reduce(
+
+      total.getCell(4).value = resumen.reduce(
         (suma, item) => suma + item.monto_total,
         0,
       );
-      totalFila.getCell(1).font =
-        totalFila.getCell(3).font =
-        totalFila.getCell(4).font =
-          { bold: true };
-      totalFila.getCell(4).numFmt = '#,##0.00';
-      hoja.getColumn(1).width = Math.max(hoja.getColumn(1).width ?? 12, 22);
-      hoja.getColumn(2).width = Math.max(hoja.getColumn(2).width ?? 12, 42);
-      hoja.getColumn(3).width = Math.max(hoja.getColumn(3).width ?? 12, 14);
-      hoja.getColumn(4).width = Math.max(hoja.getColumn(4).width ?? 12, 22);
+
+      total.getCell(4).numFmt = formatoMoneda;
+
+      total.eachCell((celda) => {
+        celda.font = {
+          name: 'Arial',
+          bold: true,
+          size: 11,
+          color: { argb: BLANCO },
+        };
+
+        celda.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: AZUL },
+        };
+
+        celda.alignment = {
+          vertical: 'middle',
+          horizontal: 'right',
+        };
+
+        celda.border = {
+          top: {
+            style: 'medium',
+            color: { argb: CELESTE },
+          },
+        };
+      });
+
+      total.getCell(1).alignment = {
+        horizontal: 'left',
+        vertical: 'middle',
+      };
+
+      total.height = 32;
+
+      resumenHoja.autoFilter = {
+        from: { row: 6, column: 1 },
+        to: {
+          row: 6,
+          column: 4,
+        },
+      };
+
+      configurarImpresion(resumenHoja, 4, filaTotal);
     }
+
+    // =====================================================
+    // GENERACIÓN DEL ARCHIVO
+    // =====================================================
+
     const buffer = await libro.xlsx.writeBuffer();
+
     return Buffer.from(buffer);
   }
 

@@ -9,6 +9,7 @@ export interface DatosProformaPdf {
   numero: string;
   titulo: string;
   fechaLiquidacion: string;
+  numeroLiquidacion: string;
   fechaHecho: string;
   valorUfv: string;
   usuario: string;

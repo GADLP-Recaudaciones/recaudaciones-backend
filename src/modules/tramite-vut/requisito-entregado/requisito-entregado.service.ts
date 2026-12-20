@@ -1,3 +1,4 @@
+import { impedirEdicionIngresoPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   Injectable,
@@ -54,6 +55,8 @@ export class RequisitoEntregadoService {
     dto: UpdateRequisitoEntregadoDto,
     userId: string,
   ) {
+    const requisitoBloqueo = await this.repository.findOne({ where: { id } });
+    if (requisitoBloqueo) await impedirEdicionIngresoPagado(this.repository.manager, requisitoBloqueo.ingreso_tramite_id);
     const registro = await this.repository.findOne({
       where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
     });

@@ -152,16 +152,19 @@ export class ProformaTributariaPdfBuilder {
 
     const ancho4 = (anchoUtil - 24) / 4;
     const paso = ancho4 + 8;
-    campo('N.º de tramite', datos.numero, xIzq, y, ancho4, true);
+    campo('N.º de liquidación', datos.numeroLiquidacion, xIzq, y, ancho4, true);
+    campo('N.º de trámite', datos.numero, xIzq + paso, y, ancho4);
     campo(
       'Fecha de liquidación',
       datos.fechaLiquidacion,
-      xIzq + paso,
+      xIzq + paso * 2,
       y,
       ancho4,
     );
-    campo('Hecho generador', datos.fechaHecho, xIzq + paso * 2, y, ancho4);
-    campo('Cotización UFV', datos.valorUfv, xIzq + paso * 3, y, ancho4);
+    campo('Hecho generador', datos.fechaHecho, xIzq + paso * 3, y, ancho4);
+    y += 16;
+
+    campo('Cotización UFV', datos.valorUfv, xIzq, y, ancho4);
     y += 16;
 
     const anchoCol = (anchoUtil - 16) / 2;
@@ -309,7 +312,7 @@ export class ProformaTributariaPdfBuilder {
       .font('Helvetica-Bold')
       .fontSize(6)
       .fillColor(C.gris)
-      .text(datos.numero, xDer - 80, yFirma + 2.5, {
+      .text(datos.numeroLiquidacion, xDer - 80, yFirma + 2.5, {
         width: 78,
         align: 'right',
       });

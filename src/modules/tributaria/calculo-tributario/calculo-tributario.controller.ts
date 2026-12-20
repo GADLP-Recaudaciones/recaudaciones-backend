@@ -149,9 +149,26 @@ export class CalculoTributarioController {
     };
   }
 
+  @Get(':transmisionId/formulario-puntos')
+  @ApiOperation({ summary: 'Consultar el diseño PDF original por coordenadas' })
+  @ApiProduces('application/pdf')
+  async imprimirFormularioPuntos(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.calculoTributarioService.generarFormularioDeclaracionPuntos(transmisionId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-puntos-${transmisionId}.pdf"`,
+      'Content-Length': buffer.length,
+      'Cache-Control': 'no-store',
+    });
+    return res.end(buffer);
+  }
+
   @Get(':transmisionId/formulario-declaracion')
   @ApiOperation({
-    summary: 'Generar Formulario 01 de declaración tributaria',
+    summary: 'Leer el formulario tributario PDF guardado',
   })
   @ApiParam({
     name: 'transmisionId',
@@ -171,8 +188,30 @@ export class CalculoTributarioController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="formulario-${transmisionId}.pdf"`,
       'Content-Length': pdf.length,
+      'Cache-Control': 'no-store',
     });
 
+    return res.end(pdf);
+  }
+
+  @Post(':transmisionId/formulario-declaracion')
+  @ApiOperation({ summary: 'Generar y guardar el formulario tributario PDF' })
+  @ApiProduces('application/pdf')
+  async guardarFormularioDeclaracionPdf(
+    @Param('transmisionId', ParseUUIDPipe) transmisionId: string,
+    @IdUsuarioAutenticado() idUsuario: string,
+    @Res() res: Response,
+  ) {
+    const pdf = await this.calculoTributarioService.guardarFormularioDeclaracionPdf(
+      transmisionId,
+      idUsuario,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="formulario-${transmisionId}.pdf"`,
+      'Content-Length': pdf.length,
+      'Cache-Control': 'no-store',
+    });
     return res.end(pdf);
   }
 

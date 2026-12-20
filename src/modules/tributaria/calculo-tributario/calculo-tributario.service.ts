@@ -1,3 +1,4 @@
+import { impedirEdicionTransmisionPagada } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   Injectable,
@@ -530,6 +531,10 @@ export class CalculoTributarioService {
     dto: CreateCalculoTributarioDto,
     idUsuario: string,
   ): Promise<CalculoTributarioCreateResponse> {
+    await impedirEdicionTransmisionPagada(
+      this.calculoRepository.manager,
+      dto.transmision_id,
+    );
     await this.validarReferencias(dto);
 
     // Versionado: marcar cálculos anteriores como no vigentes
@@ -683,6 +688,14 @@ export class CalculoTributarioService {
     dto: UpdateCalculoTributarioDto,
     idUsuario: string,
   ): Promise<CalculoTributarioMessageResponse> {
+    const registroPagoBloqueo = await this.calculoRepository.findOne({
+      where: { id },
+    });
+    if (registroPagoBloqueo)
+      await impedirEdicionTransmisionPagada(
+        this.calculoRepository.manager,
+        registroPagoBloqueo.transmision_id,
+      );
     const entidad = await this.calculoRepository.findOne({ where: { id } });
 
     if (!entidad) {
@@ -729,6 +742,14 @@ export class CalculoTributarioService {
     id: string,
     idUsuario: string,
   ): Promise<CalculoTributarioMessageResponse> {
+    const registroPagoBloqueo = await this.calculoRepository.findOne({
+      where: { id },
+    });
+    if (registroPagoBloqueo)
+      await impedirEdicionTransmisionPagada(
+        this.calculoRepository.manager,
+        registroPagoBloqueo.transmision_id,
+      );
     const entidad = await this.calculoRepository.findOne({ where: { id } });
 
     if (!entidad) {
@@ -822,7 +843,23 @@ export class CalculoTributarioService {
   async generarFormularioDeclaracionPdf(
     transmisionId: string,
   ): Promise<Buffer> {
+    return this.formularioDeclaracionService.leerPdfGuardado(transmisionId);
+  }
+
+  async generarFormularioDeclaracionPuntos(
+    transmisionId: string,
+  ): Promise<Buffer> {
     return this.formularioDeclaracionService.generarPdfPuntos(transmisionId);
+  }
+
+  async guardarFormularioDeclaracionPdf(
+    transmisionId: string,
+    idUsuario: string,
+  ): Promise<Buffer> {
+    return this.formularioDeclaracionService.asegurarPdfGuardado(
+      transmisionId,
+      idUsuario,
+    );
   }
 
   async generarFormularioDeclaracionOficioPdf(

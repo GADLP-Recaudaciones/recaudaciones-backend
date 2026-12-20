@@ -1,3 +1,4 @@
+import { impedirEdicionIngresoPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   ConflictException,
@@ -848,6 +849,7 @@ export class AtencionLiquidacionService {
     dto: GenerarLiquidacionAtencionDto,
     userId: string,
   ) {
+    await impedirEdicionIngresoPagado(this.ingresoRepository.manager, ingresoId);
     const ingreso = await this.ingresoRepository.findOne({
       where: { id: ingresoId, estado: 'ACTIVO', deleted_at: IsNull() },
       relations: { arancel_detalle: true },

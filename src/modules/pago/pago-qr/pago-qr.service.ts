@@ -16,6 +16,7 @@ import { IngresoTramite } from 'src/modules/tramite-vut/ingreso-tramite/entities
 import { GenerarPagoQrDto } from './dto/generar-pago-qr.dto';
 import { Transmision } from 'src/modules/tributaria/transmision/entities/transmision.entity';
 import { CalculoTributario } from 'src/modules/tributaria/calculo-tributario/entities/calculo-tributario.entity';
+import { marcarLiquidacionesPagadas, vincularPagoLiquidacionVut } from '../pago/util/pago-liquidacion-vut.util';
 
 /**
  * Módulo: Pago QR (DEMO)
@@ -141,6 +142,10 @@ export class PagoQrService {
           previo.motivo_rechazo = 'Reemplazado por un QR nuevo (DEMO).';
           previo.updated_at = new Date();
           await this.pagoRepository.save(previo);
+          await this.liquidacionVutRepository.update(
+            { pago_id: previo.id, estado_liquidacion: 'PENDIENTE' },
+            { pago_id: null, user_update: usuarioId, updated_at: new Date() },
+          );
         }
       }
     }
@@ -173,6 +178,7 @@ export class PagoQrService {
       }
     }
 
+    let liquidacionVutId: string | undefined;
     if (dto.ingreso_tramite_id) {
       const ingreso = await this.pagoRepository.manager
         .getRepository(IngresoTramite)
@@ -202,6 +208,7 @@ export class PagoQrService {
           'Primero genere la liquidación del ingreso VUT.',
         );
       }
+      liquidacionVutId = liquidacionVut.id;
       if (Number(dto.monto) > Number(liquidacionVut.monto_total) + 0.001) {
         throw new BadRequestException(
           'El monto del pago no puede superar el total de esta liquidación VUT.',
@@ -279,7 +286,11 @@ export class PagoQrService {
       user_delete: null,
     });
 
-    const guardado = await this.pagoRepository.save(pago);
+    const guardado = await this.pagoRepository.manager.transaction(async (manager) => {
+      const guardado = await manager.getRepository(Pago).save(pago);
+      if (liquidacionVutId) await vincularPagoLiquidacionVut(manager, liquidacionVutId, guardado.id, usuarioId);
+      return guardado;
+    });
 
     tramite.estado_tramite = 'PAGO';
     tramite.user_update = usuarioId;
@@ -385,7 +396,10 @@ export class PagoQrService {
     pago.user_update = pago.user_created;
     pago.updated_at = ahora;
 
-    await this.pagoRepository.save(pago);
+    await this.pagoRepository.manager.transaction(async (manager) => {
+      await manager.getRepository(Pago).save(pago);
+      await marcarLiquidacionesPagadas(manager, pago.id, pago.user_created);
+    });
 
     tramite.estado_tramite = 'FINALIZACION';
     tramite.user_update = pago.user_created;

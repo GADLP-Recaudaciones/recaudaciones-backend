@@ -47,6 +47,7 @@ export function mapearRespuesta(entidad: Transmision): TransmisionResponse {
     ufv_actual: entidad.ufv_actual,
     ufv_hecho_generador: entidad.ufv_hecho_generador,
     estado_transmision: entidad.estado_transmision,
+    archivo_pdf: entidad.archivo_pdf ?? null,
     observaciones: entidad.observaciones,
     estado: entidad.estado,
     responsable_creacion: entidad.usuario_creador?.username ?? null,

@@ -10,16 +10,22 @@ import { Transmision } from '../../transmision/entities/transmision.entity';
 import { Pago } from 'src/modules/pago/pago/entities/pago.entity';
 import { SujetoTransmision } from '../../sujeto-transmision/entities/sujeto-transmision.entity';
 import { Usuario } from 'src/modules/seguridad/usuario/entities/usuario.entity';
-import { Formulario01PdfService } from './puntos/formulario-01-pdf.service';
-import { Formulario02PdfService } from './puntos/formulario-02-pdf.service';
 import { FormularioDeclaracionHtmlBuilder } from './dibujo/formulario-declaracion-html.builder';
 import { FormularioDeclaracionPdfBuilder } from './dibujo/formulario-declaracion-pdf.builder';
 import { DatosFormularioDeclaracionPdf } from './formulario-declaracion.types';
 import { generarQrBuffer } from '../util/qr.util';
 import { fechaFormatoBoliviano } from '../util/formulario-fechas.util';
 import { readFileSync } from 'fs';
-import { mkdir, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { isAbsolute, join, relative, resolve, sep } from 'path';
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
+import { randomUUID } from 'crypto';
+import { PDFDocument as PDFLibDocument } from 'pdf-lib';
+import {
+  FORMULARIO_DISENO,
+  FormularioHtmlPdfService,
+} from './dibujo/formulario-html-pdf.service';
+import { Formulario01PdfService } from './puntos/formulario-01-pdf.service';
+import { Formulario02PdfService } from './puntos/formulario-02-pdf.service';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
 import {
@@ -41,10 +47,11 @@ export class FormularioDeclaracionService {
     private readonly sujetoRepository: Repository<SujetoTransmision>,
     @InjectRepository(Usuario)
     private readonly usuarioRepository: Repository<Usuario>,
-    private readonly formulario01PdfService: Formulario01PdfService,
-    private readonly formulario02PdfService: Formulario02PdfService,
     private readonly htmlBuilder: FormularioDeclaracionHtmlBuilder,
     private readonly pdfBuilder: FormularioDeclaracionPdfBuilder,
+    private readonly htmlPdf: FormularioHtmlPdfService,
+    private readonly formulario01PdfService: Formulario01PdfService,
+    private readonly formulario02PdfService: Formulario02PdfService,
   ) {}
 
   async generarHtml(
@@ -128,35 +135,114 @@ export class FormularioDeclaracionService {
     };
   }
 
+  private async generarPdfHtml(transmisionId: string): Promise<Buffer> {
+    const html = await this.generarHtml(transmisionId, true);
+    return this.htmlPdf.convertir(html);
+  }
+
   async generarPdfPuntos(transmisionId: string): Promise<Buffer> {
-    const transmision = await this.transmisionRepository.findOne({
-      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
-      relations: { inmueble: true, mueble: true },
-    });
-    if (!transmision)
-      throw new NotFoundException('No se encontró la transmisión tributaria.');
-    const esInmueble = Boolean(transmision.inmueble);
-    if (!esInmueble && !transmision.mueble)
-      throw new BadRequestException(
-        'Registre el bien transmitido antes de imprimir la declaración jurada.',
-      );
+    const transmision = await this.cargarTransmision(transmisionId);
     const datos =
       await this.obtenerDatosFormularioDeclaracionPdf(transmisionId);
-    if (esInmueble) {
-      return this.formulario01PdfService.generarFormularioDeclaracionPdf(
-        transmisionId,
-        datos,
+    return transmision.inmueble
+      ? this.formulario01PdfService.generarFormularioDeclaracionPdf(
+          transmisionId,
+          datos,
+        )
+      : this.formulario02PdfService.generarFormularioDeclaracionPdf(
+          transmisionId,
+          datos,
+        );
+  }
+
+  private resolverArchivoPdf(ruta: string): string {
+    const base = resolve(process.cwd(), 'uploads', 'tributaria');
+    const archivo = resolve(process.cwd(), ruta);
+    const relativa = relative(base, archivo);
+    if (
+      !relativa ||
+      relativa === '..' ||
+      relativa.startsWith(`..${sep}`) ||
+      isAbsolute(relativa)
+    ) {
+      throw new BadRequestException(
+        'La ruta del formulario guardado no es válida.',
       );
     }
-    return this.formulario02PdfService.generarFormularioDeclaracionPdf(
-      transmisionId,
-      datos,
+    return archivo;
+  }
+
+  async leerPdfGuardado(transmisionId: string): Promise<Buffer> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!transmision?.archivo_pdf) {
+      throw new NotFoundException(
+        'El formulario PDF todavía no está guardado.',
+      );
+    }
+    try {
+      return await readFile(this.resolverArchivoPdf(transmision.archivo_pdf));
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new NotFoundException(
+        'El archivo PDF guardado no está disponible.',
+      );
+    }
+  }
+
+  async asegurarPdfGuardado(
+    transmisionId: string,
+    idUsuario: string,
+  ): Promise<Buffer> {
+    const transmision = await this.transmisionRepository.findOne({
+      where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
+    });
+    if (!transmision) {
+      throw new NotFoundException('No se encontró la transmisión tributaria.');
+    }
+    const rutaAnterior = transmision.archivo_pdf;
+    if (rutaAnterior) {
+      const anterior = await this.leerPdfGuardado(transmisionId);
+      const documento = await PDFLibDocument.load(anterior);
+      if (documento.getSubject() === FORMULARIO_DISENO) return anterior;
+      // Los PDF anteriores podían contener solo los datos, sin el formulario de fondo.
+      // Se conserva el archivo anterior y se enlaza la versión corregida.
+    }
+
+    const pdf = await this.generarPdfHtml(transmisionId);
+    const carpeta = resolve(
+      process.cwd(),
+      'uploads',
+      'tributaria',
+      'formularios',
     );
+    await mkdir(carpeta, { recursive: true });
+    const ruta = `uploads/tributaria/formularios/${transmisionId}-${randomUUID()}.pdf`;
+    const archivo = this.resolverArchivoPdf(ruta);
+    await writeFile(archivo, pdf, { flag: 'wx' });
+    try {
+      const resultado = await this.transmisionRepository.update(
+        {
+          id: transmisionId,
+          archivo_pdf: rutaAnterior ?? IsNull(),
+          estado: 'ACTIVO',
+        },
+        { archivo_pdf: ruta, _user_update: idUsuario, updatedAt: new Date() },
+      );
+      if (resultado.affected) return pdf;
+    } catch (error) {
+      await unlink(archivo).catch(() => undefined);
+      throw error;
+    }
+    // Otra solicitud pudo guardar el formulario mientras se generaba.
+    await unlink(archivo).catch(() => undefined);
+    return this.leerPdfGuardado(transmisionId);
   }
 
   private async cargarTransmision(
     transmisionId: string,
-    permitirBorrador = false,
+    permitirPagoConfirmado = false,
   ): Promise<Transmision> {
     const transmision = await this.transmisionRepository.findOne({
       where: { id: transmisionId, estado: 'ACTIVO', deletedAt: IsNull() },
@@ -176,7 +262,7 @@ export class FormularioDeclaracionService {
     if (!transmision)
       throw new NotFoundException('No se encontró la transmisión tributaria.');
     if (
-      !permitirBorrador &&
+      !permitirPagoConfirmado &&
       transmision.tramite.estado_tramite !== 'FINALIZADO'
     )
       throw new BadRequestException(
@@ -259,11 +345,7 @@ export class FormularioDeclaracionService {
       permitirBorrador,
     );
     const calculo = await this.cargarCalculo(transmisionId);
-    await this.validarPagoOExencion(
-      transmision,
-      calculo,
-      permitirBorrador,
-    );
+    await this.validarPagoOExencion(transmision, calculo, permitirBorrador);
 
     const sujetos = await this.sujetoRepository.find({
       where: {
@@ -408,7 +490,7 @@ export class FormularioDeclaracionService {
         tipoVehiculo: mueble?.tipo_vehiculo ?? '',
       },
       alicuota,
-            baseDeclarada: Number(transmision.base_imponible_dec ?? 0),
+      baseDeclarada: Number(transmision.base_imponible_dec ?? 0),
       baseActualizada: Number(transmision.base_imponible_doc ?? 0),
       impuestoDeterminado: Number(calculo.tributo_omitido ?? 0),
       exencion: Number(calculo.exencion ?? 0),
@@ -423,8 +505,14 @@ export class FormularioDeclaracionService {
     };
   }
 
-  async obtenerDatosFormularioDeclaracionPdf(transmisionId: string) {
-    const transmision = await this.cargarTransmision(transmisionId);
+  async obtenerDatosFormularioDeclaracionPdf(
+    transmisionId: string,
+    permitirPagoConfirmado = false,
+  ) {
+    const transmision = await this.cargarTransmision(
+      transmisionId,
+      permitirPagoConfirmado,
+    );
     const calculo = await this.cargarCalculo(transmisionId);
     await this.validarPagoOExencion(transmision, calculo);
 
@@ -469,43 +557,43 @@ export class FormularioDeclaracionService {
           ? `NIT ${juridica.nit}`
           : '';
 
-// Beneficiario: se toma de tramite.personas (TramitePersona), no de SujetoTransmision.
-const personasTramite = (transmision.tramite.personas ?? []).filter(
-  (persona) => persona.estado === 'ACTIVO' && !persona.deleted_at,
-);
+    // Beneficiario: se toma de tramite.personas (TramitePersona), no de SujetoTransmision.
+    const personasTramite = (transmision.tramite.personas ?? []).filter(
+      (persona) => persona.estado === 'ACTIVO' && !persona.deleted_at,
+    );
 
-const beneficiariosTramite = personasTramite.length
-  ? personasTramite
-  : titular
-    ? [titular]
-    : [];
+    const beneficiariosTramite = personasTramite.length
+      ? personasTramite
+      : titular
+        ? [titular]
+        : [];
 
-const nombreBeneficiarios = beneficiariosTramite
-  .map((persona) =>
-    nombrePersona(persona.persona_natural, persona.persona_juridica),
-  )
-  .filter(Boolean)
-  .join(' / ');
+    const nombreBeneficiarios = beneficiariosTramite
+      .map((persona) =>
+        nombrePersona(persona.persona_natural, persona.persona_juridica),
+      )
+      .filter(Boolean)
+      .join(' / ');
 
-const documentoBeneficiarios = beneficiariosTramite
-  .map((persona) =>
-    documentoPersona(persona.persona_natural, persona.persona_juridica),
-  )
-  .filter(Boolean)
-  .join(' / ');
+    const documentoBeneficiarios = beneficiariosTramite
+      .map((persona) =>
+        documentoPersona(persona.persona_natural, persona.persona_juridica),
+      )
+      .filter(Boolean)
+      .join(' / ');
 
-const beneficiarioNatural =
-  beneficiariosTramite.find((persona) => persona.persona_natural)
-    ?.persona_natural ?? null;
+    const beneficiarioNatural =
+      beneficiariosTramite.find((persona) => persona.persona_natural)
+        ?.persona_natural ?? null;
 
-const beneficiarioJuridico =
-  beneficiariosTramite.find((persona) => persona.persona_juridica)
-    ?.persona_juridica ?? null;
+    const beneficiarioJuridico =
+      beneficiariosTramite.find((persona) => persona.persona_juridica)
+        ?.persona_juridica ?? null;
 
-const tipoContribuyente =
-  (beneficiarioNatural ?? (!beneficiariosTramite.length && personaNatural))
-    ? 'PERSONA NATURAL / EMPRESA UNIPERSONAL'
-    : 'PERSONA JURÍDICA';
+    const tipoContribuyente =
+      (beneficiarioNatural ?? (!beneficiariosTramite.length && personaNatural))
+        ? 'PERSONA NATURAL / EMPRESA UNIPERSONAL'
+        : 'PERSONA JURÍDICA';
 
     const inmueble = transmision.inmueble;
     const mueble = transmision.mueble;
@@ -579,17 +667,14 @@ const tipoContribuyente =
       fecha_liquidacion_dia: fechaLiquidacionPartes.dia,
       fecha_liquidacion_mes: fechaLiquidacionPartes.mes,
       fecha_liquidacion_anio: fechaLiquidacionPartes.anio,
-      nro_tramite: transmision.tramite.nro_tramite ?? '',
+      numero_tramite: transmision.tramite.nro_tramite ?? '',
+      tipo_tramite: transmision.tramite.tipo_tramite?.nombre ?? '',
       beneficiario_nombre: nombreBeneficiarios,
       beneficiario_domicilio:
-        beneficiarioNatural?.domicilio ??
-        beneficiarioJuridico?.domicilio ??
-        '',
+        beneficiarioNatural?.domicilio ?? beneficiarioJuridico?.domicilio ?? '',
       beneficiario_ci_nit: documentoBeneficiarios,
       beneficiario_telefono:
-        beneficiarioNatural?.telefono ??
-        beneficiarioJuridico?.telefono ??
-        '',
+        beneficiarioNatural?.telefono ?? beneficiarioJuridico?.telefono ?? '',
       check_sucesion: /SUCESION/i.test(tipoTransmision) ? 'X' : '',
       check_transmision_entre_vivos: /ENTRE_VIVOS/i.test(tipoTransmision)
         ? 'X'
@@ -611,19 +696,20 @@ const tipoContribuyente =
         `TOTAL: ${dinero(calculo.total_pagar)}`,
       ].join('\n'),
       base_imponible_declarada: dinero(transmision.base_imponible_dec),
-            base_imponible_actualizada: dinero(
-        transmision.base_imponible_doc ?? 0,
-      ),
+      base_imponible_actualizada: dinero(transmision.base_imponible_doc ?? 0),
       impuesto_determinado: dinero(calculo.tributo_omitido),
       exencion: dinero(calculo.exencion),
       pago_a_cuenta: dinero(calculo.pago_a_cuenta),
       tributo_omitido: dinero(calculo.tributo_omitido),
-      otros_accesorios: dinero(calculo.exencion),
+      otros_accesorios: dinero(parametro('otros_accesorios', 0)),
       intereses: dinero(calculo.intereses),
       multa: dinero(calculo.multa),
       total_deuda_tributaria: dinero(calculo.deuda_tributaria),
       total_pagar_bolivianos: dinero(calculo.total_pagar),
       transmisin_vivos: /ENTRE_VIVOS/i.test(tipoTransmision) ? 'X' : '',
+      mueble_fecha_dia: fechaHechoPartes.dia,
+      mueble_fecha_mes: fechaHechoPartes.mes,
+      mueble_fecha_anio: fechaHechoPartes.anio,
       observaciones: transmision.observaciones ?? '',
       check_alicuota_30: alicuota > 10 ? 'X' : '',
       check_alicuota_10: alicuota > 1 && alicuota <= 10 ? 'X' : '',
@@ -707,12 +793,39 @@ const tipoContribuyente =
           numero_rectificacion: transmision.tramite.nro_tramite ?? '',
         }
       : {};
-
+    const tipoMueble = (mueble?.tipo_bien ?? '').toUpperCase();
+    const esNave =
+      /MOTONAVE|NAVE|EMBARCACI/.test(tipoMueble) &&
+      !/AERONAVE/.test(tipoMueble);
+    const esAeronave = /AERONAVE|AERONAV|AVION|HELICOPTERO/.test(tipoMueble);
+    const esVehiculo = !esNave && !esAeronave;
     const camposMuebleBase: Record<string, string> = mueble
       ? {
-          mueble_fecha_dia: fechaHechoPartes.dia,
-          mueble_fecha_mes: fechaHechoPartes.mes,
-          mueble_fecha_anio: fechaHechoPartes.anio,
+          mueble_tipo: mueble.tipo_bien ?? '',
+          mueble_descripcion: mueble.descripcion ?? '',
+          mueble_marca: mueble.marca ?? '',
+          mueble_modelo: mueble.modelo ?? '',
+          mueble_placa: mueble.placa ?? '',
+          mueble_matricula: mueble.matricula ?? '',
+          mueble_numero_mueble: mueble.numero_mueble ?? '',
+          mueble_tipo_casco: esNave ? (mueble.tipo_casco ?? '') : '',
+          mueble_eslora: esNave ? (mueble.eslora ?? '') : '',
+          mueble_material_construccion: esNave
+            ? (mueble.material_construccion ?? '')
+            : '',
+          mueble_potencia_motor: esNave ? (mueble.potencia_motor ?? '') : '',
+          mueble_matricula_nautica: esNave ? (mueble.matricula ?? '') : '',
+          mueble_marca_aeronave: esAeronave ? (mueble.marca ?? '') : '',
+          mueble_modelo_aeronave: esAeronave ? (mueble.modelo ?? '') : '',
+          mueble_matricula_aeronave: esAeronave ? (mueble.matricula ?? '') : '',
+          mueble_tipo_vehiculo: esVehiculo
+            ? (mueble.tipo_vehiculo ?? mueble.tipo_bien ?? '')
+            : '',
+          mueble_marca_vehiculo: esVehiculo ? (mueble.marca ?? '') : '',
+          mueble_modelo_vehiculo: esVehiculo ? (mueble.modelo ?? '') : '',
+          mueble_cilindrada: esVehiculo ? (mueble.cilindrada ?? '') : '',
+          mueble_procedencia: esVehiculo ? (mueble.procedencia ?? '') : '',
+          mueble_nro_placa: esVehiculo ? (mueble.placa ?? '') : '',
         }
       : {};
 

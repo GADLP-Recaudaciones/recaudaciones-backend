@@ -1,3 +1,4 @@
+import { impedirEdicionSiPagado } from 'src/modules/pago/pago/util/editar-tras-pago.util';
 import {
   BadRequestException,
   Injectable,
@@ -1003,6 +1004,7 @@ export class TramiteService {
     dto: UpdateTramiteDto,
     usuarioId: string,
   ): Promise<TramiteResponse> {
+    await impedirEdicionSiPagado(this.repository.manager, id);
     const tramite = await this.repository.findOne({ where: { id } });
     if (!tramite) throw new NotFoundException('Trámite no encontrado.');
     Object.assign(tramite, dto, {
@@ -1018,6 +1020,9 @@ export class TramiteService {
     estadoTramite: EstadoProgresoTramite,
     usuarioId: string,
   ): Promise<TramiteResponse> {
+    if (!['FINALIZACION', 'CONCLUIDO', 'FINALIZADO'].includes(estadoTramite)) {
+      await impedirEdicionSiPagado(this.repository.manager, id);
+    }
     const tramite = await this.repository.findOne({
       where: { id, estado: 'ACTIVO', deleted_at: IsNull() },
     });
@@ -1110,6 +1115,7 @@ export class TramiteService {
   }
 
   async cambiarEstado(id: string, usuarioId: string): Promise<TramiteResponse> {
+    await impedirEdicionSiPagado(this.repository.manager, id);
     const tramite = await this.repository.findOne({ where: { id } });
     if (!tramite) throw new NotFoundException('Trámite no encontrado.');
     tramite.estado = tramite.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
@@ -1157,6 +1163,7 @@ export class TramiteService {
     dto: ActualizarTramiteCompletoDto,
     usuarioId: string,
   ): Promise<TramiteResponse> {
+    await impedirEdicionSiPagado(this.repository.manager, tramiteId);
     // 1. Validaciones de cabecera
     const tramite = await this.repository.findOne({
       where: { id: tramiteId, estado: 'ACTIVO', deleted_at: IsNull() },

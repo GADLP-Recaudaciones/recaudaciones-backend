@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Get,
   Headers,
   Param,
   Post,
@@ -10,6 +9,8 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IdUsuarioAutenticado } from 'src/modules/auth/decorators/id-usuario-autenticado.decorator';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { PagoQrService } from './pago-qr.service';
 import { GenerarPagoQrDto } from './dto/generar-pago-qr.dto';
 
@@ -31,11 +32,18 @@ export class PagoQrController {
     summary:
       'Generar un pago QR en modo DEMO (no genera transacción bancaria real).',
   })
-  generar(
+  async generar(
     @Body() dto: GenerarPagoQrDto,
     @IdUsuarioAutenticado() userId: string,
   ) {
-    return this.service.generarQr(dto, userId);
+    const resultado = await this.service.generarQr(dto, userId);
+
+    const imagenAssetDataUrl = await this.leerImagenAsset();
+
+    return {
+      ...resultado,
+      imagen_asset: imagenAssetDataUrl,
+    };
   }
 
   /**
@@ -53,5 +61,23 @@ export class PagoQrController {
     @Headers('x-simulacion-secret') secreto: string | undefined,
   ) {
     return this.service.confirmarQr(referencia, secreto);
+  }
+
+  private async leerImagenAsset(): Promise<string> {
+    const candidates = [
+      join(__dirname, 'assets', 'qr-pago.jpeg'), // prod (dist)
+      join(process.cwd(), 'src/modules/pago/pago-qr/assets/qr-pago.jpeg'), // dev
+    ];
+
+    for (const filePath of candidates) {
+      try {
+        const buffer = await readFile(filePath);
+        return `data:image/jpeg;base64,${buffer.toString('base64')}`;
+      } catch {
+        // intenta el siguiente
+      }
+    }
+
+    throw new Error('No se encontró la imagen QR en assets.');
   }
 }

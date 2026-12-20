@@ -179,6 +179,7 @@ export class ProformaService {
 
     return {
       numero: transmision.tramite.nro_tramite,
+      numeroLiquidacion: transmision.nro_liquidacion ?? '',
       titulo,
       fechaLiquidacion: fechaFormatoBoliviano(
         transmision.fecha_liquidacion ?? calculo.fecha_calculo,

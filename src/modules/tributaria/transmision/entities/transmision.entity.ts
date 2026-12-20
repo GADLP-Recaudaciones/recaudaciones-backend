@@ -50,6 +50,14 @@ export class Transmision {
   inmueble_id!: string | null;
 
   @Column({
+    type: 'varchar',
+    length: 30,
+    name: 'nro_liquidacion',
+    nullable: true,
+  })
+  nro_liquidacion!: string | null;
+
+  @Column({
     type: 'uuid',
     name: 'pago_id',
     nullable: true,
